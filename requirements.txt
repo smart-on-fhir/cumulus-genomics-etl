@@ -1,2 +1,7 @@
+pysnowflake
+duckdb
+boto3
+typing-extensions
 cyvcf2~=0.31.1
 pyarrow~=22.0.0
+pytabix
