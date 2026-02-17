@@ -14,14 +14,14 @@ s3 = boto3.client('s3')
 
 
 def lambda_handler(event, context):
-    mapping_s3_key = os.environ.get("MRN_MAPPING_CSV_PATH")
-    mapping_s3_bucket = os.environ.get("MRN_MAPPING_CSV_BUCKET")
+    sample_info_s3_key = os.environ.get("SAMPLE_INFO_S3_KEY")
+    sample_info_s3_bucket = os.environ.get("SAMPLE_INFO_S3_BUCKET")
     snowflake_secret_uri = os.environ.get('SNOWFLAKE_RSA_KEY')
-    if not mapping_s3_key:
-        logger.info('MRN_MAPPING_CSV_PATH not set. Exiting')
+    if not sample_info_s3_key:
+        logger.info('SAMPLE_INFO_S3_KEY not set. Exiting')
         return
-    if not mapping_s3_bucket:
-        logger.info('MRN_MAPPING_CSV_BUCKET not set. Exiting')
+    if not sample_info_s3_bucket:
+        logger.info('SAMPLE_INFO_S3_BUCKET not set. Exiting')
         return
     if not snowflake_secret_uri:
         logger.info('SNOWFLAKE_RSA_KEY not set. Exiting')
@@ -35,7 +35,7 @@ def lambda_handler(event, context):
     local_mapping = '/tmp/sample_mapping.csv'
     update_sample_id_mapping(local_mapping, cur)
     logger.info('Pushing mapping to s3')
-    upload_from_local(local_mapping, mapping_s3_key, mapping_s3_bucket)
+    upload_from_local(local_mapping, sample_info_s3_key, sample_info_s3_bucket)
 
 
 def pull_snowflake_key(secret_name: str) -> str:
@@ -69,11 +69,6 @@ def connect_to_snowflake(key_file_loc):
         role=role,
         port=443
     )
-
-def pull_mapping_file(s3_path: str, bucket: str) -> str:
-    local_path = "/tmp/mapping.csv.gz"
-    s3.download_file(bucket, s3_path, local_path)
-    return local_path
 
 def upload_from_local(local_mapping: str, s3_path: str, bucket: str):
     try:
