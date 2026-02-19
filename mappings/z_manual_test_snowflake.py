@@ -21,7 +21,7 @@ def connect_to_snowflake():
     return snowflake.connector.connect(
         host=host,
         user=user,
-        private_key_file='/home/luke/.ssh/rsa_key.p8',
+        private_key_file=path,
         account=account,
         warehouse=warehouse,
         database=database,
