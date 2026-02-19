@@ -1,7 +1,7 @@
 import logging
 
 import boto3
-from snowflake.connector.connection import CursorCls
+import duckdb
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -28,29 +28,44 @@ def _create_sample_shell() -> dict:
         "note": "",
     }
 
-def pull_sample_data(sample_build_vcf_triplets: list[tuple[str, str, str]], cur: CursorCls) -> list[tuple[str, str, str, str, str]]:
-    sample_ids = ','.join([p[0] for p in sample_build_vcf_triplets])
-    builds = ','.join([p[1] for p in sample_build_vcf_triplets])
-    vcf_names = ','.join([p[2].replace(',', '.') for p in sample_build_vcf_triplets])
-    with open('sample_query.sql', 'r') as sql_file:
-        logger.info('Constructing query...')
-        query = sql_file.read()
-        logger.info('Querying snowflake...')
-        cur.execute(query, [sample_ids, vcf_names, builds])
-        rows = cur.fetchall()
-        logger.info(f'{len(rows)} returned.')
-        return rows
+class SampleDatum:
+    sample_id: str
+    build: str
+    vcf_name: str
+    received_time: str
+    mrn: str
+    athena_id: str
 
-def hydrate_samples(rows: list[tuple[str, str, str, str, str]], mrn_map: dict) -> list[dict]:
-    return [_parse_sample(row, mrn_map[row[2]]) for row in rows]
+    def __init__(self, sample_id: str, build: str, vcf_name: str, received_time: str, mrn: str):
+        self.sample_id = sample_id
+        self.build = build
+        self.vcf_name = vcf_name
+        self.received_time = received_time
+        self.mrn = mrn
 
-def _parse_sample(row: tuple[str, str, str, str, str], athena_id: str) -> dict:
+def pull_sample_data(sample_ids: list[str], build: str, vcf_name: str, sample_info_csv_path: str) -> list[SampleDatum]:
+    with duckdb.connect(database=':memory:') as con:
+        con.execute(f"CREATE VIEW sample_data AS SELECT * FROM read_csv_auto('{sample_info_csv_path}', all_varchar=1);")
+        query: str = '''
+            SELECT
+                input_list.q_sample_id,
+                mrn,
+                date_received
+            FROM (SELECT unnest(?) AS q_sample_id) AS input_list
+            LEFT JOIN 'sample_data' s ON input_list.q_sample_id = s.sample_id
+        '''
+        logger.info('Executing sample data query...')
+        results = con.execute(query, [sample_ids]).fetchall()
+        logger.info('Returning mapping results')
+        return [SampleDatum(r[0], build, vcf_name, r[2], r[1]) for r in results]
+
+def hydrate_samples(rows: list[SampleDatum]) -> list[dict]:
+    return [hydrate_sample(row) for row in rows]
+
+def hydrate_sample(row: SampleDatum) -> dict:
     sample = _create_sample_shell()
-    sample['note'] = f'DNA sequencing data from sample ID {row[0]} in VCF {row[1]} with build {row[4]}'
-    sample['subject']['reference'] = athena_id
-    sample['identifier'][0]['value'] = str(row[0])
-    if row[3] != 'UNKNOWN':
-        sample['receivedTime'] = row[3]
-    else:
-        del sample['receivedTime']
+    sample['note'] = f'DNA sequencing data from sample ID {row.sample_id} in VCF {row.vcf_name} with build {row.build}'
+    sample['subject']['reference'] = row.athena_id
+    sample['identifier'][0]['value'] = str(row.sample_id)
+    sample['receivedTime'] = row.received_time
     return sample

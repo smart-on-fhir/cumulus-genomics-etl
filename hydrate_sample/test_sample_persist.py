@@ -1,11 +1,12 @@
-import os
 import tempfile
 import unittest
 
 import duckdb
 
-from sample.sample_persist import persist_samples_to_disk
-from sample.sample_query import _create_sample_shell
+import pyarrow.parquet as pq
+
+from sample_persist import persist_samples_to_disk
+from sample_query import _create_sample_shell
 
 
 class Persist(unittest.TestCase):
@@ -16,9 +17,6 @@ class Persist(unittest.TestCase):
             rows[0]['subject']['reference'] = '0123456789abcdef'
             rows[0]['identifier'][0]['value'] = 'B8E2838B-8ECA-3E95-E053-DC90240A9212'
             parquet_out = persist_samples_to_disk(rows, tmp)
-            # Read and sort by a unique key (id) to ensure order-independent comparison
-            query = f"SELECT * FROM read_parquet('{parquet_out}')"
-            actual_rows = con.execute(query).fetchall()
-
-            self.assertEqual([list(r.values()) for r in rows], [list(r) for r in actual_rows])
+            actual_rows = pq.read_table(parquet_out).to_pylist()
+            self.assertEqual(rows, actual_rows)
 
