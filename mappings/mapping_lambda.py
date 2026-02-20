@@ -9,54 +9,54 @@ from sample_id_to_mrn import update_sample_id_mapping
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
-key_file = '/tmp/rsa_key.p8'
-s3 = boto3.client('s3')
+key_file = "/tmp/rsa_key.p8"
+s3 = boto3.client("s3")
 
 
 def lambda_handler(event, context):
     sample_info_s3_key = os.environ.get("SAMPLE_INFO_S3_KEY")
     sample_info_s3_bucket = os.environ.get("SAMPLE_INFO_S3_BUCKET")
-    snowflake_secret_uri = os.environ.get('SNOWFLAKE_RSA_KEY')
+    snowflake_secret_uri = os.environ.get("SNOWFLAKE_RSA_KEY")
     if not sample_info_s3_key:
-        logger.info('SAMPLE_INFO_S3_KEY not set. Exiting')
+        logger.info("SAMPLE_INFO_S3_KEY not set. Exiting")
         return
     if not sample_info_s3_bucket:
-        logger.info('SAMPLE_INFO_S3_BUCKET not set. Exiting')
+        logger.info("SAMPLE_INFO_S3_BUCKET not set. Exiting")
         return
     if not snowflake_secret_uri:
-        logger.info('SNOWFLAKE_RSA_KEY not set. Exiting')
+        logger.info("SNOWFLAKE_RSA_KEY not set. Exiting")
         return
-    logger.info('Env seems correctly configured. Connecting to snowflake')
+    logger.info("Env seems correctly configured. Connecting to snowflake")
     key_file_loc = pull_snowflake_key(snowflake_secret_uri)
-    logger.info('Pulled snowflake secret')
+    logger.info("Pulled snowflake secret")
     conn = connect_to_snowflake(key_file_loc)
     cur: CursorCls = conn.cursor()
-    logger.info('Connection created and cursor created')
-    local_mapping = '/tmp/sample_mapping.csv'
+    logger.info("Connection created and cursor created")
+    local_mapping = "/tmp/sample_mapping.csv"
     update_sample_id_mapping(local_mapping, cur)
-    logger.info('Pushing mapping to s3')
+    logger.info("Pushing mapping to s3")
     upload_from_local(local_mapping, sample_info_s3_key, sample_info_s3_bucket)
 
 
 def pull_snowflake_key(secret_name: str) -> str:
     session = boto3.session.Session()
-    client = session.client(service_name='secretsmanager', region_name="us-east-1")
+    client = session.client(service_name="secretsmanager", region_name="us-east-1")
     response = client.get_secret_value(SecretId=secret_name)
-    logger.info('Successfully pulled snowflake secret')
-    secret_key = response['SecretString']
-    with open(key_file, 'w') as k:
+    logger.info("Successfully pulled snowflake secret")
+    secret_key = response["SecretString"]
+    with open(key_file, "w") as k:
         k.write(secret_key)
         return key_file
 
 
 def connect_to_snowflake(key_file_loc):
-    account = 'ita05443.us-east-1'
-    host = 'ita05443.us-east-1.snowflakecomputing.com'
-    user = 'SVC_IRBP00000159_RA'
-    warehouse = 'RESEARCH_COMPUTING_WH'
-    database = 'I2B2_PROD'
-    schema = 'EDW'
-    role = 'ra_i2b2_protocol_role'
+    account = "ita05443.us-east-1"
+    host = "ita05443.us-east-1.snowflakecomputing.com"
+    user = "SVC_IRBP00000159_RA"
+    warehouse = "RESEARCH_COMPUTING_WH"
+    database = "I2B2_PROD"
+    schema = "EDW"
+    role = "ra_i2b2_protocol_role"
 
     return snowflake.connector.connect(
         host=host,
@@ -67,8 +67,9 @@ def connect_to_snowflake(key_file_loc):
         database=database,
         schema=schema,
         role=role,
-        port=443
+        port=443,
     )
+
 
 def upload_from_local(local_mapping: str, s3_path: str, bucket: str):
     try:

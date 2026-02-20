@@ -24,14 +24,17 @@ FROM I2B2_UUID ids
 GROUP BY sample_id, mrn
 """
 
-def update_sample_id_mapping(local_sample_mapping: str, cur: CursorCls, batch_size: int = 100000):
-    logger.info(f'Writing fresh sample mapping to {local_sample_mapping}...')
+
+def update_sample_id_mapping(
+    local_sample_mapping: str, cur: CursorCls, batch_size: int = 100000
+):
+    logger.info(f"Writing fresh sample mapping to {local_sample_mapping}...")
     rows_written = 0
     try:
         cur.execute(query)
-        column_names = ['sample_id', 'mrn', 'date_received']
+        column_names = ["sample_id", "mrn", "date_received"]
 
-        with open(local_sample_mapping, 'w', buffering=2 ** 24) as f:
+        with open(local_sample_mapping, "w", buffering=2**24) as f:
             writer = csv.writer(f)
             writer.writerow(column_names)
             rows_written += 1
@@ -42,8 +45,8 @@ def update_sample_id_mapping(local_sample_mapping: str, cur: CursorCls, batch_si
                     break
                 writer.writerows(batch)
                 rows_written += len(batch)
-                logger.info(f'{rows_written} rows written')
+                logger.info(f"{rows_written} rows written")
     except Exception as e:
         logger.error(f"Error in CSV export: {e}")
         raise
-    logger.info(f'Done writing {rows_written} rows to CSV')
+    logger.info(f"Done writing {rows_written} rows to CSV")

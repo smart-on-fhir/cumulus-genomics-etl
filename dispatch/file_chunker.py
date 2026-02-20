@@ -7,7 +7,10 @@ from cyvcf2 import VCF
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
-def create_chunk_ranges(vcf_size_bytes: float, vcf: VCF, chunk_size_bytes: float = 1_000_000_000) -> list[str]:
+
+def create_chunk_ranges(
+    vcf_size_bytes: float, vcf: VCF, chunk_size_bytes: float = 1_000_000_000
+) -> list[str]:
     bytes_per_base_pair = vcf_size_bytes / TOTAL_BASE_PAIRS
     coordinates = []
     for chrom in vcf.seqnames:
@@ -24,12 +27,13 @@ def create_chunk_ranges(vcf_size_bytes: float, vcf: VCF, chunk_size_bytes: float
         chunks = math.ceil(chromosome_bytes / chunk_size_bytes)
         chunk_length_bp = math.ceil(chromosome_length_bp / chunks)
         for i in range(0, chunks):
-            start = 1 + i * chunk_length_bp # vcfs are 1 indexed
-            end = (i + 1) * chunk_length_bp # both start and end are inclusive
-            coordinates.append(f'{chrom}:{start}-{end}')
+            start = 1 + i * chunk_length_bp  # vcfs are 1 indexed
+            end = (i + 1) * chunk_length_bp  # both start and end are inclusive
+            coordinates.append(f"{chrom}:{start}-{end}")
     return coordinates
 
-chromosome_regex = re.compile(r'^(?:chr0*)?(\d+|X|Y)$')
+
+chromosome_regex = re.compile(r"^(?:chr0*)?(\d+|X|Y)$")
 
 TOTAL_BASE_PAIRS: float = 3088286401
 
