@@ -14,13 +14,13 @@ class Persistence(unittest.TestCase):
     def test_create_file_name(self):
         db = Database('fake_bucket', None, '/tmp/')
         actual = db._construct_fs_path("sample", 'vcf', 'chr1')
-        expected = '/tmp/sample/vcf_chr1.parquet'
+        expected = '/tmp/sample/vcf/chr1.parquet'
         self.assertEqual(expected, actual)
 
     def test_create_s3_file_name(self):
         db = Database('fake_bucket', None, '/tmp/')
         actual = db._construct_s3_key("sample_variant", "foo.vcf.gz", "chr1:1-1000_0")
-        expected = 'sample_variant/foo.vcf.gz_chr1:1-1000_0.parquet'
+        expected = 'sample_variant/foo.vcf.gz/chr1:1-1000_0.parquet'
         self.assertEqual(expected, actual)
 
 

@@ -2,10 +2,13 @@ import logging
 
 import duckdb
 
+from sample_query import SampleDatum
+
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
-def get_athena_codes(file_path: str, mrns: list[str]) -> dict[str, str]:
+def populate_athena_codes(file_path: str, samples: list[SampleDatum]) -> list[SampleDatum]:
+    mrns = [s.mrn for s in samples]
     logger.info(f'Reading file {file_path} into duckdb...')
     with duckdb.connect(database=':memory:') as con:
         con.execute(f"CREATE VIEW medical_records AS SELECT * FROM read_csv_auto('{file_path}', all_varchar=1);")
@@ -19,4 +22,7 @@ def get_athena_codes(file_path: str, mrns: list[str]) -> dict[str, str]:
         logger.info('Executing MRN query...')
         results = con.execute(query, [mrns]).fetchall()
         logger.info('Returning mapping results')
-        return dict(results)
+        results = dict(results)
+        for sample in samples:
+            sample.athena_id = results.get(sample.mrn, '')
+        return samples

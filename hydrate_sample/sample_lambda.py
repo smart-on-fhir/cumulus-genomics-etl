@@ -3,13 +3,10 @@ import logging
 import os
 
 import boto3
-import snowflake.connector
-from snowflake.connector.connection import CursorCls
 
-from deidentify import get_athena_codes
-from sample_query import hydrate_samples
+from deidentify import populate_athena_codes
+from sample_query import hydrate_samples, SampleDatum, pull_sample_data
 from sample_persist import persist_samples_to_disk, write_samples_to_s3
-from sample_query import pull_sample_data
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -18,42 +15,35 @@ s3 = boto3.client('s3')
 
 def lambda_handler(event, context):
     destination_bucket = os.environ.get("DESTINATION_BUCKET")
-    mapping_csv = os.environ.get("MRN_MAPPING_CSV_PATH")
-    mapping_bucket = os.environ.get("MRN_MAPPING_CSV_BUCKET")
-    snowflake_secret_uri = os.environ.get('SNOWFLAKE_RSA_KEY')
-    valid_env = _validate_env(destination_bucket, mapping_bucket, mapping_csv, snowflake_secret_uri)
+    athena_mapping_key = os.environ.get("ATHENA_MAPPING_CSV_PATH")
+    mrn_mapping_key = os.environ.get("MRN_MAPPING_CSV_PATH")
+    mapping_bucket = os.environ.get("MAPPING_BUCKET")
+    valid_env = _validate_env(destination_bucket, mapping_bucket, athena_mapping_key, mrn_mapping_key)
     if not valid_env:
         return
 
-    key_file_loc = pull_snowflake_key(snowflake_secret_uri)
     records = event.get('Records', [])
     logger.info(f'Processing {len(records)} records')
-    sample_build_vcf_batch: list[tuple[str, str, str]] = []
     body = json.loads(event.get('Records', [])[0]['body'])
     build = body['build']
     vcf = body['vcf']
     batch_num = body['batch_num']
-    for sample_id in body['sample_ids']:
-        sample_build_vcf_batch.append((sample_id, build, vcf))
+    sample_ids: list[str] = body['sample_ids']
 
-    logger.info(f'Downloading mapping CSV')
-    local_mapping = pull_mapping_file(mapping_csv, mapping_bucket)
-    logger.info(f'Pulling mappings for MRNs')
-
-    logger.info(f'Creating snowflake connection')
-    conn = connect_to_snowflake(key_file_loc)
-    cur: CursorCls = conn.cursor()
-    logger.info('Connection created')
-    snowflake_data = pull_sample_data(sample_build_vcf_batch, cur)
-    logger.info(f'Pulled data for {len(snowflake_data)} samples')
+    logger.info(f'Downloading athena mapping CSV')
+    local_athena_mapping = pull_mapping_file(athena_mapping_key, mapping_bucket)
+    logger.info(f'Downloading sample info CSV')
+    local_sample_info = pull_mapping_file(mrn_mapping_key, mapping_bucket)
+    sample_data: list[SampleDatum] = pull_sample_data(sample_ids, local_sample_info)
+    logger.info(f'Pulled data for {len(sample_data)} samples')
     logger.info('Pulling athena IDs')
-    mrn_mapping = get_athena_codes(local_mapping, [r[2] for r in snowflake_data])
+    mrn_mapping = populate_athena_codes(local_athena_mapping, sample_data)
     if None in mrn_mapping.values():
         # let's not put MRNs in logs
         logger.warning(f'One or more MRNs DNE in mapping for vcf {vcf} and batch {batch_num}')
-    logger.info(f'Parsed {len(sample_build_vcf_batch)} sample/vcf pairs to hydrate')
+    logger.info(f'Parsed {len(sample_ids)} sample/vcf pairs to hydrate')
     logger.info('Hydrating sample data')
-    full_samples = hydrate_samples(snowflake_data, mrn_mapping)
+    full_samples = hydrate_samples(sample_data)
     logger.info('Writing samples to local parquet')
     local_parquet = persist_samples_to_disk(full_samples, '/tmp/')
     logger.info(f'Persisting samples to {destination_bucket}')

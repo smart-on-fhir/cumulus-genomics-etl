@@ -1,33 +1,45 @@
 import json
 import logging
 import os.path
+import pathlib
+from os.path import join
 
 import boto3
 import duckdb
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 s3 = boto3.client('s3')
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
-def persist_samples_to_disk(rows: list[dict], output_dir: str) -> str:
-    if len(rows) == 0:
-        logger.info('No rows persisted')
-        return
+schema = pa.schema([
+    pa.field('resourceType', pa.string(), nullable=False),
+    pa.field('status', pa.string(), nullable=True),
+    pa.field('receivedTime', pa.string(), nullable=True),
+    pa.field('note', pa.string(), nullable=True),
+    pa.field('subject', pa.struct([
+        pa.field('id', pa.string(), nullable=True),
+        pa.field('display', pa.string(), nullable=True),
+        pa.field('type', pa.string(), nullable=True),
+        pa.field('reference', pa.string(), nullable=True),
+    ]), nullable=True),
+    pa.field('identifier', pa.list_(pa.struct([
+        pa.field('system', pa.string(), nullable=False),
+        pa.field('value', pa.string(), nullable=True),
+    ])), nullable=True),
+])
 
-    json_path = os.path.join(output_dir, 'tmp.json')
-    parquet_path = os.path.join(output_dir, 'tmp.parquet')
-    logger.info(f'Writing parquet file to {output_dir}')
-    with open(json_path, 'w') as f_json:
-        json.dump(rows, f_json)
-    with duckdb.connect(database=':memory:') as con:
-        query = f"""
-            COPY (SELECT * FROM read_json_auto('{json_path}')) 
-            TO '{parquet_path}' 
-            (FORMAT PARQUET, COMPRESSION 'ZSTD');
-        """
-        con.execute(query)
-    return parquet_path
+def persist_samples_to_disk(rows: list[dict], output_dir: str) -> str:
+    if len(rows) == 0 or schema is None:
+        logger.info('No rows persisted')
+        return ''
+    path = join(output_dir, 'samples.csv')
+    pathlib.Path(os.path.dirname(path)).mkdir(parents=True, exist_ok=True)
+    table = pa.Table.from_pylist(rows, schema=schema)
+    pq.write_table(table, path)
+    return path
 
 def write_samples_to_s3(local_path: str, bucket: str, vcf: str, batch_num: int):
     key = f'sample/{vcf}/{batch_num}.parquet'
