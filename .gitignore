@@ -2,3 +2,4 @@
 __pycache__
 venv
 *.zip
+tables/sql/*.sql
