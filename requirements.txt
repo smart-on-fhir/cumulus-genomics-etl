@@ -3,5 +3,5 @@ snowflake-connector-python~=4.2.0
 duckdb~=1.4.4
 boto3~=1.42.53
 typing-extensions
-cyvcf2~=0.31.1
+cyvcf2~=0.32.1
 pyarrow~=23.0.1

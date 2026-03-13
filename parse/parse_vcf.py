@@ -131,7 +131,7 @@ def _process_multi_sample_variant(
         variant.POS,
         variant.REF,
         variant.ALT,
-        f"{variant.CHROM}-{variant.POS}-{variant.REF}",
+        f"{variant.CHROM}-{variant.POS}-{variant.REF}-{':'.join(variant.ALT)}",
     )
     annotations = process_annotations(variant, proc_variant, meta)
     sample_variants: SampleVariantList = e_sample_variant_list()
@@ -161,7 +161,7 @@ def _process_implicit_sample_variant(
         variant.POS,
         variant.REF,
         variant.ALT,
-        f"{variant.CHROM}-{variant.POS}-{variant.REF}",
+        f"{variant.CHROM}-{variant.POS}-{variant.REF}-{':'.join(variant.ALT)}",
     )
     annotations = process_annotations(variant, proc_variant, meta)
     if variant.genotype is None:

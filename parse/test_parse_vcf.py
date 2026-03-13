@@ -60,7 +60,7 @@ class Processing(unittest.TestCase):
         persist_fn = create_persist_fn(
             variants, sample_variants, annotations, annotation_infos, vcf
         )
-        vcf = VCF("test_data/test_multi_sample.vcf")
+        vcf = VCF("test_data/test_multi_sample.vcf.gz")
         batch_process_vcf(
             file_name="test_multi_sample.vcf",
             persist_fn=persist_fn,
@@ -73,18 +73,18 @@ class Processing(unittest.TestCase):
             [1000, 2000],
             ["A", "G"],
             [["T", "C"], ["A"]],
-            ["chr1-1000-A", "chr2-2000-G"],
+            ["chr1-1000-A-T:C", "chr2-2000-G-A"],
         )
         self.assertEqual(expected_variants, variants)
         expected_sample_vars: SampleVariantList = (
-            ["chr1-1000-A", "chr1-1000-A", "chr2-2000-G", "chr2-2000-G"],
+            ["chr1-1000-A-T:C", "chr1-1000-A-T:C", "chr2-2000-G-A", "chr2-2000-G-A"],
             [0, 1, 0, 0],
             [1, 2, 0, 1],
             ["SAMPLE1", "SAMPLE2", "SAMPLE1", "SAMPLE2"],
         )
         self.assertEqual(expected_sample_vars, sample_variants)
         expected_annotations: AnnotationList = (
-            ["chr1-1000-A", "chr2-2000-G"],
+            ["chr1-1000-A-T:C", "chr2-2000-G-A"],
             ["AF_gnomAD", "AF_gnomAD"],
             [None, None],
             [None, None],
@@ -102,7 +102,7 @@ class Processing(unittest.TestCase):
         persist_fn = create_persist_fn(
             variants, sample_variants, annotations, annotation_infos, vcf
         )
-        vcf = VCF("test_data/test_no_coverage.vcf")
+        vcf = VCF("test_data/test_no_coverage.vcf.gz")
         batch_process_vcf(
             file_name="test_no_coverage.vcf",
             persist_fn=persist_fn,
@@ -115,18 +115,18 @@ class Processing(unittest.TestCase):
             [2000],
             ["G"],
             [["A"]],
-            ["chr2-2000-G"],
+            ["chr2-2000-G-A"],
         )
         self.assertEqual(expected_variants, variants)
         expected_sample_vars: SampleVariantList = (
-            ["chr2-2000-G"],
+            ["chr2-2000-G-A"],
             [1],
             [-1],
             ["SAMPLE1"],
         )
         self.assertEqual(expected_sample_vars, sample_variants)
         expected_annotations: AnnotationList = (
-            ["chr2-2000-G"],
+            ["chr2-2000-G-A"],
             ["AF_gnomAD"],
             [None],
             [None],
@@ -144,7 +144,7 @@ class Processing(unittest.TestCase):
         persist_fn = create_persist_fn(
             variants, sample_variants, annotations, annotation_infos, vcf
         )
-        vcf = VCF("test_data/test_no_sample.vcf")
+        vcf = VCF("test_data/test_no_sample.vcf.gz")
         batch_process_vcf(
             file_name="test_no_sample.vcf",
             persist_fn=persist_fn,
@@ -157,14 +157,14 @@ class Processing(unittest.TestCase):
             [1000, 2000, 3000],
             ["A", "G", "C"],
             [["T"], ["A"], ["T"]],
-            ["chr1-1000-A", "chr1-2000-G", "chr1-3000-C"],
+            ["chr1-1000-A-T", "chr1-2000-G-A", "chr1-3000-C-T"],
         )
         self.assertEqual(expected_coords, variants)
         expected_sample_vars: SampleVariantList = (
             [
-                "chr1-1000-A",
-                "chr1-2000-G",
-                "chr1-3000-C",
+                "chr1-1000-A-T",
+                "chr1-2000-G-A",
+                "chr1-3000-C-T",
             ],
             [0, 1, 0],
             [1, 1, 0],
@@ -173,12 +173,12 @@ class Processing(unittest.TestCase):
         self.assertEqual(expected_sample_vars, sample_variants)
         expected_annotations: AnnotationList = (
             [
-                "chr1-1000-A",
-                "chr1-1000-A",
-                "chr1-2000-G",
-                "chr1-2000-G",
-                "chr1-3000-C",
-                "chr1-3000-C",
+                "chr1-1000-A-T",
+                "chr1-1000-A-T",
+                "chr1-2000-G-A",
+                "chr1-2000-G-A",
+                "chr1-3000-C-T",
+                "chr1-3000-C-T",
             ],
             ["GT", "DP", "GT", "DP", "GT", "DP"],
             ["0/1", None, "1/1", None, "0/0", None],
