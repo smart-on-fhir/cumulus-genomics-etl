@@ -1,0 +1,196 @@
+StartAt: DeleteSampleIdTable
+States:
+  DeleteSampleIdTable:
+    Type: Task
+    Resource: arn:aws:states:::athena:startQueryExecution.sync
+    ResultPath: $.sample_cleanup_r
+    Parameters:
+      QueryString.$: |
+        States.Format('
+          DROP TABLE IF EXISTS {}.{}_involved_samples 
+        ', $.database_name, $.data_request_name)
+      WorkGroup: primary
+      ResultConfiguration:
+        OutputLocation.$: States.Format('s3://{}/{}/', $.bucket_name, $.data_request_name)
+    Next: DeleteAnnotationsTable
+  DeleteAnnotationsTable:
+    Type: Task
+    Resource: arn:aws:states:::athena:startQueryExecution.sync
+    ResultPath: $.ann_cleanup_r
+    Parameters:
+      QueryString.$: |
+        States.Format('
+          DROP TABLE IF EXISTS {}.{}_annotations 
+        ', $.database_name, $.data_request_name)
+      WorkGroup: primary
+      ResultConfiguration:
+        OutputLocation.$: States.Format('s3://{}/{}/', $.bucket_name, $.data_request_name)
+    Next: DeleteVariantsTable
+  DeleteVariantsTable:
+    Type: Task
+    Resource: arn:aws:states:::athena:startQueryExecution.sync
+    ResultPath: $.var_cleanup_r
+    Parameters:
+      QueryString.$: |
+        States.Format('
+          DROP TABLE IF EXISTS {}.{}_variants 
+        ', $.database_name, $.data_request_name)
+      WorkGroup: primary
+      ResultConfiguration:
+        OutputLocation.$: States.Format('s3://{}/{}/', $.bucket_name, $.data_request_name)
+    Next: DeleteHeadersTable
+  DeleteHeadersTable:
+    Type: Task
+    Resource: arn:aws:states:::athena:startQueryExecution.sync
+    ResultPath: $.headers_cleanup_r
+    Parameters:
+      QueryString.$: |
+        States.Format('
+          DROP TABLE IF EXISTS {}.{}_headers 
+        ', $.database_name, $.data_request_name)
+      WorkGroup: primary
+      ResultConfiguration:
+        OutputLocation.$: States.Format('s3://{}/{}/', $.bucket_name, $.data_request_name)
+    Next: RunSampleIdQuery
+  RunSampleIdQuery:
+    Type: Task
+    Resource: arn:aws:states:::athena:startQueryExecution.sync
+    ResultPath: $.sample_id_results
+    Parameters:
+      QueryString.$: >
+        States.Format('
+          CREATE TABLE {}.{}_involved_samples 
+          WITH (
+            format = \'PARQUET\',
+            external_location = \'s3://{}/data_request/{}/samples/\'
+          ) AS 
+          SELECT distinct sv.sample_id
+          FROM {}.{}_involved_loci loci
+            INNER JOIN {}.sample_variant sv ON sv.locus = loci.locus
+        ', $.database_name, $.data_request_name, $.bucket_name,
+        $.data_request_name,  $.database_name, $.data_request_name,
+        $.database_name)
+      WorkGroup: primary
+      ResultConfiguration:
+        OutputLocation.$: States.Format('s3://{}/{}/', $.bucket_name, $.data_request_name)
+    Next: RunAnnotationsQuery
+  RunAnnotationsQuery:
+    Type: Task
+    Resource: arn:aws:states:::athena:startQueryExecution.sync
+    ResultPath: $.annotation_results
+    Parameters:
+      QueryString.$: >
+        States.Format('
+          CREATE TABLE {}.{}_annotations 
+          WITH (
+            format = \'PARQUET\',
+            external_location = \'s3://{}/data_request/{}/annotations/\'
+          ) AS 
+          WITH involved_merged_annotations AS (
+              SELECT
+                  arbitrary (concat(
+                      val_arr_str,
+                      CAST(val_arr_num AS ARRAY(VARCHAR)),
+                      IF(val_str IS NOT NULL, ARRAY[val_str], ARRAY[]),
+                      IF(val_num IS NOT NULL, ARRAY[CAST(val_num AS VARCHAR)], ARRAY[])
+                  )) AS merged_values,
+                  ann.key,
+                  {}.{}_involved_loci.locus
+              FROM {}.annotation AS ann
+                  INNER JOIN {}.{}_involved_loci ON {}.{}_involved_loci.locus = ann.locus
+              GROUP BY ann.key, {}.{}_involved_loci.locus
+              ORDER BY {}.{}_involved_loci.locus, ann.key
+          ),
+          involved_grouped_annotations AS (
+              SELECT
+                  ARRAY_AGG(involved_merged_annotations.key) AS keys,
+                  ARRAY_AGG(involved_merged_annotations.merged_values) AS valuez,
+                  locus
+              FROM involved_merged_annotations
+              GROUP BY locus
+          )
+          SELECT
+            {}.variant.locus
+            ,arbitrary(involved_grouped_annotations.keys) AS keys
+            ,arbitrary(involved_grouped_annotations.valuez) AS valuez
+          FROM
+            {}.{}_involved_loci
+            INNER JOIN {}.variant ON {}.variant.locus = {}.{}_involved_loci.locus
+            LEFT JOIN involved_grouped_annotations ON involved_grouped_annotations.locus = {}.{}_involved_loci.locus
+          GROUP BY variant.locus
+        ', $.database_name, $.data_request_name, $.bucket_name,
+        $.data_request_name, $.database_name, $.data_request_name,
+        $.database_name, $.database_name, $.data_request_name,
+        $.database_name, $.data_request_name, $.database_name,
+        $.data_request_name, $.database_name,
+        $.data_request_name, $.database_name, $.database_name,
+        $.data_request_name, $.database_name, $.database_name,
+        $.database_name, $.data_request_name, $.database_name,
+        $.data_request_name)
+      WorkGroup: primary
+      ResultConfiguration:
+        OutputLocation.$: States.Format('s3://{}/{}/', $.bucket_name, $.data_request_name)
+    Next: RunVariantsQuery
+  RunVariantsQuery:
+    Type: Task
+    Resource: arn:aws:states:::athena:startQueryExecution.sync
+    Parameters:
+      QueryString.$: >
+        States.Format('
+          CREATE TABLE {}.{}_variants 
+          WITH (
+            format = \'PARQUET\',
+            external_location = \'s3://{}/data_request/{}/variants/\'
+          ) AS 
+          SELECT
+              sv.locus,
+              sv.sample_id,
+              allele_1,
+              allele_2
+          FROM
+              {}.sample_variant AS sv
+              INNER JOIN {}.{}_involved_loci loci ON sv.locus = loci.locus
+          ORDER BY sv.locus
+        ', $.database_name, $.data_request_name, $.bucket_name,
+        $.data_request_name, $.database_name, $.database_name,
+        $.data_request_name)
+      WorkGroup: primary
+      ResultConfiguration:
+        OutputLocation.$: States.Format('s3://{}/{}/', $.bucket_name, $.data_request_name)
+    Next: RunHeadersQuery
+  RunHeadersQuery:
+    Type: Task
+    Resource: arn:aws:states:::athena:startQueryExecution.sync
+    Parameters:
+      QueryString.$: >
+        States.Format('
+          CREATE TABLE {}.{}_headers 
+          WITH (
+            format = \'PARQUET\',
+            external_location = \'s3://{}/data_request/{}/headers/\'
+          ) AS 
+          SELECT
+              key,
+              case
+                  when number = \'1\' then \'.\'
+                  else number
+              end as number,
+              val_type,
+              arbitrary(description)
+          FROM {}.annotation_info
+          GROUP BY key, number, val_type
+          ORDER BY key
+        ', $.database_name, $.data_request_name, $.bucket_name, $.data_request_name, $.database_name)
+      WorkGroup: primary
+      ResultConfiguration:
+        OutputLocation.$: States.Format('s3://{}/{}/', $.bucket_name, $.data_request_name)
+    End: RunExportVcfLambda
+  RunExportVcfLambda:
+    Type: Task
+    Resource: arn:aws:states:::lambda:invoke
+    Parameters:
+      FunctionName: export_vcf
+      Payload:
+        data_request_name.$: $.data_request_name
+        bucket_name.$: $.bucket_name
+    End: true
