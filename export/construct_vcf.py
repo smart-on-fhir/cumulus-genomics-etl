@@ -3,15 +3,15 @@ from collections import defaultdict
 import pyarrow.parquet as pq
 
 
-def create_vcf_headers():
+def create_vcf_headers(root_data: str):
     info_lines = []
-    table = pq.read_table("data/headers/")
+    table = pq.read_table(f"{root_data}/headers/")
     for row in table.to_pylist():
         line = f'##INFO=<ID={row["key"]},Number={row["number"]},Type={row["val_type"]},Description="{row["description"].replace('"', "")}">'
         info_lines.append(line)
 
     # 2. Parse Sample IDs
-    table = pq.read_table("data/samples/")
+    table = pq.read_table(f"{root_data}/samples/")
     sample_ids = [
         line["sample_id"].strip().replace('"', "")
         for line in table.to_pylist()
@@ -28,9 +28,9 @@ def create_vcf_headers():
     return header, sample_ids
 
 
-def parse_variant_data():
+def parse_variant_data(root_data: str):
     v_data = defaultdict(dict)
-    table = pq.read_table("data/variants/")
+    table = pq.read_table(f"{root_data}/variants/")
     for row in table.to_pylist():
         # Convert 0, 1, 2 to VCF format strings
         gt = f"{row['allele_1']}/{row['allele_2']}"
@@ -38,13 +38,13 @@ def parse_variant_data():
     return v_data
 
 
-def parse_annotation_data():
-    table = pq.read_table("data/annotations/")
+def parse_annotation_data(annotation_path: str):
+    table = pq.read_table(annotation_path)
     annotation_data = {}
     for row in table.to_pylist():
         # Assuming keys and valuez are JSON-encoded strings like '["key1", "key2"]'
-        keys = row["keys"][1:-1].split(", ")
-        vals = [val[1:-1].split(", ") for val in row["valuez"][1:-1].split(", ")]
+        keys = row["keys"][1:-1]
+        vals = row["valuez"][1:-1]
 
         info_pairs = []
         for k, v in zip(keys, vals):
@@ -56,8 +56,8 @@ def parse_annotation_data():
     return annotation_data
 
 
-def write_vcf(header_str, variant_data, samples, annotation_data):
-    vcf_path = "data/output.vcf"
+def write_vcf(root_data: str, header_str, variant_data, samples, annotation_data):
+    vcf_path = f"{root_data}/output.vcf"
     with open(vcf_path, "a") as f:
         f.write(header_str)
         for locus in sorted(variant_data.keys()):

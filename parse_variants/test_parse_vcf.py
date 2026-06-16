@@ -11,7 +11,7 @@ from data_types import (
     e_annotation_list,
     VCFSchemaList,
 )
-from parse.persist import PersistFn
+from parse_variants.persist import PersistFn
 from parse_vcf import batch_process_vcf, _parse_reference_genome_build
 
 
