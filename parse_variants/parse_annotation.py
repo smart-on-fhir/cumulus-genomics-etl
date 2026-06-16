@@ -1,30 +1,28 @@
-import logging as ogging
+import logging
 
-from cyvcf2 import Variant
+import cyvcf2
 
-from data_types import ParsedVariant, AnnotationInfo, AnnotationList
+from shared import data_types
 
-logger = ogging.getLogger()
+logger = logging.getLogger()
 logger.setLevel("INFO")
 
-default = AnnotationInfo("__", "1", "String", "")
+default = data_types.AnnotationInfo("__", "1", "String", "")
 
 
 def process_annotations(
-    variant: Variant, parsed_variant: ParsedVariant, meta: dict[str, AnnotationInfo]
-) -> AnnotationList:
-    add_to: AnnotationList = ([], [], [], [], [], [])
+    variant: cyvcf2.Variant,
+    locus: str,
+    batch: data_types.Batch,
+    meta: dict[str, data_types.AnnotationInfo],
+) -> None:
     for ann in variant.INFO:
         val_str, val_num, val_arr_str, val_arr_num = _parse_value(
             ann[1], meta.get(ann[0], default).val_type, meta.get(ann[0], default).number
         )
-        add_to[0].append(parsed_variant[4])
-        add_to[1].append(ann[0])
-        add_to[2].append(val_str)
-        add_to[3].append(val_num)
-        add_to[4].append(val_arr_str)
-        add_to[5].append(val_arr_num)
-    return add_to
+        batch.annotations.add_row(
+            (locus, ann[0], val_str, val_num, val_arr_str, val_arr_num)
+        )
 
 
 def _safe_cast_float(val) -> float | None:
@@ -39,7 +37,7 @@ def _safe_cast_float(val) -> float | None:
 
 def _parse_value(
     value, val_type: str, number: str
-) -> tuple[str, float, list[str], list[float]]:
+) -> tuple[str | None, float | None, list[str], list[float]]:
     val_str: str | None = None
     val_num: float | None = None
     val_arr_str: list[str] | None = []
@@ -72,7 +70,7 @@ def _parse_value(
 
 # This is inefficient, but this table is tiny, and this makes access
 # a lot easier
-def annotation_info_to_arrays(infos: list[AnnotationInfo]) -> tuple:
+def annotation_info_to_arrays(infos: list[data_types.AnnotationInfo]) -> tuple:
     key = []
     number = []
     number_long = []

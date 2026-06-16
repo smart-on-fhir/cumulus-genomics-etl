@@ -9,12 +9,12 @@ import pyarrow.parquet as pq
 from pyarrow import Schema
 from typing_extensions import TypeAlias
 
-from data_types import sample_variant, parsed_variant, annotation, annotation_info, vcf
+from shared.data_types import SchemaBackedDataObject
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
-PersistFn: TypeAlias = Callable[[tuple, str, str, str], str]
+PersistFn: TypeAlias = Callable[[SchemaBackedDataObject, str, str], str]
 
 
 class Database:
@@ -28,14 +28,17 @@ class Database:
         self.s3 = s3
         self.file_system_prefix = file_system_prefix
 
-    def write_to_s3(self, rows: tuple, table: str, range_str: str, vcf: str) -> str:
-        schema = self._fetch_schema(table)
-        if len(rows) == 0 or len(rows[0]) == 0 or schema is None:
+    def write_to_s3(
+        self, rows: SchemaBackedDataObject, range_str: str, vcf: str
+    ) -> str:
+        schema = rows.schema()
+        table = rows.table_name()
+        if len(rows) == 0 or schema is None:
             logger.info("No rows persisted")
             return ""
-        logger.info(f"Writing {len(rows[0])} to table {table}")
+        logger.info(f"Writing {len(rows)} to table {table}")
         key = self._construct_s3_key(table, vcf, range_str)
-        table = self._create_pq_table(rows, schema)
+        table = self._create_pq_table(rows.to_tuple(), schema)
 
         logging.info("Writing rows to byte buffer")
         buffer = io.BytesIO()
@@ -47,31 +50,17 @@ class Database:
         return key
 
     def write_to_fs(
-        self, rows: tuple, table: str, range_str: str, vcf_file_name: str
+        self, rows: SchemaBackedDataObject, range_str: str, vcf_file_name: str
     ) -> str:
-        schema = self._fetch_schema(table)
+        table = rows.table_name()
+        schema = rows.schema()
         if len(rows) == 0 or schema is None:
             return ""
         path = self._construct_fs_path(table, vcf_file_name, range_str)
         pathlib.Path(os.path.dirname(path)).mkdir(parents=True, exist_ok=True)
-        table = self._create_pq_table(rows, schema)
+        table = self._create_pq_table(rows.to_tuple(), schema)
         pq.write_table(table, path)
         return path
-
-    def _fetch_schema(self, table: str) -> Schema | None:
-        if table == "sample_variant":
-            return sample_variant
-        elif table == "variant":
-            return parsed_variant
-        elif table == "annotation":
-            return annotation
-        elif table == "annotation_info":
-            return annotation_info
-        elif table == "vcf":
-            return vcf
-        else:
-            logger.warning("Could not find schema for table")
-            return None
 
     def _create_pq_table(self, rows: tuple, schema: Schema):
         table = pa.Table.from_arrays(arrays=rows, schema=schema)

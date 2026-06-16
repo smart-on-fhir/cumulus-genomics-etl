@@ -5,7 +5,7 @@ import os
 import boto3
 
 from deidentify import populate_athena_codes
-from sample_query import hydrate_samples, SampleDatum, pull_sample_data
+import sample_query
 from sample_persist import persist_samples_to_disk, write_samples_to_s3
 
 logger = logging.getLogger()
@@ -45,7 +45,7 @@ def lambda_handler(event, context):
     local_athena_mapping = pull_mapping_file(athena_mapping_key, mapping_bucket)
     logger.info("Downloading sample info CSV")
     local_sample_info = pull_mapping_file(mrn_mapping_key, mapping_bucket)
-    sample_data: list[SampleDatum] = pull_sample_data(
+    sample_data: list[sample_query.SampleDatum] = sample_query.pull_sample_data(
         sample_ids, build, vcf, local_sample_info
     )
     logger.info(f"Pulled data for {len(sample_data)} samples")
@@ -58,7 +58,7 @@ def lambda_handler(event, context):
         )
     logger.info(f"Parsed {len(sample_ids)} sample/vcf pairs to hydrate")
     logger.info("Hydrating sample data")
-    full_samples = hydrate_samples(sample_data)
+    full_samples = sample_query.hydrate_samples(sample_data)
     logger.info("Writing samples to local parquet")
     local_parquet = persist_samples_to_disk(full_samples, "/tmp/")
     logger.info(f"Persisting samples to {destination_bucket}")
