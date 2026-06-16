@@ -25,20 +25,30 @@ def fix_dict(samples: list[dict]):
 
 
 def lambda_handler(event, context):
-    queue_url = os.environ.get("VCF_CHUNK_QUEUE_URL")
     message_body = json.loads(event["Records"][0]["body"])
     vcf_file_key = message_body.get("vcf_file_key")
     vcf_file_bucket = message_body.get("vcf_file_bucket")
     index_file_key = message_body.get("index_file_key")
     range_str = message_body.get("range")
+    if (
+        vcf_file_key is None
+        or vcf_file_bucket is None
+        or index_file_key is None
+        or range_str is None
+    ):
+        logger.error("Missing required parameters in message body.")
+        return {"statusCode": 400, "message": "Missing required parameters."}
     persist_header_data: bool = bool(message_body.get("persist_header_data", False))
     force_overwrite: bool = bool(message_body.get("force_overwrite", False))
-    bucket = os.environ.get("DESTINATION_BUCKET")
+    destination_bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
+    if not destination_bucket:
+        logger.error("No destination bucket provided in environment variables.")
+        return {"statusCode": 500, "message": "No destination bucket configured."}
 
     already_processed = s3_object_uploaded_within_last_hour(
-        bucket, f"variant/{vcf_file_key}_{range_str}_1.parquet"
+        destination_bucket, f"variant/{vcf_file_key}_{range_str}_1.parquet"
     ) or s3_object_uploaded_within_last_hour(
-        bucket, f"variant/{vcf_file_key}_{range_str}_0.parquet"
+        destination_bucket, f"variant/{vcf_file_key}_{range_str}_0.parquet"
     )
     if already_processed and not force_overwrite:
         logger.info("Duplicate call detected (fresh parquets). Short circuiting")
@@ -58,11 +68,11 @@ def lambda_handler(event, context):
     logging.info("Creating a temp file for VCF processing")
     tmp_dir = "/tmp/vcf_processing"
     os.makedirs(tmp_dir, exist_ok=True)
-    logging.info(f"Creating Database object for destination bucket {bucket}")
-    db = Database(bucket, s3, tmp_dir)
-    process_from_dir(
-        vcf_file_key, vcf, range_str, db.write_to_s3, persist_header_data, queue_url
+    logging.info(
+        f"Creating Database object for destination bucket {destination_bucket}"
     )
+    db = Database(destination_bucket, s3, tmp_dir)
+    process_from_dir(vcf_file_key, vcf, range_str, db.write_to_s3, persist_header_data)
 
     return {"statusCode": 200, "body": "Parsed"}
 
@@ -90,32 +100,10 @@ def process_from_dir(
     range_str: str,
     persist_fn: PersistFn,
     persist_header_data: bool,
-    queue_url: str,
 ) -> None:
     logging.info("Processing VCF")
-    samples = batch_process_vcf(key, vcf, range_str, persist_fn, persist_header_data)
-    if samples:
-        logger.info(f"Dispatching {len(samples)} samples to hydration queue")
-    _async_dispatch_hydrate(key, samples, queue_url)
+    batch_process_vcf(key, vcf, range_str, persist_fn, persist_header_data)
     logging.info("Done parsing VCF")
-
-
-def _async_dispatch_hydrate(
-    vcf_name: str, samples: list[tuple[str, str]], queue_url: str
-):
-    batches = []
-    for i in range(0, len(samples), 100):
-        batches.append(
-            {
-                "sample_ids": [s[0] for s in samples[i : i + 100]],
-                "build": samples[0][1],
-                "batch_num": i,
-                "vcf": vcf_name,
-            }
-        )
-    logger.info(f"Created {len(batches)} batches of samples to be hydrated")
-    for batch in batches:
-        sqs.send_message(QueueUrl=queue_url, MessageBody=json.dumps(batch))
 
 
 def s3_object_uploaded_within_last_hour(bucket: str, key: str) -> bool:

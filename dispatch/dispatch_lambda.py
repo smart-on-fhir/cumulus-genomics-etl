@@ -15,10 +15,39 @@ logger = logging.getLogger()
 logger.setLevel("INFO")
 
 
+def _async_dispatch_parse(
+    key: str, bucket: str, range_str: str, queue_url: str, persist_header_data: bool
+):
+    logger.info(
+        f"Dispatching a parsing job to queue {queue_url} for range {range_str}..."
+    )
+    body = {
+        "vcf_file_bucket": bucket,
+        "vcf_file_key": key,
+        "index_file_key": key + ".tbi",
+        "range": range_str,
+        "persist_header_data": persist_header_data,
+    }
+    sqs.send_message(QueueUrl=queue_url, MessageBody=json.dumps(body))
+
+
 def lambda_handler(event, context):
     source_key = event.get("source_key")
     source_bucket = event.get("source_bucket")
-    queue_url = os.environ.get("VCF_CHUNK_QUEUE_URL")
+    header_queue_url = os.environ.get("VCF_HEADER_QUEUE_URL")
+    segment_queue_url = os.environ.get("VCF_SEGMENT_QUEUE_URL")
+    if not source_key:
+        logger.error("No source key provided in event.")
+        return {"status_code": 400, "message": "No source key provided."}
+    if not source_bucket:
+        logger.error("No source bucket provided in event.")
+        return {"status_code": 400, "message": "No source bucket provided."}
+    if not header_queue_url:
+        logger.error("No header queue URL provided in environment variables.")
+        return {"status_code": 500, "message": "No header queue URL configured."}
+    if not segment_queue_url:
+        logger.error("No segment queue URL provided in environment variables.")
+        return {"status_code": 500, "message": "No segment queue URL configured."}
 
     logger.info(
         f"Starting chunking and dispatch. Key = {source_key} Bucket = {source_bucket}"
@@ -45,22 +74,10 @@ def lambda_handler(event, context):
     ranges = create_chunk_ranges(vcf_size_bytes, vcf, one_hundred_mb)
     logger.info(f"Calculated {len(ranges)} ranges for this VCF. Dispatching...")
     for i, r in enumerate(ranges):
-        _async_dispatch_parse(source_key, source_bucket, r, queue_url, i == 0)
+        _async_dispatch_parse(source_key, source_bucket, r, segment_queue_url, i == 0)
+    logger.info("Dispatching header parsing job...")
+    _async_dispatch_parse(source_key, source_bucket, "header", header_queue_url, True)
     return {
         "status_code": 200,
         "message": ranges,
     }
-
-
-def _async_dispatch_parse(
-    key: str, bucket: str, range_str: str, queue_url: str, persist_header_data: bool
-):
-    logger.info(f"Dispatching a parsing job to queue for range {range}...")
-    body = {
-        "vcf_file_bucket": bucket,
-        "vcf_file_key": key,
-        "index_file_key": key + ".tbi",
-        "range": range_str,
-        "persist_header_data": persist_header_data,
-    }
-    sqs.send_message(QueueUrl=queue_url, MessageBody=json.dumps(body))

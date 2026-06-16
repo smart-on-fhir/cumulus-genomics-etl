@@ -15,15 +15,23 @@ s3 = boto3.client("s3")
 
 
 def lambda_handler(event, context):
-    destination_bucket = os.environ.get("DESTINATION_BUCKET")
+    destination_bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
     athena_mapping_key = os.environ.get("ATHENA_MAPPING_CSV_PATH")
     mrn_mapping_key = os.environ.get("MRN_MAPPING_CSV_PATH")
     mapping_bucket = os.environ.get("MAPPING_BUCKET")
-    valid_env = _validate_env(
-        destination_bucket, mapping_bucket, athena_mapping_key, mrn_mapping_key
-    )
-    if not valid_env:
+    if (
+        not destination_bucket
+        or not athena_mapping_key
+        or not mrn_mapping_key
+        or not mapping_bucket
+    ):
+        logger.warning("One or more required environment variables not set, exiting")
         return
+    else:
+        logger.info(f"Destination bucket: {destination_bucket}")
+        logger.info(
+            f"Using CSV at s3://{mapping_bucket}/{mrn_mapping_key} to deidentify MRNs"
+        )
 
     records = event.get("Records", [])
     logger.info(f"Processing {len(records)} records")
@@ -55,32 +63,6 @@ def lambda_handler(event, context):
     local_parquet = persist_samples_to_disk(full_samples, "/tmp/")
     logger.info(f"Persisting samples to {destination_bucket}")
     write_samples_to_s3(local_parquet, destination_bucket, body["vcf"], batch_num)
-
-
-def _validate_env(
-    bucket: str | None,
-    mapping_bucket: str | None,
-    mapping_csv: str | None,
-    key_loc: str | None,
-) -> bool:
-    if bucket is None:
-        logger.info("No bucket set, exiting")
-        return False
-    elif mapping_csv is None:
-        logger.warning("No mapping csv location set, exiting")
-        return False
-    elif mapping_bucket is None:
-        logger.warning("No mapping bucket set, exiting")
-        return False
-    elif key_loc is None:
-        logger.warning("No snowflake secret set, exiting")
-        return False
-    else:
-        logger.info(f"Destination bucket: {bucket}")
-        logger.info(
-            f"Using CSV at s3://{mapping_bucket}/{mapping_csv} to deidentify MRNs"
-        )
-        return True
 
 
 def pull_snowflake_key(secret_name: str) -> str:

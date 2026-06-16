@@ -59,7 +59,7 @@ States:
     Parameters:
       QueryString.$: >
         States.Format('
-          CREATE TABLE {}.{}_involved_samples 
+          CREATE TABLE IF NOT EXISTS {}.{}_involved_samples 
           WITH (
             format = \'PARQUET\',
             external_location = \'s3://{}/data_request/{}/samples/\'
@@ -120,13 +120,11 @@ States:
           GROUP BY variant.locus
         ', $.database_name, $.data_request_name, $.bucket_name,
         $.data_request_name, $.database_name, $.data_request_name,
-        $.database_name, $.database_name, $.data_request_name,
-        $.database_name, $.data_request_name, $.database_name,
-        $.data_request_name, $.database_name,
-        $.data_request_name, $.database_name, $.database_name,
-        $.data_request_name, $.database_name, $.database_name,
-        $.database_name, $.data_request_name, $.database_name,
-        $.data_request_name)
+        $.database_name, $.database_name, $.data_request_name, $.database_name,
+        $.data_request_name, $.database_name, $.data_request_name,
+        $.database_name, $.data_request_name, $.database_name, $.database_name,
+        $.data_request_name, $.database_name, $.database_name, $.database_name,
+        $.data_request_name, $.database_name, $.data_request_name)
       WorkGroup: primary
       ResultConfiguration:
         OutputLocation.$: States.Format('s3://{}/{}/', $.bucket_name, $.data_request_name)
@@ -134,6 +132,7 @@ States:
   RunVariantsQuery:
     Type: Task
     Resource: arn:aws:states:::athena:startQueryExecution.sync
+    ResultPath: $.variants_results
     Parameters:
       QueryString.$: >
         States.Format('
@@ -161,6 +160,7 @@ States:
   RunHeadersQuery:
     Type: Task
     Resource: arn:aws:states:::athena:startQueryExecution.sync
+    ResultPath: $.headers_results
     Parameters:
       QueryString.$: >
         States.Format('
@@ -176,20 +176,21 @@ States:
                   else number
               end as number,
               val_type,
-              arbitrary(description)
+              arbitrary(description) as description
           FROM {}.annotation_info
           GROUP BY key, number, val_type
           ORDER BY key
-        ', $.database_name, $.data_request_name, $.bucket_name, $.data_request_name, $.database_name)
+        ', $.database_name, $.data_request_name, $.bucket_name,
+        $.data_request_name, $.database_name)
       WorkGroup: primary
       ResultConfiguration:
         OutputLocation.$: States.Format('s3://{}/{}/', $.bucket_name, $.data_request_name)
-    End: RunExportVcfLambda
+    Next: RunExportVcfLambda
   RunExportVcfLambda:
     Type: Task
     Resource: arn:aws:states:::lambda:invoke
     Parameters:
-      FunctionName: export_vcf
+      FunctionName: VCFExport
       Payload:
         data_request_name.$: $.data_request_name
         bucket_name.$: $.bucket_name

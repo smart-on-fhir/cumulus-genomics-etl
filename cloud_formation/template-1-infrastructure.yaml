@@ -1,0 +1,231 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Base Infrastructure Stack - Storage & Messaging for Cumulus Genomics ETL Pipeline'
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: cumulus
+    Description: Project name for namespacing resources
+    AllowedPattern: '^[a-z0-9\-]+$'
+    ConstraintDescription: Must be lowercase alphanumeric with hyphens
+  
+  Environment:
+    Type: String
+    Default: dev
+    Description: Environment name (dev, staging, prod)
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    ConstraintDescription: Must be dev, staging, or prod
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Naming and Environment Configuration
+        Parameters:
+          - ProjectName
+          - Environment
+
+Resources:
+  # ============================================================================
+  # S3 Buckets
+  # ============================================================================
+  
+  VcfDataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectName}-${Environment}-vcf-data-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  AthenaGenomicsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  # ============================================================================
+  # Dead Letter Queues
+  # ============================================================================
+  
+  VcfHeaderQueueDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-header-dlq'
+      MessageRetentionPeriod: 1209600  # 14 days
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfSegmentQueueDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-segment-dlq'
+      MessageRetentionPeriod: 1209600  # 14 days
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfSampleQueueDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-sample-dlq'
+      MessageRetentionPeriod: 1209600  # 14 days
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  # ============================================================================
+  # Primary SQS Queues
+  # ============================================================================
+  
+  VcfHeaderQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-header-queue'
+      VisibilityTimeout: 900  # 15 minutes
+      MessageRetentionPeriod: 345600  # 4 days
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt VcfHeaderQueueDLQ.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfSegmentQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-segment-queue'
+      VisibilityTimeout: 900  # 15 minutes
+      MessageRetentionPeriod: 345600  # 4 days
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt VcfSegmentQueueDLQ.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfSampleQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-sample-queue'
+      VisibilityTimeout: 900  # 15 minutes
+      MessageRetentionPeriod: 345600  # 4 days
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt VcfSampleQueueDLQ.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+Outputs:
+  VcfDataBucketName:
+    Description: Name of the VCF data source S3 bucket
+    Value: !Ref VcfDataBucket
+    Export:
+      Name: !Sub '${AWS::StackName}-VcfDataBucketName'
+
+  VcfDataBucketArn:
+    Description: ARN of the VCF data source S3 bucket
+    Value: !GetAtt VcfDataBucket.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-VcfDataBucketArn'
+
+  AthenaGenomicsBucketName:
+    Description: Name of the Athena genomics destination S3 bucket
+    Value: !Ref AthenaGenomicsBucket
+    Export:
+      Name: !Sub '${AWS::StackName}-AthenaGenomicsBucketName'
+
+  AthenaGenomicsBucketArn:
+    Description: ARN of the Athena genomics destination S3 bucket
+    Value: !GetAtt AthenaGenomicsBucket.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-AthenaGenomicsBucketArn'
+
+  VcfHeaderQueueUrl:
+    Description: URL of the VCF header queue
+    Value: !Ref VcfHeaderQueue
+    Export:
+      Name: !Sub '${AWS::StackName}-VcfHeaderQueueUrl'
+
+  VcfHeaderQueueArn:
+    Description: ARN of the VCF header queue
+    Value: !GetAtt VcfHeaderQueue.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-VcfHeaderQueueArn'
+
+  VcfSegmentQueueUrl:
+    Description: URL of the VCF segment queue
+    Value: !Ref VcfSegmentQueue
+    Export:
+      Name: !Sub '${AWS::StackName}-VcfSegmentQueueUrl'
+
+  VcfSegmentQueueArn:
+    Description: ARN of the VCF segment queue
+    Value: !GetAtt VcfSegmentQueue.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-VcfSegmentQueueArn'
+
+  VcfSampleQueueUrl:
+    Description: URL of the VCF sample hydration queue
+    Value: !Ref VcfSampleQueue
+    Export:
+      Name: !Sub '${AWS::StackName}-VcfSampleQueueUrl'
+
+  VcfSampleQueueArn:
+    Description: ARN of the VCF sample hydration queue
+    Value: !GetAtt VcfSampleQueue.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-VcfSampleQueueArn'
