@@ -4,8 +4,8 @@ import unittest
 
 import pyarrow.parquet as pq
 
-from data_types import SampleVariantList
-from persist import Database
+from shared.data_types import SampleVariantList
+from shared.persist import Database
 
 
 class Persistence(unittest.TestCase):
@@ -22,15 +22,14 @@ class Persistence(unittest.TestCase):
         self.assertEqual(expected, actual)
 
     def test_write_to_fs(self):
-        rows_before: SampleVariantList = (
-            ["chr1-1000-A", "chr1-1000-A", "chr2-2000-G", "chr2-2000-G"],
-            [0, 1, 0, 0],
-            [1, 2, 0, 1],
-            ["SAMPLE1", "SAMPLE2", "SAMPLE1", "SAMPLE2"],
-        )
+        rows_before: SampleVariantList = SampleVariantList()
+        rows_before.loci = ["chr1-1000-A", "chr1-1000-A", "chr2-2000-G", "chr2-2000-G"]
+        rows_before.allele_1 = [0, 1, 0, 0]
+        rows_before.allele_2 = [1, 2, 0, 1]
+        rows_before.sample_ids = ["SAMPLE1", "SAMPLE2", "SAMPLE1", "SAMPLE2"]
         with tempfile.TemporaryDirectory() as tmpdir:
             db = Database("fake_bucket", None, tmpdir)
-            db.write_to_fs(rows_before, "sample_variant", "foo.vcf.gz", "chr1:1:2")
+            db.write_to_fs(rows_before, "foo.vcf.gz", "chr1:1:2")
             rows_after = pq.read_table(
                 os.path.join(tmpdir, "sample_variant")
             ).to_pylist()
@@ -64,8 +63,8 @@ class Persistence(unittest.TestCase):
         self.assertEqual(expected_after, rows_after)
 
     def test_do_not_write_empty(self):
-        rows_before = []
+        rows_before = SampleVariantList()
         with tempfile.TemporaryDirectory() as tmpdir:
             db = Database("fake_bucket", None, tmpdir)
-            db.write_to_fs(rows_before, "sample_variant", "foo.vcf.gz", "chr1:1:2")
+            db.write_to_fs(rows_before, "foo.vcf.gz", "chr1:1:2")
             self.assertEqual(0, len(os.listdir(tmpdir)))

@@ -2,6 +2,7 @@
 # Exit immediately if a command exits with a non-zero status,
 # or if an uninitialized variable is used.
 set -euo pipefail
+sleep 2000
 
 # Fallback to environment variable if positional argument isn't provided
 S3_BUCKET="${1:-${AWS_S3_BUCKET:-}}"

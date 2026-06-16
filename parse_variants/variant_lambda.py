@@ -7,8 +7,9 @@ import boto3
 from botocore.exceptions import ClientError
 from cyvcf2 import VCF
 
-from parse_vcf import batch_process_vcf
-from persist import Database, PersistFn
+from parse_variant import batch_process_vcf
+from shared.persist import Database, PersistFn
+from shared.s3_utils import create_vcf_object
 
 s3 = boto3.client("s3", use_ssl=False)
 sqs = boto3.client("sqs")
@@ -63,7 +64,7 @@ def lambda_handler(event, context):
         logging.info("vcf_file_key or vcf_file_bucket not set")
         return []
 
-    vcf = create_vcf_object(index_file_key, vcf_file_bucket, vcf_file_key)
+    vcf = create_vcf_object(index_file_key, vcf_file_bucket, vcf_file_key, s3)
 
     logging.info("Creating a temp file for VCF processing")
     tmp_dir = "/tmp/vcf_processing"
@@ -75,23 +76,6 @@ def lambda_handler(event, context):
     process_from_dir(vcf_file_key, vcf, range_str, db.write_to_s3, persist_header_data)
 
     return {"statusCode": 200, "body": "Parsed"}
-
-
-def create_vcf_object(index_file_key, vcf_file_bucket, vcf_file_key) -> VCF:
-    logging.info("Downloading tbi...")
-    local_tbi = "/tmp/file.vcf.gz.tbi"
-    s3.download_file(vcf_file_bucket, index_file_key, local_tbi)
-    logging.info("Generating presigned URL")
-    vcf_url = s3.generate_presigned_url(
-        "get_object",
-        Params={"Bucket": vcf_file_bucket, "Key": vcf_file_key},
-        ExpiresIn=3600,
-    )
-    vcf_url = vcf_url.replace("https://", "http://")
-    logging.info("Constructing VCF")
-    vcf = VCF(vcf_url)
-    vcf.set_index(local_tbi)
-    return vcf
 
 
 def process_from_dir(

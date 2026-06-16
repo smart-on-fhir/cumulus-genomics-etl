@@ -1,16 +1,15 @@
 import logging
 
 import duckdb
-
-from sample_query import SampleDatum
+import sample_query
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
 
 def populate_athena_codes(
-    file_path: str, samples: list[SampleDatum]
-) -> list[SampleDatum]:
+    file_path: str, samples: list[sample_query.SampleDatum]
+) -> list[sample_query.SampleDatum]:
     mrns = [s.mrn for s in samples]
     logger.info(f"Reading file {file_path} into duckdb...")
     with duckdb.connect(database=":memory:") as con:

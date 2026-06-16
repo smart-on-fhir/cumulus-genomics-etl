@@ -1,16 +1,16 @@
 import unittest
 
 from deidentify import populate_athena_codes
-from hydrate_sample.sample_query import SampleDatum
+from hydrate_sample import sample_query
 
 
 class Mapper(unittest.TestCase):
     def test_get_fhir_mapping(self):
         file_path = "test_data/fake_mrn_mapping.csv.gz"
         mrn_list = [
-            SampleDatum("", "", "", "", "111"),
-            SampleDatum("", "", "", "", "222"),
-            SampleDatum("", "", "", "", "444"),
+            sample_query.SampleDatum("", "", "", "", "111"),
+            sample_query.SampleDatum("", "", "", "", "222"),
+            sample_query.SampleDatum("", "", "", "", "444"),
         ]
 
         actual = populate_athena_codes(file_path, mrn_list)
