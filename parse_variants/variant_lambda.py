@@ -39,7 +39,6 @@ def lambda_handler(event, context):
     ):
         logger.error("Missing required parameters in message body.")
         return {"statusCode": 400, "message": "Missing required parameters."}
-    persist_header_data: bool = bool(message_body.get("persist_header_data", False))
     force_overwrite: bool = bool(message_body.get("force_overwrite", False))
     destination_bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
     if not destination_bucket:
@@ -73,7 +72,7 @@ def lambda_handler(event, context):
         f"Creating Database object for destination bucket {destination_bucket}"
     )
     db = Database(destination_bucket, s3, tmp_dir)
-    process_from_dir(vcf_file_key, vcf, range_str, db.write_to_s3, persist_header_data)
+    process_from_dir(vcf_file_key, vcf, range_str, db.write_to_s3)
 
     return {"statusCode": 200, "body": "Parsed"}
 
@@ -83,10 +82,9 @@ def process_from_dir(
     vcf: VCF,
     range_str: str,
     persist_fn: PersistFn,
-    persist_header_data: bool,
 ) -> None:
     logging.info("Processing VCF")
-    batch_process_vcf(key, vcf, range_str, persist_fn, persist_header_data)
+    batch_process_vcf(key, vcf, range_str, persist_fn)
     logging.info("Done parsing VCF")
 
 
