@@ -1,0 +1,499 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: 'Single-stack SAM template for the Cumulus Genomics ETL pipeline'
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: cumulus
+    Description: Project name for namespacing resources
+    AllowedPattern: '^[a-z0-9\-]+$'
+    ConstraintDescription: Must be lowercase alphanumeric with hyphens
+
+  Environment:
+    Type: String
+    Default: dev
+    Description: Environment name (dev, staging, prod)
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    ConstraintDescription: Must be dev, staging, or prod
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Naming and Environment Configuration
+        Parameters:
+          - ProjectName
+          - Environment
+
+Resources:
+  # ============================================================================
+  # Storage and messaging resources
+  # ============================================================================
+
+  VcfDataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectName}-${Environment}-vcf-data-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  AthenaGenomicsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfHeaderQueueDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-header-dlq'
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfSegmentQueueDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-segment-dlq'
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfSampleQueueDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-sample-dlq'
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfHeaderQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-header-queue'
+      VisibilityTimeout: 900
+      MessageRetentionPeriod: 345600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt VcfHeaderQueueDLQ.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfSegmentQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-segment-queue'
+      VisibilityTimeout: 900
+      MessageRetentionPeriod: 345600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt VcfSegmentQueueDLQ.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfSampleQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-sample-queue'
+      VisibilityTimeout: 900
+      MessageRetentionPeriod: 345600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt VcfSampleQueueDLQ.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  # ============================================================================
+  # Lambda layers
+  # ============================================================================
+
+  Cyvcf2Layer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub '${ProjectName}-${Environment}-cyvcf2'
+      Description: Lambda layer containing cyvcf2 dependencies
+      ContentUri: layers/cyvcf2_layer.zip
+      CompatibleRuntimes:
+        - python3.14
+
+  DuckDBLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub '${ProjectName}-${Environment}-duckdb'
+      Description: Lambda layer containing duckdb dependencies
+      ContentUri: layers/duckdb.zip
+      CompatibleRuntimes:
+        - python3.14
+
+  PyarrowLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub '${ProjectName}-${Environment}-pyarrow'
+      Description: Lambda layer containing pyarrow dependencies
+      ContentUri: layers/pyarrow_layer.zip
+      CompatibleRuntimes:
+        - python3.14
+
+  TypingExtensionsLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub '${ProjectName}-${Environment}-typing-extensions'
+      Description: Lambda layer containing typing extensions dependencies
+      ContentUri: layers/typing-extensions.zip
+      CompatibleRuntimes:
+        - python3.14
+
+  SharedUtilsLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub '${ProjectName}-${Environment}-shared-utils'
+      Description: Lambda layer containing shared utility modules
+      ContentUri: ../shared
+      CompatibleRuntimes:
+        - python3.14
+
+  # ============================================================================
+  # Lambda functions
+  # ============================================================================
+
+  DispatcherLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-dispatcher'
+      Runtime: python3.14
+      Handler: dispatch_lambda.lambda_handler
+      CodeUri: ../dispatch
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:ListBucket
+              Resource:
+                - !GetAtt VcfDataBucket.Arn
+                - !Sub '${VcfDataBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - sqs:SendMessage
+              Resource:
+                - !GetAtt VcfHeaderQueue.Arn
+                - !GetAtt VcfSegmentQueue.Arn
+      Timeout: 900
+      MemorySize: 512
+      Layers:
+        - !Ref Cyvcf2Layer
+      Environment:
+        Variables:
+          VCF_DATA_BUCKET: !Ref VcfDataBucket
+          VCF_HEADER_QUEUE_URL: !Ref VcfHeaderQueue
+          VCF_SEGMENT_QUEUE_URL: !Ref VcfSegmentQueue
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+
+  HeaderParserLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-header-parser'
+      Runtime: python3.14
+      Handler: header_lambda.lambda_handler
+      CodeUri: ../parse_headers
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sqs:ReceiveMessage
+                - sqs:DeleteMessage
+                - sqs:GetQueueAttributes
+              Resource:
+                - !GetAtt VcfHeaderQueue.Arn
+            - Effect: Allow
+              Action:
+                - s3:ListBucket
+              Resource:
+                - !GetAtt VcfDataBucket.Arn
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+              Resource:
+                - !Sub '${VcfDataBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+              Resource:
+                - !Sub '${AthenaGenomicsBucket.Arn}/*'
+      Timeout: 900
+      MemorySize: 512
+      Layers:
+        - !Ref Cyvcf2Layer
+        - !Ref PyarrowLayer
+        - !Ref TypingExtensionsLayer
+        - !Ref SharedUtilsLayer
+      Environment:
+        Variables:
+          VCF_DATA_BUCKET: !Ref VcfDataBucket
+          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
+      Events:
+        HeaderQueue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt VcfHeaderQueue.Arn
+            BatchSize: 1
+            Enabled: true
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+
+  VariantParserLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-variant-parser'
+      Runtime: python3.14
+      Handler: variant_lambda.lambda_handler
+      CodeUri: ../parse_variants
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sqs:ReceiveMessage
+                - sqs:DeleteMessage
+                - sqs:GetQueueAttributes
+              Resource:
+                - !GetAtt VcfSegmentQueue.Arn
+            - Effect: Allow
+              Action:
+                - sqs:SendMessage
+              Resource:
+                - !GetAtt VcfSampleQueue.Arn
+            - Effect: Allow
+              Action:
+                - s3:ListBucket
+              Resource:
+                - !GetAtt VcfDataBucket.Arn
+                - !GetAtt AthenaGenomicsBucket.Arn
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+              Resource:
+                - !Sub '${VcfDataBucket.Arn}/*'
+                - !Sub '${AthenaGenomicsBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+              Resource:
+                - !Sub '${AthenaGenomicsBucket.Arn}/*'
+      Timeout: 900
+      MemorySize: 5120
+      Layers:
+        - !Ref Cyvcf2Layer
+        - !Ref PyarrowLayer
+        - !Ref TypingExtensionsLayer
+        - !Ref SharedUtilsLayer
+      Environment:
+        Variables:
+          VCF_DATA_BUCKET: !Ref VcfDataBucket
+          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
+          VCF_SAMPLE_QUEUE_URL: !Ref VcfSampleQueue
+      Events:
+        SegmentQueue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt VcfSegmentQueue.Arn
+            BatchSize: 1
+            Enabled: true
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+
+  SampleHydratorLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-sample-hydrator'
+      Runtime: python3.14
+      Handler: sample_lambda.lambda_handler
+      CodeUri: ../hydrate_sample
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sqs:ReceiveMessage
+                - sqs:DeleteMessage
+                - sqs:GetQueueAttributes
+              Resource:
+                - !GetAtt VcfSampleQueue.Arn
+            - Effect: Allow
+              Action:
+                - s3:ListBucket
+              Resource:
+                - !GetAtt VcfDataBucket.Arn
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+              Resource:
+                - !Sub '${VcfDataBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+              Resource:
+                - !Sub '${AthenaGenomicsBucket.Arn}/*'
+      Timeout: 900
+      MemorySize: 1024
+      Layers:
+        - !Ref PyarrowLayer
+        - !Ref DuckDBLayer
+      Environment:
+        Variables:
+          VCF_DATA_BUCKET: !Ref VcfDataBucket
+          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
+      Events:
+        SampleQueue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt VcfSampleQueue.Arn
+            BatchSize: 1
+            Enabled: true
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+
+  VCFExportLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-vcf-export'
+      Runtime: python3.14
+      Handler: export_lambda.lambda_handler
+      CodeUri: ../export
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:ListBucket
+                - s3:PutObject
+              Resource:
+                - !Sub '${AthenaGenomicsBucket.Arn}/*'
+                - !GetAtt AthenaGenomicsBucket.Arn
+      Timeout: 900
+      MemorySize: 5120
+      Environment:
+        Variables:
+          ATHENA_GENOMICS_BUCKET: !Ref AthenaGenomicsBucket
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+
+Outputs:
+  VcfDataBucketName:
+    Description: Name of the VCF data source S3 bucket
+    Value: !Ref VcfDataBucket
+
+  AthenaGenomicsBucketName:
+    Description: Name of the Athena genomics destination S3 bucket
+    Value: !Ref AthenaGenomicsBucket
+
+  VcfHeaderQueueUrl:
+    Description: URL of the VCF header queue
+    Value: !Ref VcfHeaderQueue
+
+  VcfSegmentQueueUrl:
+    Description: URL of the VCF segment queue
+    Value: !Ref VcfSegmentQueue
+
+  VcfSampleQueueUrl:
+    Description: URL of the VCF sample hydration queue
+    Value: !Ref VcfSampleQueue
+
+  DispatcherLambdaArn:
+    Description: ARN of the Dispatcher Lambda function
+    Value: !GetAtt DispatcherLambda.Arn
+
+  HeaderParserLambdaArn:
+    Description: ARN of the Header Parser Lambda function
+    Value: !GetAtt HeaderParserLambda.Arn
+
+  VariantParserLambdaArn:
+    Description: ARN of the Variant Parser Lambda function
+    Value: !GetAtt VariantParserLambda.Arn
+
+  SampleHydratorLambdaArn:
+    Description: ARN of the Sample Hydrator Lambda function
+    Value: !GetAtt SampleHydratorLambda.Arn
+
+  VCFExportLambdaArn:
+    Description: ARN of the VCF export Lambda function
+    Value: !GetAtt VCFExportLambda.Arn

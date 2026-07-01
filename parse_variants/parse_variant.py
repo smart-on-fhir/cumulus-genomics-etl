@@ -13,13 +13,14 @@ s3 = boto3.client("s3")
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
+CHUNK_SIZE = 5000
+
 
 def batch_process_vcf(
     file_name: str,
     vcf: cyvcf2.VCF,
     range_str: str,
     persist_fn: persist.PersistFn,
-    chunk_size=5000,
 ) -> None:
     vcf_type = parse_vcf_type(vcf)
     logger.info("Processing VCF with %d samples...", len(vcf.samples))
@@ -40,8 +41,8 @@ def batch_process_vcf(
     for i, variant in enumerate(vcf(range_str)):
         if i % 1000 == 0:
             logger.info("Row %i", i)
-        if i % chunk_size == 0:
-            chunk_no = int(i / chunk_size)
+        if i % CHUNK_SIZE == 0:
+            chunk_no = int(i / CHUNK_SIZE)
             _persist_batch(
                 persist_fn, batch, range_str + "_" + str(chunk_no), file_name
             )

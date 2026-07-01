@@ -2,59 +2,33 @@
 
 ## Overview
 
-This guide explains how to deploy the two production-ready CloudFormation templates for the Cumulus Genomics ETL pipeline:
+This repository now uses a single SAM template that combines the former infrastructure and compute stacks into one deployment:
 
-1. **Template 1: Base Infrastructure Stack** (`template-1-infrastructure.yaml`) - Provisions storage and messaging infrastructure
-2. **Template 2: Compute Pipeline Stack** (`template-2-compute-pipeline.yaml`) - Provisions Lambda functions, IAM roles, and event mappings
+- [template.yaml](template.yaml) - Single-stack SAM deployment for storage, messaging, IAM roles, Lambda functions, and SQS event mappings
 
 ## Prerequisites
 
 - AWS CLI configured with appropriate credentials
+- AWS SAM CLI
 - Access to the AWS account where resources will be deployed
-- Pre-existing S3 bucket for code artifacts
 - Docker 28+
+- A pre-existing S3 bucket for packaged Lambda code and layers, if you choose to package artifacts externally
 
 ## Deployment Steps
 
 ### Step 1: Prepare Deployment Artifacts
 
-This script zips up code artifacts and uploads them to your code artifacts bucket
-(created during prereqs). 
+The provided script packages layer assets into the local [cloud_formation/layers](layers) directory for the SAM template
+
 ```bash
-CUMULUS_CODE_ARTIFACTS="dev-cumulus-artifacts-671580021116" \
-  AWS_ACCESS_KEY_ID="my-key" \
-  AWS_SECRET_ACCESS_KEY="key-access-key" \
-  AWS_SESSION_TOKEN="my-very-long-session-token" \
   ./build.sh
 ```
 
-### Step 2: Deploy Template 1 (Infrastructure Stack)
+### Step 2: Deploy the Single SAM Template
 
-__Template__: [template-1-infrastructure.yaml](template-1-infrastructure.yaml)
-__Parameters__:
+Example using the provided example_samconfig.toml:
 
-- `Environment`: dev/production/etc.
-- `ProjectName`: Your internal identifier for this project. We used `cumulus`
-
-### Step 3: Deploy Template 2 (Compute Pipeline Stack)
-
-Once Template 1 is complete, deploy Template 2:
-
-__Template__: [template-2-compute-pipeline.yaml](template-2-compute-pipeline.yaml)
-__Parameters__:
-
-- `BaseStackName`: The name of the first CFT stack.
-- `Environment`: dev/production, etc. Keep consistent with template 1
-- `ProjectName`: cumulus Keep this consistent with template 1
-- `StagingBucketName`: Your artifact bucket (created in prereqs)
-
-If using the `build.sh` script in step 1, the remaining parameters will be constant:
-- `DispatchLambdaSourceKey`: `lambdas/dispatch.zip`
-- `ParseHeadersLambdaSourceKey`: `lambdas/parse_headers.zip`
-- `ParseVariantsLambdaSourceKey`: `lambdas/parse_variants.zip`
-- `HydrateSampleLambdaSourceKey`: `lambdas/hydrate_sample.zip`
-- `ExportLambdaSourceKey`: `lambdas/export.zip`
-- `LambdaLayerCyvcf2SourceKey`: `layers/cyvcf2_layer.zip`
-- `LambdaLayerDuckDBSourceKey`: `layers/duckdb.zip`
-- `LambdaLayerPyarrowSourceKey`: `layers/pyarrow_layer.zip`
-- `LambdaLayerTypingExtensionsSourceKey`: `layers/typing-extensions.zip`
+```bash
+sam build
+sam deploy --config-env dev --config-file example_samconfig.toml --guided
+```
