@@ -23,7 +23,12 @@ class Persistence(unittest.TestCase):
 
     def test_write_to_fs(self):
         rows_before: SampleVariantList = SampleVariantList()
-        rows_before.loci = ["chr1-1000-A", "chr1-1000-A", "chr2-2000-G", "chr2-2000-G"]
+        rows_before.vrs_ids = [
+            "chr1-1000-A",
+            "chr1-1000-A",
+            "chr2-2000-G",
+            "chr2-2000-G",
+        ]
         rows_before.allele_1 = [0, 1, 0, 0]
         rows_before.allele_2 = [1, 2, 0, 1]
         rows_before.sample_ids = ["SAMPLE1", "SAMPLE2", "SAMPLE1", "SAMPLE2"]
@@ -38,25 +43,25 @@ class Persistence(unittest.TestCase):
             {
                 "allele_1": 0,
                 "allele_2": 1,
-                "locus": "chr1-1000-A",
+                "vrs_id": "chr1-1000-A",
                 "sample_id": "SAMPLE1",
             },
             {
                 "allele_1": 1,
                 "allele_2": 2,
-                "locus": "chr1-1000-A",
+                "vrs_id": "chr1-1000-A",
                 "sample_id": "SAMPLE2",
             },
             {
                 "allele_1": 0,
                 "allele_2": 0,
-                "locus": "chr2-2000-G",
+                "vrs_id": "chr2-2000-G",
                 "sample_id": "SAMPLE1",
             },
             {
                 "allele_1": 0,
                 "allele_2": 1,
-                "locus": "chr2-2000-G",
+                "vrs_id": "chr2-2000-G",
                 "sample_id": "SAMPLE2",
             },
         ]

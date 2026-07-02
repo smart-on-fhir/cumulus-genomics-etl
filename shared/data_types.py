@@ -23,13 +23,13 @@ parsed_variant = pa.schema(
         ("start", pa.int64()),
         ("ref", pa.string()),
         ("alleles", pa.list_(pa.string())),
-        ("locus", pa.string()),
+        ("vrs_id", pa.string()),
     ]
 )
 
 sample_variant = pa.schema(
     [
-        ("locus", pa.string()),
+        ("vrs_id", pa.string()),
         ("allele_1", pa.int64()),
         ("allele_2", pa.int64()),
         ("sample_id", pa.string()),
@@ -38,7 +38,7 @@ sample_variant = pa.schema(
 
 annotation = pa.schema(
     [
-        ("locus", pa.string()),
+        ("vrs_id", pa.string()),
         ("key", pa.string()),
         ("val_str", pa.string()),
         ("val_num", pa.float64()),
@@ -150,7 +150,7 @@ class ParsedVariantList(SchemaBackedDataObject):
         self.start: list[int] = []
         self.ref: list[str] = []
         self.alleles: list[list[str]] = []
-        self.locus: list[str] = []
+        self.vrs_id: list[str] = []
 
     def table_name(self) -> str:
         return "variant"
@@ -164,7 +164,7 @@ class ParsedVariantList(SchemaBackedDataObject):
             self.start,
             self.ref,
             self.alleles,
-            self.locus,
+            self.vrs_id,
         )
 
     def add_row(self, row: tuple):
@@ -172,7 +172,7 @@ class ParsedVariantList(SchemaBackedDataObject):
         self.start.append(row[1])
         self.ref.append(row[2])
         self.alleles.append(row[3])
-        self.locus.append(row[4])
+        self.vrs_id.append(row[4])
 
     def __len__(self) -> int:
         return len(self.chrom)
@@ -180,7 +180,7 @@ class ParsedVariantList(SchemaBackedDataObject):
 
 class SampleVariantList(SchemaBackedDataObject):
     def __init__(self):
-        self.loci: list[str] = []
+        self.vrs_ids: list[str] = []
         self.allele_1: list[int] = []
         self.allele_2: list[int] = []
         self.sample_ids: list[str] = []
@@ -193,25 +193,25 @@ class SampleVariantList(SchemaBackedDataObject):
 
     def to_tuple(self) -> tuple:
         return (
-            self.loci,
+            self.vrs_ids,
             self.allele_1,
             self.allele_2,
             self.sample_ids,
         )
 
     def add_row(self, row: tuple):
-        self.loci.append(row[0])
+        self.vrs_ids.append(row[0])
         self.allele_1.append(row[1])
         self.allele_2.append(row[2])
         self.sample_ids.append(row[3])
 
     def __len__(self) -> int:
-        return len(self.loci)
+        return len(self.vrs_ids)
 
 
 class AnnotationList(SchemaBackedDataObject):
     def __init__(self):
-        self.loci: list[str] = []
+        self.vrs_ids: list[str] = []
         self.keys: list[str] = []
         self.val_strs: list[str | None] = []
         self.val_nums: list[float | None] = []
@@ -226,7 +226,7 @@ class AnnotationList(SchemaBackedDataObject):
 
     def to_tuple(self) -> tuple:
         return (
-            self.loci,
+            self.vrs_ids,
             self.keys,
             self.val_strs,
             self.val_nums,
@@ -235,7 +235,7 @@ class AnnotationList(SchemaBackedDataObject):
         )
 
     def add_row(self, row: tuple):
-        self.loci.append(row[0])
+        self.vrs_ids.append(row[0])
         self.keys.append(row[1])
         self.val_strs.append(row[2])
         self.val_nums.append(row[3])
@@ -243,7 +243,7 @@ class AnnotationList(SchemaBackedDataObject):
         self.val_arr_nums.append(row[5])
 
     def __len__(self) -> int:
-        return len(self.loci)
+        return len(self.vrs_ids)
 
 
 class VCFList(SchemaBackedDataObject):

@@ -41,10 +41,11 @@ class HeaderParser(unittest.TestCase):
             data_types.SampleShell("SAMPLE2", "GRCh38", "test_integration.vcf.gz"),
         ]
         expected_annotations = (
-            ["AF_gnomAD", "IntAnn", "GT", "DP", "GQ", "AD", "PL"],
-            ["A", "1", "1", "1", "1", "R", "G"],
+            ["AF_gnomAD", "IntAnn", "IHL_VRS", "GT", "DP", "GQ", "AD", "PL"],
+            ["A", "1", "1", "1", "1", "1", "R", "G"],
             [
                 "Value per alternate allele",
+                "Single value",
                 "Single value",
                 "Single value",
                 "Single value",
@@ -52,10 +53,20 @@ class HeaderParser(unittest.TestCase):
                 "Value per allele, including reference",
                 "Value per genotype (0/0, 0/1, 1/1 ...)",
             ],
-            ["Float", "Integer", "String", "Integer", "Integer", "Integer", "Integer"],
+            [
+                "Float",
+                "Integer",
+                "String",
+                "String",
+                "Integer",
+                "Integer",
+                "Integer",
+                "Integer",
+            ],
             [
                 '"gnomAD allele frequency"',
                 '"Integer annotation with single value"',
+                '"GA4GH VRS Allele id"',
                 '"Genotype"',
                 '"Read Depth"',
                 '"Genotype Quality"',
@@ -81,11 +92,13 @@ class HeaderParser(unittest.TestCase):
         annotation_infos = data_types.AnnotationInfoList()
         vcf_list = data_types.VCFList([], [], [], [])
         persist_fn = create_persist_fn(annotation_infos, vcf_list)
-        vcf = VCF("test_data/snapper_headers.vcf")
-        parse_header.parse_vcf_headers("test_data/snapper_headers.vcf", vcf, persist_fn)
+        vcf = VCF("test_data/snapper_headers.vcf.gz")
+        parse_header.parse_vcf_headers(
+            "test_data/snapper_headers.vcf.gz", vcf, persist_fn
+        )
 
         expected_vcfs = (
-            ["test_data/snapper_headers.vcf"],
+            ["test_data/snapper_headers.vcf.gz"],
             ["ignore"],
             ["hg38"],
             [["BCH-NOT-PHI-1", "BCH-NOT-PHI-2"]],

@@ -6,6 +6,7 @@
 ##contig=<ID=chr1,length=248956422>
 ##contig=<ID=chr2,length=242193529>
 ##INFO=<ID=AF_gnomAD,Number=A,Type=Float,Description="gnomAD allele frequency">
+##INFO=<ID=IHL_VRS,Number=1,Type=String,Description="GA4GH VRS Allele id">
 ##FILTER=<ID=PASS,Description="All filters passed">
 ##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
 ##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read Depth">
@@ -13,5 +14,5 @@
 ##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
 ##FORMAT=<ID=PL,Number=G,Type=Integer,Description="Phred-scaled genotype likelihoods">
 #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SAMPLE1	SAMPLE2
-chr1	1000	rs12345	A	T,C	350.2	PASS	AF_gnomAD=0.08,0.03;	GT:DP:GQ:AD:PL	0/1:35:40:25,10,0:40,0,45,60,80,90	1/2:45:45:0,20,25:50,55,0,60,65,70
-chr2	2000	rs67890	G	A	420.5	PASS	AF_gnomAD=0.18;	GT:DP:GQ:AD:PL	0/0:50:60:48,2:0,30,65	0/1:60:55:30,30:55,0,60
+chr1	1000	rs12345	A	T,C	350.2	PASS	AF_gnomAD=0.08,0.03;IHL_VRS=A;	GT:DP:GQ:AD:PL	0/1:35:40:25,10,0:40,0,45,60,80,90	1/2:45:45:0,20,25:50,55,0,60,65,70
+chr2	2000	rs67890	G	A	420.5	PASS	AF_gnomAD=0.18;IHL_VRS=B;	GT:DP:GQ:AD:PL	0/0:50:60:48,2:0,30,65	0/1:60:55:30,30:55,0,60

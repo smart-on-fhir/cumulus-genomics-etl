@@ -65,8 +65,8 @@ States:
             external_location = \'s3://{}/data_request/{}/samples/\'
           ) AS 
           SELECT distinct sv.sample_id
-          FROM {}.{}_involved_loci loci
-            INNER JOIN {}.sample_variant sv ON sv.locus = loci.locus
+          FROM {}.{}_involved_vrs_ids vrs_ids
+            INNER JOIN {}.sample_variant sv ON sv.vrs_id = vrs_ids.vrs_id
         ', $.database_name, $.data_request_name, $.bucket_name,
         $.data_request_name,  $.database_name, $.data_request_name,
         $.database_name)
@@ -95,29 +95,29 @@ States:
                       IF(val_num IS NOT NULL, ARRAY[CAST(val_num AS VARCHAR)], ARRAY[])
                   )) AS merged_values,
                   ann.key,
-                  {}.{}_involved_loci.locus
+                  {}.{}_involved_vrs_ids.vrs_id
               FROM {}.annotation AS ann
-                  INNER JOIN {}.{}_involved_loci ON {}.{}_involved_loci.locus = ann.locus
-              GROUP BY ann.key, {}.{}_involved_loci.locus
-              ORDER BY {}.{}_involved_loci.locus, ann.key
+                  INNER JOIN {}.{}_involved_vrs_ids ON {}.{}_involved_vrs_ids.vrs_id = ann.vrs_id
+              GROUP BY ann.key, {}.{}_involved_vrs_ids.vrs_id
+              ORDER BY {}.{}_involved_vrs_ids.vrs_id, ann.key
           ),
           involved_grouped_annotations AS (
               SELECT
                   ARRAY_AGG(involved_merged_annotations.key) AS keys,
                   ARRAY_AGG(involved_merged_annotations.merged_values) AS valuez,
-                  locus
+                  vrs_id
               FROM involved_merged_annotations
-              GROUP BY locus
+              GROUP BY vrs_id
           )
           SELECT
-            {}.variant.locus
+            {}.variant.vrs_id
             ,arbitrary(involved_grouped_annotations.keys) AS keys
             ,arbitrary(involved_grouped_annotations.valuez) AS valuez
           FROM
-            {}.{}_involved_loci
-            INNER JOIN {}.variant ON {}.variant.locus = {}.{}_involved_loci.locus
-            LEFT JOIN involved_grouped_annotations ON involved_grouped_annotations.locus = {}.{}_involved_loci.locus
-          GROUP BY variant.locus
+            {}.{}_involved_vrs_ids
+            INNER JOIN {}.variant ON {}.variant.vrs_id = {}.{}_involved_vrs_ids.vrs_id
+            LEFT JOIN involved_grouped_annotations ON involved_grouped_annotations.vrs_id = {}.{}_involved_vrs_ids.vrs_id
+          GROUP BY variant.vrs_id
         ', $.database_name, $.data_request_name, $.bucket_name,
         $.data_request_name, $.database_name, $.data_request_name,
         $.database_name, $.database_name, $.data_request_name, $.database_name,
@@ -142,14 +142,14 @@ States:
             external_location = \'s3://{}/data_request/{}/variants/\'
           ) AS 
           SELECT
-              sv.locus,
+              sv.vrs_id,
               sv.sample_id,
               allele_1,
               allele_2
           FROM
               {}.sample_variant AS sv
-              INNER JOIN {}.{}_involved_loci loci ON sv.locus = loci.locus
-          ORDER BY sv.locus
+              INNER JOIN {}.{}_involved_vrs_ids vrs_ids ON sv.vrs_id = vrs_ids.vrs_id
+          ORDER BY sv.vrs_id
         ', $.database_name, $.data_request_name, $.bucket_name,
         $.data_request_name, $.database_name, $.database_name,
         $.data_request_name)
