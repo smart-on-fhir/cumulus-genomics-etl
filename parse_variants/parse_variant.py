@@ -5,7 +5,7 @@ import boto3
 import cyvcf2
 
 from shared import data_types
-from parse_annotation import process_annotations
+from parse_annotation import get_vrs_id, process_annotations
 from shared.parse_annotation_headers import parse_annotation_headers, parse_vcf_type
 from shared import persist
 
@@ -14,6 +14,7 @@ logger = logging.getLogger()
 logger.setLevel("INFO")
 
 CHUNK_SIZE = 5000
+VRS_ID_COL = os.environ.get("VRS_ID_COL", "IHL_VRS")
 
 
 def batch_process_vcf(
@@ -36,6 +37,9 @@ def batch_process_vcf(
         )
         for i, k in enumerate(annotation_infos.key)
     }
+    if VRS_ID_COL not in meta:
+        logger.error(f"VRS ID column {VRS_ID_COL} not found in VCF INFO headers")
+        return
     variant: cyvcf2.Variant
     batch = data_types.Batch()
     for i, variant in enumerate(vcf(range_str)):
@@ -46,11 +50,12 @@ def batch_process_vcf(
             _persist_batch(
                 persist_fn, batch, range_str + "_" + str(chunk_no), file_name
             )
+        vrs_id = get_vrs_id(variant, VRS_ID_COL)
         if vcf_type == "sample":
-            _process_multi_sample_variant(variant, vcf, batch, meta)
+            _process_multi_sample_variant(variant, vcf, batch, meta, vrs_id)
         else:
             _process_implicit_sample_variant(
-                variant, os.path.basename(file_name), batch, meta
+                variant, os.path.basename(file_name), batch, meta, vrs_id
             )
     logger.info("Persisting...")
     _persist_batch(persist_fn, batch, range_str + "_0", file_name)
@@ -73,25 +78,26 @@ def _process_multi_sample_variant(
     vcf: cyvcf2.VCF,
     batch: data_types.Batch,
     meta: dict[str, data_types.AnnotationInfo],
+    vrs_id: str,
 ):
     proc_variant = (
         variant.CHROM,
         variant.POS,
         variant.REF,
         variant.ALT,
-        f"{variant.CHROM}-{variant.POS}-{variant.REF}-{':'.join(variant.ALT)}",
+        vrs_id,
     )
     added_variants = False
     for geno, smpl in zip(variant.genotypes, vcf.samples):
         if not _no_coverage(geno):
-            sv_to_add = _build_sample_var(proc_variant[4], geno, smpl)
+            sv_to_add = _build_sample_var(vrs_id, geno, smpl)
             batch.sample_variants.add_row(sv_to_add)
             added_variants = True
     if added_variants:
         batch.parsed_variants.add_row(proc_variant)
-        process_annotations(variant, proc_variant[4], batch, meta)
+        process_annotations(variant, vrs_id, batch, meta)
     else:
-        logger.warning(f"Found no variants for row {proc_variant[4]}")
+        logger.warning(f"Found no variants for row {vrs_id}")
 
 
 def _no_coverage(geno) -> bool:
@@ -103,13 +109,14 @@ def _process_implicit_sample_variant(
     sample_id: str,
     batch: data_types.Batch,
     meta: dict[str, data_types.AnnotationInfo],
+    vrs_id: str,
 ):
     proc_variant = (
         variant.CHROM,
         variant.POS,
         variant.REF,
         variant.ALT,
-        f"{variant.CHROM}-{variant.POS}-{variant.REF}-{':'.join(variant.ALT)}",
+        vrs_id,
     )
     if variant.genotype is None:
         try:
@@ -126,15 +133,13 @@ def _process_implicit_sample_variant(
     if _no_coverage(genotype):
         return
     else:
-        process_annotations(variant, proc_variant[4], batch, meta)
-        batch.sample_variants.add_row(
-            _build_sample_var(proc_variant[4], genotype, sample_id)
-        )
+        process_annotations(variant, vrs_id, batch, meta)
+        batch.sample_variants.add_row(_build_sample_var(vrs_id, genotype, sample_id))
         batch.parsed_variants.add_row(proc_variant)
 
 
-def _build_sample_var(locus: str, genotype, sample: str) -> tuple:
-    return (locus, _clean_genotype(genotype[0]), _clean_genotype(genotype[1]), sample)
+def _build_sample_var(vrs_id: str, genotype, sample: str) -> tuple:
+    return (vrs_id, _clean_genotype(genotype[0]), _clean_genotype(genotype[1]), sample)
 
 
 def _clean_genotype(genotype_half) -> int:

@@ -10,9 +10,17 @@ logger.setLevel("INFO")
 default = data_types.AnnotationInfo("__", "1", "String", "")
 
 
+def get_vrs_id(variant: cyvcf2.Variant, key: str) -> str:
+    vrs_id = variant.INFO.get(key)
+    if vrs_id is None:
+        logger.warning(f"VRS ID not found for variant {variant.CHROM}:{variant.POS}")
+        return "NOT FOUND"
+    return vrs_id
+
+
 def process_annotations(
     variant: cyvcf2.Variant,
-    locus: str,
+    vrs_id: str,
     batch: data_types.Batch,
     meta: dict[str, data_types.AnnotationInfo],
 ) -> None:
@@ -21,7 +29,7 @@ def process_annotations(
             ann[1], meta.get(ann[0], default).val_type, meta.get(ann[0], default).number
         )
         batch.annotations.add_row(
-            (locus, ann[0], val_str, val_num, val_arr_str, val_arr_num)
+            (vrs_id, ann[0], val_str, val_num, val_arr_str, val_arr_num)
         )
 
 

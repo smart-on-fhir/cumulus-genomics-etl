@@ -34,7 +34,7 @@ def parse_variant_data(root_data: str):
     for row in table.to_pylist():
         # Convert 0, 1, 2 to VCF format strings
         gt = f"{row['allele_1']}/{row['allele_2']}"
-        v_data[row["locus"]][row["sample_id"]] = gt
+        v_data[row["vrs_id"]][row["sample_id"]] = gt
     return v_data
 
 
@@ -52,7 +52,7 @@ def parse_annotation_data(annotation_path: str):
             val_str = ",".join(map(str, v)) if isinstance(v, list) else str(v)
             info_pairs.append(f"{k}={val_str}")
 
-        annotation_data[row["locus"]] = ";".join(info_pairs)
+        annotation_data[row["vrs_id"]] = ";".join(info_pairs)
     return annotation_data
 
 
@@ -60,17 +60,17 @@ def write_vcf(root_data: str, header_str, variant_data, samples, annotation_data
     vcf_path = f"{root_data}/output.vcf"
     with open(vcf_path, "a") as f:
         f.write(header_str)
-        for locus in sorted(variant_data.keys()):
-            chrom, pos, ref, alt = locus.split("-")
+        for vrs_id in sorted(variant_data.keys()):
+            chrom, pos, ref, alt = vrs_id.split("-")
 
             # Construct genotype list for all samples in header order
             genotypes = []
             for s_id in samples:
                 # Use existing call or default to missing ./.
-                genotypes.append(variant_data[locus].get(s_id, "./."))
+                genotypes.append(variant_data[vrs_id].get(s_id, "./."))
 
             # Get annotation string or empty
-            info_str = annotation_data.get(locus, ".")
+            info_str = annotation_data.get(vrs_id, ".")
 
             # Build the VCF record line
             # FORMAT is GT, then the sample columns

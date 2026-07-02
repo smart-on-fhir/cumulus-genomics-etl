@@ -6,7 +6,7 @@ CREATE EXTERNAL TABLE `{}__annotation`(
   `val_num` double,
   `val_arr_str` array<string>,
   `val_arr_num` array<double>,
-  `locus` string
+  `vrs_id` string
 )
 STORED AS PARQUET
 LOCATION '{}/annotation/';
@@ -36,7 +36,7 @@ LOCATION '{}/sample/';
     """,
     "sample_variant": """
 CREATE EXTERNAL TABLE {}__sample_variant (
-    locus STRING,
+    vrs_id STRING,
     allele_1 INT,
     allele_2 INT,
     sample_id STRING
@@ -50,7 +50,7 @@ CREATE EXTERNAL TABLE {}__variant (
     start INT,
     ref STRING,
     allele ARRAY<STRING>,
-    locus STRING
+    vrs_id STRING
 )
 STORED AS PARQUET
 LOCATION '{}/variant/';

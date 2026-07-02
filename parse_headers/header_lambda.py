@@ -4,7 +4,7 @@ import os
 
 import boto3
 
-from parse_headers.parse_header import parse_vcf_headers
+from parse_header import parse_vcf_headers
 from shared import persist
 from shared.s3_utils import create_vcf_object
 

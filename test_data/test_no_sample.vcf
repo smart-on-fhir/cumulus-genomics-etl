@@ -3,8 +3,9 @@
 ##INFO=<ID=DP,Number=1,Type=Integer,Description="Read Depth">
 ##INFO=<ID=AD,Number=R,Type=Integer,Description="Allelic Depths">
 ##INFO=<ID=AF,Number=A,Type=Float,Description="Allele Frequency">
+##INFO=<ID=IHL_VRS,Number=1,Type=String,Description="GA4GH VRS Allele id">
 #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
-chr1	1000	.	A	T	50	PASS	GT=0/1;DP=30
-chr1	2000	.	G	A	60	PASS	GT=1/1;DP=25
-chr1	3000	.	C	T	40	PASS	GT=0/0;DP=40
-chr1	4000	.	C	T	40	PASS	GT=./.;DP=40
+chr1	1000	.	A	T	50	PASS	GT=0/1;DP=30;IHL_VRS=A;
+chr1	2000	.	G	A	60	PASS	GT=1/1;DP=25;IHL_VRS=B;
+chr1	3000	.	C	T	40	PASS	GT=0/0;DP=40;IHL_VRS=C;
+chr1	4000	.	C	T	40	PASS	GT=./.;DP=40;IHL_VRS=D;

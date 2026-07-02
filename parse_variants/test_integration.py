@@ -42,7 +42,7 @@ class Persistence(unittest.TestCase):
                 {
                     "alleles": ["T", "C"],
                     "chrom": "chr1",
-                    "locus": "chr1-1000-A-T:C",
+                    "vrs_id": "Frank",
                     "ref": "A",
                     "start": 1000,
                 },
@@ -52,13 +52,13 @@ class Persistence(unittest.TestCase):
                 {
                     "allele_1": 0,
                     "allele_2": 1,
-                    "locus": "chr1-1000-A-T:C",
+                    "vrs_id": "Frank",
                     "sample_id": "SAMPLE1",
                 },
                 {
                     "allele_1": 1,
                     "allele_2": 2,
-                    "locus": "chr1-1000-A-T:C",
+                    "vrs_id": "Frank",
                     "sample_id": "SAMPLE2",
                 },
             ]
@@ -66,7 +66,7 @@ class Persistence(unittest.TestCase):
             expected_annotations = [
                 {
                     "key": "AF_gnomAD",
-                    "locus": "chr1-1000-A-T:C",
+                    "vrs_id": "Frank",
                     "val_arr_num": [0.07999999821186066, 0.029999999329447746],
                     "val_arr_str": [],
                     "val_num": None,
@@ -74,11 +74,19 @@ class Persistence(unittest.TestCase):
                 },
                 {
                     "key": "IntAnn",
-                    "locus": "chr1-1000-A-T:C",
+                    "vrs_id": "Frank",
                     "val_arr_num": [],
                     "val_arr_str": [],
                     "val_num": 42.0,
                     "val_str": None,
+                },
+                {
+                    "key": "IHL_VRS",
+                    "vrs_id": "Frank",
+                    "val_arr_num": [],
+                    "val_arr_str": [],
+                    "val_num": None,
+                    "val_str": "Frank",
                 },
             ]
             self.assertEqual(expected_annotations, annotations)
