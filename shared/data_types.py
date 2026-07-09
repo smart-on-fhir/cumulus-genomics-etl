@@ -24,6 +24,7 @@ parsed_variant = pa.schema(
         ("ref", pa.string()),
         ("alleles", pa.list_(pa.string())),
         ("vrs_id", pa.string()),
+        ("gene", pa.string()),
     ]
 )
 
@@ -81,6 +82,7 @@ class AnnotationInfo:
     val_type: str
     description: str
     number_long: str = ""
+    subindex: int | None = None
 
     def __post_init__(self):
         self.number_long = self._explain_number()
@@ -109,6 +111,7 @@ class AnnotationInfoList(SchemaBackedDataObject):
         self.number_long: list[str] = []
         self.val_type: list[str] = []
         self.description: list[str] = []
+        self.subindex: list[int | None] = []
 
     def table_name(self) -> str:
         return "annotation_info"
@@ -123,6 +126,7 @@ class AnnotationInfoList(SchemaBackedDataObject):
             self.number_long,
             self.val_type,
             self.description,
+            self.subindex,
         )
 
     def add_row(self, row: tuple):
@@ -131,6 +135,7 @@ class AnnotationInfoList(SchemaBackedDataObject):
         self.number_long.append(row[2])
         self.val_type.append(row[3])
         self.description.append(row[4])
+        self.subindex.append(row[5])
 
     def add_annotations(self, rows: list[AnnotationInfo]):
         for row in rows:
@@ -139,6 +144,7 @@ class AnnotationInfoList(SchemaBackedDataObject):
             self.number_long.append(row.number_long)
             self.val_type.append(row.val_type)
             self.description.append(row.description)
+            self.subindex.append(row.subindex)
 
     def __len__(self) -> int:
         return len(self.key)
@@ -151,6 +157,7 @@ class ParsedVariantList(SchemaBackedDataObject):
         self.ref: list[str] = []
         self.alleles: list[list[str]] = []
         self.vrs_id: list[str] = []
+        self.gene: list[str] = []
 
     def table_name(self) -> str:
         return "variant"
@@ -165,6 +172,7 @@ class ParsedVariantList(SchemaBackedDataObject):
             self.ref,
             self.alleles,
             self.vrs_id,
+            self.gene,
         )
 
     def add_row(self, row: tuple):
@@ -173,6 +181,7 @@ class ParsedVariantList(SchemaBackedDataObject):
         self.ref.append(row[2])
         self.alleles.append(row[3])
         self.vrs_id.append(row[4])
+        self.gene.append(row[5])
 
     def __len__(self) -> int:
         return len(self.chrom)
@@ -209,6 +218,16 @@ class SampleVariantList(SchemaBackedDataObject):
         return len(self.vrs_ids)
 
 
+@dataclass
+class Annotation:
+    vrs_id: str
+    key: str
+    val_str: str | None
+    val_num: float | None
+    val_arr_str: list[str]
+    val_arr_num: list[float]
+
+
 class AnnotationList(SchemaBackedDataObject):
     def __init__(self):
         self.vrs_ids: list[str] = []
@@ -241,6 +260,14 @@ class AnnotationList(SchemaBackedDataObject):
         self.val_nums.append(row[3])
         self.val_arr_strs.append(row[4])
         self.val_arr_nums.append(row[5])
+
+    def add_annotation(self, row: Annotation):
+        self.vrs_ids.append(row.vrs_id)
+        self.keys.append(row.key)
+        self.val_strs.append(row.val_str)
+        self.val_nums.append(row.val_num)
+        self.val_arr_strs.append(row.val_arr_str)
+        self.val_arr_nums.append(row.val_arr_num)
 
     def __len__(self) -> int:
         return len(self.vrs_ids)

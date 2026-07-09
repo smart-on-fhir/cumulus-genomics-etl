@@ -1,10 +1,23 @@
+from dataclasses import dataclass
 import re
 
 from cyvcf2 import VCF
 
+from shared import data_types
 from shared.data_types import AnnotationInfoList, AnnotationInfo
 
-CUSTOM_ANNOTATION_REGEXS = {"IHL_ANN": r"(?:Format:\s+)?(\w+)(?=\||$)"}
+
+@dataclass
+class CustomAnnotation:
+    header_regex: str
+    delimiter: str
+    parent_key: str
+
+
+CUSTOM_ANNOTATIONS = {
+    "IHL_ANN": CustomAnnotation(r"(?:Format:\s+)?(\w+)(?=\||$)", "|", "IHL_ANN")
+}
+SUB_ANNOTAION_DELIMITER = "__"
 
 
 def parse_vcf_type(vcf: VCF) -> str:
@@ -33,11 +46,17 @@ def parse_annotation_headers(vcf: VCF) -> AnnotationInfoList:
 def parse_custom_annotation(
     key: str, val_type: str, number: str, description: str
 ) -> list[AnnotationInfo]:
-    if key in CUSTOM_ANNOTATION_REGEXS:
-        pattern = CUSTOM_ANNOTATION_REGEXS[key]
+    if key in CUSTOM_ANNOTATIONS:
+        pattern = CUSTOM_ANNOTATIONS[key].header_regex
         return [
-            AnnotationInfo(f"{key}__{sub_key}", number, val_type, description)
-            for sub_key in re.findall(pattern, description)
+            AnnotationInfo(
+                f"{key}{SUB_ANNOTAION_DELIMITER}{sub_key}",
+                number,
+                val_type,
+                description,
+                subindex=i,
+            )
+            for i, sub_key in enumerate(re.findall(pattern, description))
         ]
 
     return [AnnotationInfo(key, number, val_type, description)]
@@ -48,3 +67,35 @@ def _safe_header_get(header, key: str, default):
         return header[key]
     except Exception:
         return default
+
+
+def create_meta_map(annotation_infos: AnnotationInfoList) -> dict[str, AnnotationInfo]:
+    return {
+        k: data_types.AnnotationInfo(
+            k,
+            annotation_infos.number[i],
+            annotation_infos.val_type[i],
+            annotation_infos.description[i],
+            subindex=annotation_infos.subindex[i],
+        )
+        for i, k in enumerate(annotation_infos.key)
+    }
+
+
+def create_sub_annotation_meta_map(
+    annotation_infos: AnnotationInfoList,
+) -> dict[tuple[str, int], AnnotationInfo]:
+    sub_meta_map = {}
+    for i, subindex in enumerate(annotation_infos.subindex):
+        if not isinstance(subindex, int):
+            continue
+        key = (annotation_infos.key[i].split(SUB_ANNOTAION_DELIMITER)[0], subindex)
+        ann_info = data_types.AnnotationInfo(
+            annotation_infos.key[i],
+            annotation_infos.number[i],
+            annotation_infos.val_type[i],
+            annotation_infos.description[i],
+            subindex=subindex,
+        )
+        sub_meta_map[key] = ann_info
+    return sub_meta_map

@@ -3,6 +3,7 @@ import logging
 import cyvcf2
 
 from shared import data_types
+from shared import parse_annotation_headers
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -18,19 +19,77 @@ def get_vrs_id(variant: cyvcf2.Variant, key: str) -> str:
     return vrs_id
 
 
+def get_gene(variant: cyvcf2.Variant, key: str) -> str:
+    gene = variant.INFO.get(key)
+    if gene is None:
+        logger.warning(f"Gene not found for variant {variant.CHROM}:{variant.POS}")
+        return "UNKNOWN"
+    return gene
+
+
 def process_annotations(
     variant: cyvcf2.Variant,
     vrs_id: str,
     batch: data_types.Batch,
     meta: dict[str, data_types.AnnotationInfo],
-) -> None:
+    sub_meta: dict[tuple[str, int], data_types.AnnotationInfo],
+    annotations_to_return: list[str],
+) -> tuple[None | data_types.Annotation, ...]:
+    to_return: list[None | data_types.Annotation] = [None] * len(annotations_to_return)
     for ann in variant.INFO:
+        annotations = extract_annotations(vrs_id, ann, meta, sub_meta)
+        for a in annotations:
+            batch.annotations.add_annotation(a)
+            if a.key in annotations_to_return:
+                to_return[annotations_to_return.index(a.key)] = a
+    return tuple(to_return)
+
+
+def extract_annotations(
+    vrs_id: str,
+    ann: tuple,
+    ann_meta: dict[str, data_types.AnnotationInfo],
+    sub_meta: dict[tuple[str, int], data_types.AnnotationInfo],
+) -> list[data_types.Annotation]:
+    # Some annotations are declared as a string when they're actually a series of values
+    # Since this isn't part of the VCF standard, nor any of the defacto extensions
+    # We need to deal with this on a case-by-case basis
+    #
+    # For each of these annotations, we specify:
+    # - a regex to parse the INFO header
+    # - a delimiter to parse the annotations
+    # - the annotation key
+    rows = []
+    if ann[0] in parse_annotation_headers.CUSTOM_ANNOTATIONS:
+        ann_header = parse_annotation_headers.CUSTOM_ANNOTATIONS[ann[0]]
+        for index, subval in enumerate(ann[1].split(ann_header.delimiter)):
+            sub_ann_meta = sub_meta.get((ann[0], index), default)
+            key = sub_ann_meta.key
+            # This _does_ happen. I have no way of enforcing these virtual column misalignments
+            # So the best I can do is just fabricate a key and report it
+            if sub_ann_meta.key == default.key:
+                logger.warning(
+                    f"Misaligned sub delimited annotation for VRS ID {vrs_id} ann {ann[0]}"
+                )
+                key = f"{ann[0]}__{index}"
+            val_str, val_num, val_arr_str, val_arr_num = _parse_value(
+                subval, sub_ann_meta.val_type, sub_ann_meta.number
+            )
+            parsed = data_types.Annotation(
+                vrs_id, key, val_str, val_num, val_arr_str, val_arr_num
+            )
+            rows.append(parsed)
+    else:
         val_str, val_num, val_arr_str, val_arr_num = _parse_value(
-            ann[1], meta.get(ann[0], default).val_type, meta.get(ann[0], default).number
+            ann[1],
+            ann_meta.get(ann[0], default).val_type,
+            ann_meta.get(ann[0], default).number,
         )
-        batch.annotations.add_row(
-            (vrs_id, ann[0], val_str, val_num, val_arr_str, val_arr_num)
+        parsed = data_types.Annotation(
+            vrs_id, ann[0], val_str, val_num, val_arr_str, val_arr_num
         )
+        rows.append(parsed)
+    return rows
 
 
 def _safe_cast_float(val) -> float | None:
@@ -76,8 +135,6 @@ def _parse_value(
     return val_str, val_num, val_arr_str, val_arr_num
 
 
-# This is inefficient, but this table is tiny, and this makes access
-# a lot easier
 def annotation_info_to_arrays(infos: list[data_types.AnnotationInfo]) -> tuple:
     key = []
     number = []

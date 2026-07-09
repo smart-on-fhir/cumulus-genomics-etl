@@ -17,7 +17,7 @@ class Persistence(unittest.TestCase):
             )
         }
         batch = data_types.Batch()
-        parse_annotation.process_annotations(variant, "1-49554-A", batch, meta)
+        parse_annotation.process_annotations(variant, "1-49554-A", batch, meta, {}, [])
         actual_annotations = batch.annotations
         expected_annotations: data_types.AnnotationList = data_types.AnnotationList()
         expected_annotations.vrs_ids = ["1-49554-A"]
@@ -34,7 +34,7 @@ class Persistence(unittest.TestCase):
         meta = {"AC": data_types.AnnotationInfo("AC", "1", "Float", "")}
         variant.INFO = [("AC", 123)]
         batch = data_types.Batch()
-        parse_annotation.process_annotations(variant, "1-49554-A", batch, meta)
+        parse_annotation.process_annotations(variant, "1-49554-A", batch, meta, {}, [])
         actual_annotations = batch.annotations
         expected_annotations: data_types.AnnotationList = data_types.AnnotationList()
         expected_annotations.vrs_ids = ["1-49554-A"]
@@ -51,7 +51,7 @@ class Persistence(unittest.TestCase):
         meta = {"AN": data_types.AnnotationInfo("AN", "A", "Integer", "")}
         variant.INFO = [("AN", 3611)]
         batch = data_types.Batch()
-        parse_annotation.process_annotations(variant, "1-49554-A", batch, meta)
+        parse_annotation.process_annotations(variant, "1-49554-A", batch, meta, {}, [])
         actual_annotations = batch.annotations
         expected_annotations: data_types.AnnotationList = data_types.AnnotationList()
         expected_annotations.vrs_ids = ["1-49554-A"]
