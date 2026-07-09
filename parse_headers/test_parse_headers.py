@@ -73,6 +73,7 @@ class HeaderParser(unittest.TestCase):
                 '"Allelic depths"',
                 '"Phred-scaled genotype likelihoods"',
             ],
+            [None, None, None, None, None, None, None, None],
         )
         expected_vcfs = (
             ["test_data/test_integration.vcf.gz"],
@@ -101,7 +102,7 @@ class HeaderParser(unittest.TestCase):
             ["test_data/snapper_headers.vcf.gz"],
             ["ignore"],
             ["hg38"],
-            [["BCH-NOT-PHI-1", "BCH-NOT-PHI-2"]],
+            [["BCH-NOT-PHI-1"]],
         )
         expected_annotation_keys = [
             "IHL_ANN__variant_id",

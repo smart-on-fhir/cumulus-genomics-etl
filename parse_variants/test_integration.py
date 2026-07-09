@@ -45,6 +45,7 @@ class Persistence(unittest.TestCase):
                     "vrs_id": "Frank",
                     "ref": "A",
                     "start": 1000,
+                    "gene": "UNKNOWN",
                 },
             ]
             self.assertEqual(expected_variants, variants)

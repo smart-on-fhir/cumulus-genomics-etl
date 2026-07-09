@@ -5,8 +5,8 @@ import boto3
 import cyvcf2
 
 from shared import data_types
-from parse_annotation import get_vrs_id, process_annotations
-from shared.parse_annotation_headers import parse_annotation_headers, parse_vcf_type
+import parse_annotation
+from shared import parse_annotation_headers
 from shared import persist
 
 s3 = boto3.client("s3")
@@ -15,6 +15,7 @@ logger.setLevel("INFO")
 
 CHUNK_SIZE = 5000
 VRS_ID_COL = os.environ.get("VRS_ID_COL", "IHL_VRS")
+GENE_COL = os.environ.get("GENE_COL", "IHL_ANN")
 
 
 def batch_process_vcf(
@@ -23,20 +24,13 @@ def batch_process_vcf(
     range_str: str,
     persist_fn: persist.PersistFn,
 ) -> None:
-    vcf_type = parse_vcf_type(vcf)
+    vcf_type = parse_annotation_headers.parse_vcf_type(vcf)
     logger.info("Processing VCF with %d samples...", len(vcf.samples))
 
-    annotation_infos = parse_annotation_headers(vcf)
-    # Convert AnnotationInfoList into a dict for fast lookup by key
-    meta = {
-        k: data_types.AnnotationInfo(
-            k,
-            annotation_infos.number[i],
-            annotation_infos.val_type[i],
-            annotation_infos.description[i],
-        )
-        for i, k in enumerate(annotation_infos.key)
-    }
+    headers = parse_annotation_headers.parse_annotation_headers(vcf)
+    meta = parse_annotation_headers.create_meta_map(headers)
+    sub_meta = parse_annotation_headers.create_sub_annotation_meta_map(headers)
+
     if VRS_ID_COL not in meta:
         logger.error(f"VRS ID column {VRS_ID_COL} not found in VCF INFO headers")
         return
@@ -50,12 +44,12 @@ def batch_process_vcf(
             _persist_batch(
                 persist_fn, batch, range_str + "_" + str(chunk_no), file_name
             )
-        vrs_id = get_vrs_id(variant, VRS_ID_COL)
+        vrs_id = parse_annotation.get_vrs_id(variant, VRS_ID_COL)
         if vcf_type == "sample":
-            _process_multi_sample_variant(variant, vcf, batch, meta, vrs_id)
+            _process_multi_sample_variant(variant, vcf, batch, meta, sub_meta, vrs_id)
         else:
             _process_implicit_sample_variant(
-                variant, os.path.basename(file_name), batch, meta, vrs_id
+                variant, os.path.basename(file_name), batch, meta, sub_meta, vrs_id
             )
     logger.info("Persisting...")
     _persist_batch(persist_fn, batch, range_str + "_0", file_name)
@@ -78,15 +72,9 @@ def _process_multi_sample_variant(
     vcf: cyvcf2.VCF,
     batch: data_types.Batch,
     meta: dict[str, data_types.AnnotationInfo],
+    sub_meta: dict[tuple[str, int], data_types.AnnotationInfo],
     vrs_id: str,
 ):
-    proc_variant = (
-        variant.CHROM,
-        variant.POS,
-        variant.REF,
-        variant.ALT,
-        vrs_id,
-    )
     added_variants = False
     for geno, smpl in zip(variant.genotypes, vcf.samples):
         if not _no_coverage(geno):
@@ -94,10 +82,31 @@ def _process_multi_sample_variant(
             batch.sample_variants.add_row(sv_to_add)
             added_variants = True
     if added_variants:
+        selected_annotations = parse_annotation.process_annotations(
+            variant, vrs_id, batch, meta, sub_meta, ["IHL_GENE"]
+        )
+        gene = safe_get_gene(selected_annotations)
+        proc_variant = (
+            variant.CHROM,
+            variant.POS,
+            variant.REF,
+            variant.ALT,
+            vrs_id,
+            gene,
+        )
         batch.parsed_variants.add_row(proc_variant)
-        process_annotations(variant, vrs_id, batch, meta)
     else:
         logger.warning(f"Found no variants for row {vrs_id}")
+
+
+def safe_get_gene(
+    selected_annotations: tuple[data_types.Annotation | None, ...],
+) -> str:
+    if selected_annotations[0]:
+        return selected_annotations[0].val_str
+    else:
+        logger.warning("Gene annotation not found")
+        return "UNKNOWN"
 
 
 def _no_coverage(geno) -> bool:
@@ -109,15 +118,9 @@ def _process_implicit_sample_variant(
     sample_id: str,
     batch: data_types.Batch,
     meta: dict[str, data_types.AnnotationInfo],
+    sub_meta: dict[tuple[str, int], data_types.AnnotationInfo],
     vrs_id: str,
 ):
-    proc_variant = (
-        variant.CHROM,
-        variant.POS,
-        variant.REF,
-        variant.ALT,
-        vrs_id,
-    )
     if variant.genotype is None:
         try:
             genotype = variant.INFO["GT"].split("/")
@@ -133,13 +136,24 @@ def _process_implicit_sample_variant(
     if _no_coverage(genotype):
         return
     else:
-        process_annotations(variant, vrs_id, batch, meta)
+        selected_annotations = parse_annotation.process_annotations(
+            variant, vrs_id, batch, meta, sub_meta, ["IHL_GENE"]
+        )
+        gene = safe_get_gene(selected_annotations)
+        proc_variant = (
+            variant.CHROM,
+            variant.POS,
+            variant.REF,
+            variant.ALT,
+            vrs_id,
+            gene,
+        )
         batch.sample_variants.add_row(_build_sample_var(vrs_id, genotype, sample_id))
         batch.parsed_variants.add_row(proc_variant)
 
 
 def _build_sample_var(vrs_id: str, genotype, sample: str) -> tuple:
-    return (vrs_id, _clean_genotype(genotype[0]), _clean_genotype(genotype[1]), sample)
+    return vrs_id, _clean_genotype(genotype[0]), _clean_genotype(genotype[1]), sample
 
 
 def _clean_genotype(genotype_half) -> int:

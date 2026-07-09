@@ -41,6 +41,35 @@ def create_persist_fn(
 
 
 class Processing(unittest.TestCase):
+    def test_gene_annotation(self):
+        variants = data_types.ParsedVariantList()
+        sample_variants = data_types.SampleVariantList()
+        annotations = data_types.AnnotationList()
+
+        persist_fn = create_persist_fn(
+            variants,
+            sample_variants,
+            annotations,
+        )
+        vcf = VCF("test_data/snapper_headers.vcf.gz")
+
+        batch_process_vcf(
+            file_name="test_multi_sample.vcf",
+            persist_fn=persist_fn,
+            vcf=vcf,
+            range_str="",
+        )
+
+        expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
+        expected_variants.chrom = ["chr1"]
+        expected_variants.start = [68905]
+        expected_variants.ref = ["T"]
+        expected_variants.alleles = [["A"]]
+        expected_variants.vrs_id = ["ga4gh%3AVA.ogqAbjFCXe_klNzo3uDxC84g66kuWWSy"]
+        expected_variants.gene = ["OR4F5"]
+
+        self.assertEqual(expected_variants.to_tuple(), variants.to_tuple())
+
     def test_multi_sample(self):
         variants = data_types.ParsedVariantList()
         sample_variants = data_types.SampleVariantList()
@@ -63,6 +92,7 @@ class Processing(unittest.TestCase):
         expected_variants.ref = ["A", "G"]
         expected_variants.alleles = [["T", "C"], ["A"]]
         expected_variants.vrs_id = ["A", "B"]
+        expected_variants.gene = ["UNKNOWN", "UNKNOWN"]
         self.assertEqual(expected_variants.to_tuple(), variants.to_tuple())
 
         expected_sample_vars: data_types.SampleVariantList = (
@@ -115,6 +145,7 @@ class Processing(unittest.TestCase):
         expected_variants.ref = ["G"]
         expected_variants.alleles = [["A"]]
         expected_variants.vrs_id = ["B"]
+        expected_variants.gene = ["UNKNOWN"]
         self.assertEqual(expected_variants.to_tuple(), variants.to_tuple())
 
         expected_sample_vars: data_types.SampleVariantList = (
@@ -157,6 +188,7 @@ class Processing(unittest.TestCase):
         expected_variants.ref = ["A", "G", "C"]
         expected_variants.alleles = [["T"], ["A"], ["T"]]
         expected_variants.vrs_id = ["A", "B", "C"]
+        expected_variants.gene = ["UNKNOWN", "UNKNOWN", "UNKNOWN"]
         self.assertEqual(expected_variants.to_tuple(), variants.to_tuple())
 
         expected_sample_vars: data_types.SampleVariantList = (
