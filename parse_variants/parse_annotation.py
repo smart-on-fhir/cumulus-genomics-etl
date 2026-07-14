@@ -33,6 +33,8 @@ def process_annotations(
     batch: data_types.Batch,
     meta: dict[str, data_types.AnnotationInfo],
     sub_meta: dict[tuple[str, int], data_types.AnnotationInfo],
+    # some annotations are relevant to other parts of the ETL, namely VRS ID and gene
+    # we return those
     annotations_to_return: list[str],
 ) -> tuple[None | data_types.Annotation, ...]:
     to_return: list[None | data_types.Annotation] = [None] * len(annotations_to_return)
@@ -105,6 +107,8 @@ def _safe_cast_float(val) -> float | None:
 def _parse_value(
     value, val_type: str, number: str
 ) -> tuple[str | None, float | None, list[str], list[float]]:
+    # Annotations can be a string, int, or float. They can also be an array of either of those types
+    # I have to break most of that out into separate values to make the schema play nicely with parquets
     val_str: str | None = None
     val_num: float | None = None
     val_arr_str: list[str] | None = []
@@ -133,18 +137,3 @@ def _parse_value(
         )
 
     return val_str, val_num, val_arr_str, val_arr_num
-
-
-def annotation_info_to_arrays(infos: list[data_types.AnnotationInfo]) -> tuple:
-    key = []
-    number = []
-    number_long = []
-    val_type = []
-    description = []
-    for info in infos:
-        key.append(info.key)
-        number.append(info.number)
-        number_long.append(info.number_long)
-        val_type.append(info.val_type)
-        description.append(info.description)
-    return key, number, number_long, val_type, description

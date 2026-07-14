@@ -4,7 +4,7 @@ from cyvcf2 import VCF, Variant
 
 from shared import data_types
 from shared import persist
-from parse_variant import batch_process_vcf
+from parse_variant import parse_variants
 
 
 def get_nth_variant(vcf: VCF, index: int) -> Variant | None:
@@ -53,7 +53,7 @@ class Processing(unittest.TestCase):
         )
         vcf = VCF("test_data/snapper_headers.vcf.gz")
 
-        batch_process_vcf(
+        parse_variants(
             file_name="test_multi_sample.vcf",
             persist_fn=persist_fn,
             vcf=vcf,
@@ -80,7 +80,7 @@ class Processing(unittest.TestCase):
             annotations,
         )
         vcf = VCF("test_data/test_multi_sample.vcf.gz")
-        batch_process_vcf(
+        parse_variants(
             file_name="test_multi_sample.vcf",
             persist_fn=persist_fn,
             vcf=vcf,
@@ -133,7 +133,7 @@ class Processing(unittest.TestCase):
             annotations,
         )
         vcf = VCF("test_data/test_no_coverage.vcf.gz")
-        batch_process_vcf(
+        parse_variants(
             file_name="test_no_coverage.vcf",
             persist_fn=persist_fn,
             vcf=vcf,
@@ -176,7 +176,7 @@ class Processing(unittest.TestCase):
             annotations,
         )
         vcf = VCF("test_data/test_no_sample.vcf.gz")
-        batch_process_vcf(
+        parse_variants(
             file_name="test_no_sample.vcf",
             persist_fn=persist_fn,
             vcf=vcf,

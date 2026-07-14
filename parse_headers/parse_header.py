@@ -46,13 +46,20 @@ def _process_all_samples(
     return samples
 
 
+# This is a messy function because there is no standard for declaring the reference genome
+# used in a VCF. That information is almost always included, but not in a standardized way
 def parse_reference_genome_build(vcf: VCF) -> str:
+    # Roughly, we are looking for a string that looks like a reference genome
     build_pattern = r"(GRCh|hg|ncbi)(\d+)"
+    # If we don't find that, we're looking for something talking about a reference genome
     fallback_pattern = r"(reference|assembly)=(.*)$"
     line: str
     for line in vcf.raw_header.split("\n"):
         if (
             line.startswith("##")
+            # These are comments that declare what portions of a genome are covered by the
+            # the sequencing used. They often contain strings that look like a reference genome
+            # but we don't want to use them
             and not line.startswith("##contig")
             and ("reference" in line.lower() or "assembly" in line.lower())
         ):
