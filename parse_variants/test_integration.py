@@ -4,7 +4,7 @@ import unittest
 import pyarrow.parquet as pq
 import cyvcf2
 
-from parse_variant import batch_process_vcf
+from parse_variant import parse_variants
 from shared import data_types
 from shared import persist
 from test_parse_variants import create_persist_fn
@@ -16,7 +16,7 @@ class Persistence(unittest.TestCase):
         sample_variants = data_types.SampleVariantList()
         annotations = data_types.AnnotationList()
         persist_fn = create_persist_fn(variants, sample_variants, annotations)
-        batch_process_vcf(
+        parse_variants(
             file_name="test_data/test_integration.vcf",
             persist_fn=persist_fn,
             range_str="chr1:1-9999",

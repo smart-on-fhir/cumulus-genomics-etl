@@ -7,7 +7,7 @@ import boto3
 from botocore.exceptions import ClientError
 from cyvcf2 import VCF
 
-from parse_variant import batch_process_vcf
+from parse_variant import parse_variants
 from shared.persist import Database, PersistFn
 from shared.s3_utils import create_vcf_object
 
@@ -84,7 +84,7 @@ def process_from_dir(
     persist_fn: PersistFn,
 ) -> None:
     logging.info("Processing VCF")
-    batch_process_vcf(key, vcf, range_str, persist_fn)
+    parse_variants(key, vcf, range_str, persist_fn)
     logging.info("Done parsing VCF")
 
 

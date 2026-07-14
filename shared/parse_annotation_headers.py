@@ -69,7 +69,9 @@ def _safe_header_get(header, key: str, default):
         return default
 
 
-def create_meta_map(annotation_infos: AnnotationInfoList) -> dict[str, AnnotationInfo]:
+def create_annotation_meta_map(
+    annotation_infos: AnnotationInfoList,
+) -> dict[str, AnnotationInfo]:
     return {
         k: data_types.AnnotationInfo(
             k,

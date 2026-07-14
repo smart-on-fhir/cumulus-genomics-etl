@@ -14,11 +14,14 @@ logger = logging.getLogger()
 logger.setLevel("INFO")
 
 CHUNK_SIZE = 5000
+# VRS ID is a universal identifier for a variant.
+# You can read about it here: https://www.ga4gh.org/product/variation-representation/
+# tl;dr: it's a hash of the coordinates and reference genome
 VRS_ID_COL = os.environ.get("VRS_ID_COL", "IHL_VRS")
 GENE_COL = os.environ.get("GENE_COL", "IHL_ANN")
 
 
-def batch_process_vcf(
+def parse_variants(
     file_name: str,
     vcf: cyvcf2.VCF,
     range_str: str,
@@ -28,7 +31,7 @@ def batch_process_vcf(
     logger.info("Processing VCF with %d samples...", len(vcf.samples))
 
     headers = parse_annotation_headers.parse_annotation_headers(vcf)
-    meta = parse_annotation_headers.create_meta_map(headers)
+    meta = parse_annotation_headers.create_annotation_meta_map(headers)
     sub_meta = parse_annotation_headers.create_sub_annotation_meta_map(headers)
 
     if VRS_ID_COL not in meta:
@@ -102,8 +105,8 @@ def _process_multi_sample_variant(
 def safe_get_gene(
     selected_annotations: tuple[data_types.Annotation | None, ...],
 ) -> str:
-    if selected_annotations[0]:
-        return selected_annotations[0].val_str
+    if selected_annotations[0] and selected_annotations[0] is not None:
+        return str(selected_annotations[0].val_str)
     else:
         logger.warning("Gene annotation not found")
         return "UNKNOWN"
@@ -121,10 +124,21 @@ def _process_implicit_sample_variant(
     sub_meta: dict[tuple[str, int], data_types.AnnotationInfo],
     vrs_id: str,
 ):
+    # An allele is a version of a gene, or sequence of DNA
+    #
+    # A genotype is expressed as <number>/<number>. The first number is your left strand of DNA, the second the right
+    # (think mom/dad). The numbers are the index of the allele present on that strand. 0 refers to the
+    # reference allele, numbers 1+ refer to the various alternate alleles declared on that line of the VCF
+    # There are some exceptions, namely no coverage and no call.
+    # No coverage is when the sequencer did not read that region of DNA. Represented as ./.
+    # No call is when the sequencer did cover that region, but there was enough noise in the reads that no
+    # single call could be made. Represented as ./. as well.
+    # I think this happens more often with tumor samples, where you have less of a mutational monoculture
+    # In both cases, we are throwing those calls on the floor.
     if variant.genotype is None:
         try:
             genotype = variant.INFO["GT"].split("/")
-            if genotype == [".", "."]:
+            if genotype == [".", "."]:  # this is another way of indicating no coverage
                 genotype = [-1, -1]
             genotype = [int(genotype[0]), int(genotype[1])]
         except Exception:
@@ -159,6 +173,7 @@ def _build_sample_var(vrs_id: str, genotype, sample: str) -> tuple:
 def _clean_genotype(genotype_half) -> int:
     if type(genotype_half) is int:
         return genotype_half
+    # I had some really wonky VCFs where the calls were reading as booleans. This is the fix
     elif type(genotype_half) is bool:
         return 1 if genotype_half else 0
     else:
