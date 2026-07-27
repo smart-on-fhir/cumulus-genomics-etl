@@ -26,7 +26,7 @@ def create_chunk_ranges(
         chromosome_bytes = bytes_per_base_pair * chromosome_length_bp
         chunks = math.ceil(chromosome_bytes / chunk_size_bytes)
         chunk_length_bp = math.ceil(chromosome_length_bp / chunks)
-        for i in range(0, chunks):
+        for i in range(chunks):
             start = 1 + i * chunk_length_bp  # vcfs are 1 indexed
             end = (i + 1) * chunk_length_bp  # both start and end are inclusive
             coordinates.append(f"{chrom}:{start}-{end}")

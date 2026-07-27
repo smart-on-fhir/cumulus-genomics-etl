@@ -1,13 +1,13 @@
 import json
 import logging
 import os
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 
 import boto3
 from botocore.exceptions import ClientError
 from cyvcf2 import VCF
-
 from parse_variant import parse_variants
+
 from shared.persist import Database, PersistFn
 from shared.s3_utils import create_vcf_object
 
@@ -60,17 +60,15 @@ def lambda_handler(event, context):
     logger.info(f"Parsing VCF {vcf_file_key} in bucket {vcf_file_bucket}")
 
     if not vcf_file_key or not vcf_file_bucket or not index_file_key or not range_str:
-        logging.info("vcf_file_key or vcf_file_bucket not set")
+        logger.info("vcf_file_key or vcf_file_bucket not set")
         return []
 
     vcf = create_vcf_object(index_file_key, vcf_file_bucket, vcf_file_key, s3)
 
-    logging.info("Creating a temp file for VCF processing")
+    logger.info("Creating a temp file for VCF processing")
     tmp_dir = "/tmp/vcf_processing"
     os.makedirs(tmp_dir, exist_ok=True)
-    logging.info(
-        f"Creating Database object for destination bucket {destination_bucket}"
-    )
+    logger.info(f"Creating Database object for destination bucket {destination_bucket}")
     db = Database(destination_bucket, s3, tmp_dir)
     process_from_dir(vcf_file_key, vcf, range_str, db.write_to_s3)
 
@@ -83,9 +81,9 @@ def process_from_dir(
     range_str: str,
     persist_fn: PersistFn,
 ) -> None:
-    logging.info("Processing VCF")
+    logger.info("Processing VCF")
     parse_variants(key, vcf, range_str, persist_fn)
-    logging.info("Done parsing VCF")
+    logger.info("Done parsing VCF")
 
 
 def s3_object_uploaded_within_last_hour(bucket: str, key: str) -> bool:

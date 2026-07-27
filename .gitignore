@@ -7,4 +7,4 @@ export/data/*
 cloud_formation/layers/*
 cloud_formation/.aws-sam
 cloud_formation/samconfig.toml
-
+cloud_formation/cloud_config

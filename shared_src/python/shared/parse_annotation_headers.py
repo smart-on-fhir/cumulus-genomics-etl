@@ -1,10 +1,10 @@
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 
 from cyvcf2 import VCF
 
 from shared import data_types
-from shared.data_types import AnnotationInfoList, AnnotationInfo
+from shared.data_types import AnnotationInfo, AnnotationInfoList
 
 
 @dataclass

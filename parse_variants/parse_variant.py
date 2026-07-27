@@ -3,17 +3,15 @@ import os
 
 import boto3
 import cyvcf2
-
-from shared import data_types
 import parse_annotation
-from shared import parse_annotation_headers
-from shared import persist
+
+from shared import data_types, parse_annotation_headers, persist
 
 s3 = boto3.client("s3")
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
-CHUNK_SIZE = 5000
+CHUNK_SIZE = 700
 # VRS ID is a universal identifier for a variant.
 # You can read about it here: https://www.ga4gh.org/product/variation-representation/
 # tl;dr: it's a hash of the coordinates and reference genome
@@ -47,6 +45,7 @@ def parse_variants(
             _persist_batch(
                 persist_fn, batch, range_str + "_" + str(chunk_no), file_name
             )
+            batch = data_types.Batch()
         vrs_id = parse_annotation.get_vrs_id(variant, VRS_ID_COL)
         if vcf_type == "sample":
             _process_multi_sample_variant(variant, vcf, batch, meta, sub_meta, vrs_id)

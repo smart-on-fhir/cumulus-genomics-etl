@@ -1,12 +1,12 @@
-from datetime import datetime
 import logging
 import os
 import re
+from datetime import datetime, timezone
 
 from cyvcf2 import VCF
-from shared import data_types
+
+from shared import data_types, persist
 from shared.parse_annotation_headers import parse_annotation_headers, parse_vcf_type
-from shared import persist
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -31,7 +31,9 @@ def _create_vcf(
     samples: list[data_types.SampleShell], file_name: str, build: str
 ) -> data_types.VCFList:
     sample_ids = [s.sample_id for s in samples]
-    return data_types.VCFList([file_name], [datetime.now()], [build], [sample_ids])
+    return data_types.VCFList(
+        [file_name], [datetime.now(timezone.utc)], [build], [sample_ids]
+    )
 
 
 def _process_all_samples(

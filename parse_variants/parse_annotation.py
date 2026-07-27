@@ -1,9 +1,9 @@
 import logging
+import urllib.parse
 
 import cyvcf2
 
-from shared import data_types
-from shared import parse_annotation_headers
+from shared import data_types, parse_annotation_headers
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -16,7 +16,7 @@ def get_vrs_id(variant: cyvcf2.Variant, key: str) -> str:
     if vrs_id is None:
         logger.warning(f"VRS ID not found for variant {variant.CHROM}:{variant.POS}")
         return "NOT FOUND"
-    return vrs_id
+    return urllib.parse.unquote(vrs_id)
 
 
 def get_gene(variant: cyvcf2.Variant, key: str) -> str:
@@ -62,21 +62,26 @@ def extract_annotations(
     # - a delimiter to parse the annotations
     # - the annotation key
     rows = []
+    missaligned = False
     if ann[0] in parse_annotation_headers.CUSTOM_ANNOTATIONS:
         ann_header = parse_annotation_headers.CUSTOM_ANNOTATIONS[ann[0]]
-        for index, subval in enumerate(ann[1].split(ann_header.delimiter)):
+        repaired_str = urllib.parse.unquote(ann[1])
+        for index, subval in enumerate(repaired_str.split(ann_header.delimiter)):
             sub_ann_meta = sub_meta.get((ann[0], index), default)
             key = sub_ann_meta.key
             # This _does_ happen. I have no way of enforcing these virtual column misalignments
             # So the best I can do is just fabricate a key and report it
-            if sub_ann_meta.key == default.key:
-                logger.warning(
+            if sub_ann_meta.key == default.key and not missaligned:
+                logger.debug(
                     f"Misaligned sub delimited annotation for VRS ID {vrs_id} ann {ann[0]}"
                 )
+                missaligned = True
                 key = f"{ann[0]}__{index}"
-            val_str, val_num, val_arr_str, val_arr_num = _parse_value(
-                subval, sub_ann_meta.val_type, sub_ann_meta.number
-            )
+                val_str, val_num, val_arr_str, val_arr_num = (None, None, [], [])
+            else:
+                val_str, val_num, val_arr_str, val_arr_num = _parse_value(
+                    subval, sub_ann_meta.val_type, sub_ann_meta.number
+                )
             parsed = data_types.Annotation(
                 vrs_id, key, val_str, val_num, val_arr_str, val_arr_num
             )

@@ -2,9 +2,9 @@ import unittest
 from unittest.mock import MagicMock
 
 import cyvcf2
+import parse_annotation
 
 from shared import data_types
-import parse_annotation
 
 
 class Persistence(unittest.TestCase):

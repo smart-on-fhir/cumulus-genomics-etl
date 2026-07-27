@@ -1,13 +1,12 @@
 import logging
-
-import boto3
 import os
 from pathlib import Path
 
+import boto3
 from construct_vcf import (
     create_vcf_headers,
-    parse_variant_data,
     parse_annotation_data,
+    parse_variant_data,
     write_vcf,
 )
 

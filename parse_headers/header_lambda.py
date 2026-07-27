@@ -3,10 +3,9 @@ import logging
 import os
 
 import boto3
-
 from parse_header import parse_vcf_headers
-from shared import persist
-from shared.s3_utils import create_vcf_object
+
+from shared import persist, s3_utils
 
 s3 = boto3.client("s3", use_ssl=False)
 sqs = boto3.client("sqs")
@@ -32,21 +31,43 @@ def lambda_handler(event, context):
         return {"statusCode": 400, "message": "Missing required parameters."}
 
     destination_bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
+    sample_queue = os.environ.get("VCF_SAMPLE_QUEUE_URL")
     if not destination_bucket:
         logger.error("No destination bucket provided in environment variables.")
         return {"statusCode": 500, "message": "No destination bucket configured."}
+    if not sample_queue:
+        logger.error("No sample queue provided.")
+        return {"statusCode": 500, "message": "No sample queue provided."}
 
     logger.info(f"Parsing VCF {vcf_file_key} in bucket {vcf_file_bucket}")
 
-    vcf = create_vcf_object(index_file_key, vcf_file_bucket, vcf_file_key, s3)
+    vcf = s3_utils.create_vcf_object(index_file_key, vcf_file_bucket, vcf_file_key, s3)
 
-    logging.info("Creating a temp file for VCF processing")
+    logger.info("Creating a temp file for VCF processing")
     tmp_dir = "/tmp/vcf_processing"
     os.makedirs(tmp_dir, exist_ok=True)
-    logging.info(
-        f"Creating Database object for destination bucket {destination_bucket}"
-    )
+    logger.info(f"Creating Database object for destination bucket {destination_bucket}")
     db = persist.Database(destination_bucket, s3, tmp_dir)
-    parse_vcf_headers(vcf_file_key, vcf, db.write_to_s3)
+    samples = parse_vcf_headers(vcf_file_key, vcf, db.write_to_s3)
+    sample_ids = [
+        [s.sample_id for s in samples[i : i + 50]] for i in range(0, len(samples), 50)
+    ]
+    for i, batch in enumerate(sample_ids):
+        _async_dispatch_hydrate_samples(
+            sample_queue, i, batch, samples[0].build, samples[0].vcf
+        )
 
-    return {"statusCode": 200, "body": "Parsed"}
+
+def _async_dispatch_hydrate_samples(
+    queue_url: str, batch_num: int, samples: list[str], build: str, vcf: str
+):
+    logger.info(
+        f"Dispatching a parsing job to queue {queue_url} for sample batch {batch_num} for vcf {vcf}..."
+    )
+    body = {
+        "build": build,
+        "vcf": vcf,
+        "batch_num": batch_num,
+        "sample_ids": samples,
+    }
+    sqs.send_message(QueueUrl=queue_url, MessageBody=json.dumps(body))

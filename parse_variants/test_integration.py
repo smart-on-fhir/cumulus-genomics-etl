@@ -1,13 +1,12 @@
 import tempfile
 import unittest
 
-import pyarrow.parquet as pq
 import cyvcf2
-
+import pyarrow.parquet as pq
 from parse_variant import parse_variants
-from shared import data_types
-from shared import persist
 from test_parse_variants import create_persist_fn
+
+from shared import data_types, persist
 
 
 class Persistence(unittest.TestCase):

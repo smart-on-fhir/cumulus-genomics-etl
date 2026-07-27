@@ -1,0 +1,2 @@
+[lint]
+extend-ignore = ["N999", "BLE001"]

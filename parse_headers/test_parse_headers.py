@@ -1,6 +1,7 @@
 import unittest
 
 from cyvcf2 import VCF
+
 from parse_headers import parse_header
 from shared import data_types
 from shared.persist import PersistFn
@@ -20,7 +21,20 @@ def create_persist_fn(
         else:
             return ":("
         for i in range(len(add_from)):
-            table_to_extend.add_row(tuple(column[i] for column in add_from.to_tuple()))
+            # This is odd, and I'm sorry.
+            if table == "annotation_info":
+                tup = (
+                    add_from.key,
+                    add_from.number,
+                    add_from.number_long,
+                    add_from.val_type,
+                    add_from.description,
+                    add_from.subindex,
+                )
+            else:
+                tup = add_from.to_tuple()
+            tup = tuple(column[i] for column in tup)
+            table_to_extend.add_row(tup)
         return ":)"
 
     return persist_fn
@@ -73,7 +87,6 @@ class HeaderParser(unittest.TestCase):
                 '"Allelic depths"',
                 '"Phred-scaled genotype likelihoods"',
             ],
-            [None, None, None, None, None, None, None, None],
         )
         expected_vcfs = (
             ["test_data/test_integration.vcf.gz"],

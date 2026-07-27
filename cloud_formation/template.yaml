@@ -20,6 +20,11 @@ Parameters:
       - prod
     ConstraintDescription: Must be dev, staging, or prod
 
+  VCFChunkSizeMB:
+    Type: Number
+    Default: 25
+    Description: Optional dispatch chunk size in MB for splitting VCF files
+
 Metadata:
   AWS::CloudFormation::Interface:
     ParameterGroups:
@@ -28,6 +33,10 @@ Metadata:
         Parameters:
           - ProjectName
           - Environment
+      - Label:
+          default: Dispatch Configuration
+        Parameters:
+          - VCFChunkSizeMB
 
 Resources:
   # ============================================================================
@@ -57,6 +66,25 @@ Resources:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: !Sub '${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  SampleMappingBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectName}-${Environment}-sample-mapping-${AWS::AccountId}'
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -207,7 +235,7 @@ Resources:
     Properties:
       LayerName: !Sub '${ProjectName}-${Environment}-shared-utils'
       Description: Lambda layer containing shared utility modules
-      ContentUri: ../shared
+      ContentUri: ../shared_src
       CompatibleRuntimes:
         - python3.14
 
@@ -247,6 +275,7 @@ Resources:
           VCF_DATA_BUCKET: !Ref VcfDataBucket
           VCF_HEADER_QUEUE_URL: !Ref VcfHeaderQueue
           VCF_SEGMENT_QUEUE_URL: !Ref VcfSegmentQueue
+          CHUNK_SIZE_MB: !Ref VCFChunkSizeMB
       Tags:
         Project: !Ref ProjectName
         Environment: !Ref Environment
@@ -284,6 +313,11 @@ Resources:
                 - s3:PutObject
               Resource:
                 - !Sub '${AthenaGenomicsBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - sqs:SendMessage
+              Resource:
+                - !GetAtt VcfSampleQueue.Arn
       Timeout: 900
       MemorySize: 512
       Layers:
@@ -295,6 +329,8 @@ Resources:
         Variables:
           VCF_DATA_BUCKET: !Ref VcfDataBucket
           ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
+          VCF_SAMPLE_QUEUE_URL: !Ref VcfSampleQueue
+
       Events:
         HeaderQueue:
           Type: SQS
@@ -328,11 +364,6 @@ Resources:
                 - !GetAtt VcfSegmentQueue.Arn
             - Effect: Allow
               Action:
-                - sqs:SendMessage
-              Resource:
-                - !GetAtt VcfSampleQueue.Arn
-            - Effect: Allow
-              Action:
                 - s3:ListBucket
               Resource:
                 - !GetAtt VcfDataBucket.Arn
@@ -349,7 +380,7 @@ Resources:
               Resource:
                 - !Sub '${AthenaGenomicsBucket.Arn}/*'
       Timeout: 900
-      MemorySize: 5120
+      MemorySize: 10240
       Layers:
         - !Ref Cyvcf2Layer
         - !Ref PyarrowLayer
@@ -359,7 +390,6 @@ Resources:
         Variables:
           VCF_DATA_BUCKET: !Ref VcfDataBucket
           ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
-          VCF_SAMPLE_QUEUE_URL: !Ref VcfSampleQueue
       Events:
         SegmentQueue:
           Type: SQS
@@ -396,11 +426,13 @@ Resources:
                 - s3:ListBucket
               Resource:
                 - !GetAtt VcfDataBucket.Arn
+                - !GetAtt SampleMappingBucket.Arn
             - Effect: Allow
               Action:
                 - s3:GetObject
               Resource:
                 - !Sub '${VcfDataBucket.Arn}/*'
+                - !Sub '${SampleMappingBucket.Arn}/*'
             - Effect: Allow
               Action:
                 - s3:PutObject
@@ -415,6 +447,9 @@ Resources:
         Variables:
           VCF_DATA_BUCKET: !Ref VcfDataBucket
           ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
+          ATHENA_MAPPING_CSV_PATH: mrn_to_anon_id.csv.gz
+          MRN_MAPPING_CSV_PATH: mrn_to_sample_id.csv.gz
+          MAPPING_BUCKET: !Ref SampleMappingBucket
       Events:
         SampleQueue:
           Type: SQS
@@ -466,34 +501,6 @@ Outputs:
     Description: Name of the Athena genomics destination S3 bucket
     Value: !Ref AthenaGenomicsBucket
 
-  VcfHeaderQueueUrl:
-    Description: URL of the VCF header queue
-    Value: !Ref VcfHeaderQueue
-
-  VcfSegmentQueueUrl:
-    Description: URL of the VCF segment queue
-    Value: !Ref VcfSegmentQueue
-
-  VcfSampleQueueUrl:
-    Description: URL of the VCF sample hydration queue
-    Value: !Ref VcfSampleQueue
-
-  DispatcherLambdaArn:
-    Description: ARN of the Dispatcher Lambda function
-    Value: !GetAtt DispatcherLambda.Arn
-
-  HeaderParserLambdaArn:
-    Description: ARN of the Header Parser Lambda function
-    Value: !GetAtt HeaderParserLambda.Arn
-
-  VariantParserLambdaArn:
-    Description: ARN of the Variant Parser Lambda function
-    Value: !GetAtt VariantParserLambda.Arn
-
-  SampleHydratorLambdaArn:
-    Description: ARN of the Sample Hydrator Lambda function
-    Value: !GetAtt SampleHydratorLambda.Arn
-
-  VCFExportLambdaArn:
-    Description: ARN of the VCF export Lambda function
-    Value: !GetAtt VCFExportLambda.Arn
+  SampleMappingBucket:
+    Description: Name of the bucket for sample mapping files
+    Value: !Ref SampleMappingBucket

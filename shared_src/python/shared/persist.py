@@ -2,12 +2,12 @@ import io
 import logging
 import os.path
 import pathlib
-from typing import Callable
+from collections.abc import Callable
+from typing import TypeAlias
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 from pyarrow import Schema
-from typing_extensions import TypeAlias
 
 from shared.data_types import SchemaBackedDataObject
 
@@ -40,7 +40,7 @@ class Database:
         key = self._construct_s3_key(table, vcf, range_str)
         table = self._create_pq_table(rows.to_tuple(), schema)
 
-        logging.info("Writing rows to byte buffer")
+        logger.info("Writing rows to byte buffer")
         buffer = io.BytesIO()
         pq.write_table(table, buffer)
         buffer.seek(0)
