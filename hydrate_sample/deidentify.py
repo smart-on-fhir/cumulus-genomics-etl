@@ -10,7 +10,7 @@ logger.setLevel("INFO")
 def populate_athena_codes(
     file_path: str, samples: list[sample_query.SampleDatum]
 ) -> list[sample_query.SampleDatum]:
-    mrns = [s.mrn for s in samples]
+    mrns = [s.mrn if s.mrn else "-" for s in samples]
     logger.info(f"Reading file {file_path} into duckdb...")
     with duckdb.connect(database=":memory:") as con:
         con.execute(
@@ -18,10 +18,10 @@ def populate_athena_codes(
         )
         query: str = """
             SELECT 
-                input_list.mrn_val, 
+                input_list.mrn, 
                 m.anon_id
-            FROM (SELECT unnest(?) AS mrn_val) AS input_list
-            LEFT JOIN 'medical_records' m ON input_list.mrn_val = m.mrn
+            FROM (SELECT unnest(?) AS mrn) AS input_list
+            LEFT JOIN medical_records m ON input_list.mrn = m.mrn
         """
         logger.info("Executing MRN query...")
         results = con.execute(query, [mrns]).fetchall()

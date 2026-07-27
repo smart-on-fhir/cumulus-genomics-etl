@@ -1,6 +1,7 @@
 import unittest
 
 from deidentify import populate_athena_codes
+
 from hydrate_sample import sample_query
 
 

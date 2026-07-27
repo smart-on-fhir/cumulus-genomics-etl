@@ -52,11 +52,11 @@ def pull_sample_data(
         )
         query: str = """
             SELECT
-                input_list.q_sample_id,
+                input_list.sample_id,
                 mrn,
                 date_received
-            FROM (SELECT unnest(?) AS q_sample_id) AS input_list
-            LEFT JOIN 'sample_data' s ON input_list.q_sample_id = s.sample_id
+            FROM (SELECT unnest(?) AS sample_id) AS input_list
+            LEFT JOIN 'sample_data' s ON input_list.sample_id = s.sample_id
         """
         logger.info("Executing sample data query...")
         results = con.execute(query, [sample_ids]).fetchall()

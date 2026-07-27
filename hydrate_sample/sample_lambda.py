@@ -3,9 +3,8 @@ import logging
 import os
 
 import boto3
-
-from deidentify import populate_athena_codes
 import sample_query
+from deidentify import populate_athena_codes
 from sample_persist import persist_samples_to_disk, write_samples_to_s3
 
 logger = logging.getLogger()
@@ -16,7 +15,9 @@ s3 = boto3.client("s3")
 
 def lambda_handler(event, context):
     destination_bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
+    # CSV of mrn, anon_id
     athena_mapping_key = os.environ.get("ATHENA_MAPPING_CSV_PATH")
+    # CSV of sample_id, mrn, date_received
     mrn_mapping_key = os.environ.get("MRN_MAPPING_CSV_PATH")
     mapping_bucket = os.environ.get("MAPPING_BUCKET")
     if (
@@ -41,9 +42,9 @@ def lambda_handler(event, context):
     batch_num = body["batch_num"]
     sample_ids: list[str] = body["sample_ids"]
 
-    logger.info("Downloading athena mapping CSV")
+    logger.info(f"Downloading athena mapping CSV {athena_mapping_key}")
     local_athena_mapping = pull_mapping_file(athena_mapping_key, mapping_bucket)
-    logger.info("Downloading sample info CSV")
+    logger.info(f"Downloading sample info CSV {mrn_mapping_key}")
     local_sample_info = pull_mapping_file(mrn_mapping_key, mapping_bucket)
     sample_data: list[sample_query.SampleDatum] = sample_query.pull_sample_data(
         sample_ids, build, vcf, local_sample_info

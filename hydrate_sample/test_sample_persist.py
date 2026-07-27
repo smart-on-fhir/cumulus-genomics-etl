@@ -1,9 +1,7 @@
 import tempfile
 import unittest
 
-
 import pyarrow.parquet as pq
-
 from sample_persist import persist_samples_to_disk
 from sample_query import _create_sample_shell
 

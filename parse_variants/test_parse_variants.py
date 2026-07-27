@@ -1,10 +1,9 @@
 import unittest
 
 from cyvcf2 import VCF, Variant
-
-from shared import data_types
-from shared import persist
 from parse_variant import parse_variants
+
+from shared import data_types, persist
 
 
 def get_nth_variant(vcf: VCF, index: int) -> Variant | None:
@@ -65,7 +64,7 @@ class Processing(unittest.TestCase):
         expected_variants.start = [68905]
         expected_variants.ref = ["T"]
         expected_variants.alleles = [["A"]]
-        expected_variants.vrs_id = ["ga4gh%3AVA.ogqAbjFCXe_klNzo3uDxC84g66kuWWSy"]
+        expected_variants.vrs_id = ["ga4gh:VA.ogqAbjFCXe_klNzo3uDxC84g66kuWWSy"]
         expected_variants.gene = ["OR4F5"]
 
         self.assertEqual(expected_variants.to_tuple(), variants.to_tuple())

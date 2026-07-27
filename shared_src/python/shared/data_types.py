@@ -126,7 +126,6 @@ class AnnotationInfoList(SchemaBackedDataObject):
             self.number_long,
             self.val_type,
             self.description,
-            self.subindex,
         )
 
     def add_row(self, row: tuple):

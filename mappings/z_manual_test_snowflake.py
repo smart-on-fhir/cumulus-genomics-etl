@@ -2,7 +2,6 @@ import os
 import pathlib
 
 import snowflake.connector
-
 from sample_id_to_mrn import update_sample_id_mapping
 
 """

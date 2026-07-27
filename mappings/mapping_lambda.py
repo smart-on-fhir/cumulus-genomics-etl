@@ -3,9 +3,8 @@ import os
 
 import boto3
 import snowflake.connector
-from snowflake.connector.connection import CursorCls
-
 from sample_id_to_mrn import update_sample_id_mapping
+from snowflake.connector.connection import CursorCls
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
