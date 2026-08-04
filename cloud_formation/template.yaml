@@ -113,10 +113,10 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
 
-  VcfSegmentQueueDLQ:
+  VcfChunkQueueDLQ:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: !Sub '${ProjectName}-${Environment}-vcf-segment-dlq'
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-chunk-dlq'
       MessageRetentionPeriod: 1209600
       Tags:
         - Key: Project
@@ -156,14 +156,14 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
 
-  VcfSegmentQueue:
+  VcfChunkQueue:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: !Sub '${ProjectName}-${Environment}-vcf-segment-queue'
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-chunk-queue'
       VisibilityTimeout: 900
       MessageRetentionPeriod: 345600
       RedrivePolicy:
-        deadLetterTargetArn: !GetAtt VcfSegmentQueueDLQ.Arn
+        deadLetterTargetArn: !GetAtt VcfChunkQueueDLQ.Arn
         maxReceiveCount: 3
       Tags:
         - Key: Project
@@ -265,7 +265,7 @@ Resources:
                 - sqs:SendMessage
               Resource:
                 - !GetAtt VcfHeaderQueue.Arn
-                - !GetAtt VcfSegmentQueue.Arn
+                - !GetAtt VcfChunkQueue.Arn
       Timeout: 900
       MemorySize: 512
       Layers:
@@ -274,7 +274,7 @@ Resources:
         Variables:
           VCF_DATA_BUCKET: !Ref VcfDataBucket
           VCF_HEADER_QUEUE_URL: !Ref VcfHeaderQueue
-          VCF_SEGMENT_QUEUE_URL: !Ref VcfSegmentQueue
+          VCF_SEGMENT_QUEUE_URL: !Ref VcfChunkQueue
           CHUNK_SIZE_MB: !Ref VCFChunkSizeMB
       Tags:
         Project: !Ref ProjectName
@@ -361,7 +361,7 @@ Resources:
                 - sqs:DeleteMessage
                 - sqs:GetQueueAttributes
               Resource:
-                - !GetAtt VcfSegmentQueue.Arn
+                - !GetAtt VcfChunkQueue.Arn
             - Effect: Allow
               Action:
                 - s3:ListBucket
@@ -394,7 +394,7 @@ Resources:
         SegmentQueue:
           Type: SQS
           Properties:
-            Queue: !GetAtt VcfSegmentQueue.Arn
+            Queue: !GetAtt VcfChunkQueue.Arn
             BatchSize: 1
             Enabled: true
             FunctionResponseTypes:
