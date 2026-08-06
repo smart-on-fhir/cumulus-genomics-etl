@@ -62,7 +62,7 @@ def extract_annotations(
     # - a delimiter to parse the annotations
     # - the annotation key
     rows = []
-    missaligned = False
+    misaligned = False
     if ann[0] in parse_annotation_headers.CUSTOM_ANNOTATIONS:
         ann_header = parse_annotation_headers.CUSTOM_ANNOTATIONS[ann[0]]
         repaired_str = urllib.parse.unquote(ann[1])
@@ -71,11 +71,11 @@ def extract_annotations(
             key = sub_ann_meta.key
             # This _does_ happen. I have no way of enforcing these virtual column misalignments
             # So the best I can do is just fabricate a key and report it
-            if sub_ann_meta.key == default.key and not missaligned:
+            if sub_ann_meta.key == default.key and not misaligned:
                 logger.debug(
                     f"Misaligned sub delimited annotation for VRS ID {vrs_id} ann {ann[0]}"
                 )
-                missaligned = True
+                misaligned = True
                 key = f"{ann[0]}__{index}"
                 val_str, val_num, val_arr_str, val_arr_num = (None, None, [], [])
             else:

@@ -11,6 +11,10 @@ s3 = boto3.client("s3")
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
+# Determined via trial and error.
+# Larger sizes = OOM
+# Smaller sizes = less efficient IO
+# If we encounter more monster VCFs, this might need to become configurable
 CHUNK_SIZE = 700
 # VRS ID is a universal identifier for a variant.
 # You can read about it here: https://www.ga4gh.org/product/variation-representation/
