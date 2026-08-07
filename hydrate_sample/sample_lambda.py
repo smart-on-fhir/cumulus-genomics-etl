@@ -3,9 +3,9 @@ import logging
 import os
 
 import boto3
+import deidentify
+import sample_persist
 import sample_query
-from deidentify import populate_athena_codes
-from sample_persist import persist_samples_to_disk, write_samples_to_s3
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -51,7 +51,7 @@ def lambda_handler(event, context):
     )
     logger.info(f"Pulled data for {len(sample_data)} samples")
     logger.info("Pulling athena IDs")
-    sample_data = populate_athena_codes(local_athena_mapping, sample_data)
+    sample_data = deidentify.populate_athena_codes(local_athena_mapping, sample_data)
     if None in [s.mrn for s in sample_data]:
         # let's not put MRNs in logs
         logger.warning(
@@ -61,9 +61,11 @@ def lambda_handler(event, context):
     logger.info("Hydrating sample data")
     full_samples = sample_query.hydrate_samples(sample_data)
     logger.info("Writing samples to local parquet")
-    local_parquet = persist_samples_to_disk(full_samples, "/tmp/")
+    local_parquet = sample_persist.persist_samples_to_disk(full_samples, "/tmp/")
     logger.info(f"Persisting samples to {destination_bucket}")
-    write_samples_to_s3(local_parquet, destination_bucket, body["vcf"], batch_num)
+    sample_persist.write_samples_to_s3(
+        local_parquet, destination_bucket, body["vcf"], batch_num
+    )
 
 
 def pull_snowflake_key(secret_name: str) -> str:

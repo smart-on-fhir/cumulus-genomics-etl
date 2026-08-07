@@ -27,7 +27,9 @@ class Persistence(unittest.TestCase):
         expected_annotations.val_arr_strs = [["OR4G4P"]]
         expected_annotations.val_arr_nums = [[]]
 
-        self.assertEqual(expected_annotations.to_tuple(), actual_annotations.to_tuple())
+        self.assertEqual(
+            expected_annotations.to_tuple("", ""), actual_annotations.to_tuple("", "")
+        )
 
     def test_process_num_annotation(self):
         variant = MagicMock()
@@ -44,7 +46,9 @@ class Persistence(unittest.TestCase):
         expected_annotations.val_arr_strs = [[]]
         expected_annotations.val_arr_nums = [[]]
 
-        self.assertEqual(expected_annotations.to_tuple(), actual_annotations.to_tuple())
+        self.assertEqual(
+            expected_annotations.to_tuple("", ""), actual_annotations.to_tuple("", "")
+        )
 
     def test_process_num_arr_annotation(self):
         variant = MagicMock()
@@ -61,7 +65,9 @@ class Persistence(unittest.TestCase):
         expected_annotations.val_arr_strs = [[]]
         expected_annotations.val_arr_nums = [[3611]]
 
-        self.assertEqual(expected_annotations.to_tuple(), actual_annotations.to_tuple())
+        self.assertEqual(
+            expected_annotations.to_tuple("", ""), actual_annotations.to_tuple("", "")
+        )
 
     def test_get_vrs_id(self):
         vcf = cyvcf2.VCF("./test_data/test_multi_sample.vcf.gz")

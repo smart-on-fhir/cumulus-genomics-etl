@@ -2,9 +2,8 @@ import tempfile
 import unittest
 
 import cyvcf2
-import pyarrow.parquet as pq
-from parse_variant import parse_variants
-from test_parse_variants import create_persist_fn
+import parse_variant
+import test_parse_variants
 
 from shared import data_types, persist
 
@@ -14,8 +13,10 @@ class Persistence(unittest.TestCase):
         variants = data_types.ParsedVariantList()
         sample_variants = data_types.SampleVariantList()
         annotations = data_types.AnnotationList()
-        persist_fn = create_persist_fn(variants, sample_variants, annotations)
-        parse_variants(
+        persist_fn = test_parse_variants.create_persist_fn(
+            variants, sample_variants, annotations
+        )
+        parse_variant.parse_variants(
             file_name="test_data/test_integration.vcf",
             persist_fn=persist_fn,
             range_str="chr1:1-9999",
@@ -23,19 +24,25 @@ class Persistence(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmpdir:
             db = persist.Database("fake_bucket", None, tmpdir)
-            variant_path = db.write_to_fs(
-                variants, "test_integration.vcf", "chr1:1:9999"
-            )
-            sample_variant_path = db.write_to_fs(
-                sample_variants, "test_integration.vcf", "chr1:1:9999"
-            )
-            annotation_path = db.write_to_fs(
-                annotations, "test_integration.vcf", "chr1:1:9999"
-            )
+            db.write_to_fs(variants, "chr1:1:9999", "test_integration.vcf")
+            db.write_to_fs(sample_variants, "chr1:1:9999", "test_integration.vcf")
+            db.write_to_fs(annotations, "chr1:1:9999", "test_integration.vcf")
 
-            variants = pq.read_table(variant_path).to_pylist()
-            sample_variants = pq.read_table(sample_variant_path).to_pylist()
-            annotations = pq.read_table(annotation_path).to_pylist()
+            variants = (
+                db.catalog.load_table("default.variant").scan().to_arrow().to_pylist()
+            )
+            sample_variants = (
+                db.catalog.load_table("default.sample_variant")
+                .scan()
+                .to_arrow()
+                .to_pylist()
+            )
+            annotations = (
+                db.catalog.load_table("default.annotation")
+                .scan()
+                .to_arrow()
+                .to_pylist()
+            )
 
             expected_variants = [
                 {
@@ -45,6 +52,8 @@ class Persistence(unittest.TestCase):
                     "ref": "A",
                     "start": 1000,
                     "gene": "UNKNOWN",
+                    "run_id": "test_integration.vcf",
+                    "chunk_id": "chr1:1:9999",
                 },
             ]
             self.assertEqual(expected_variants, variants)
@@ -54,12 +63,16 @@ class Persistence(unittest.TestCase):
                     "allele_2": 1,
                     "vrs_id": "Frank",
                     "sample_id": "SAMPLE1",
+                    "run_id": "test_integration.vcf",
+                    "chunk_id": "chr1:1:9999",
                 },
                 {
                     "allele_1": 1,
                     "allele_2": 2,
                     "vrs_id": "Frank",
                     "sample_id": "SAMPLE2",
+                    "run_id": "test_integration.vcf",
+                    "chunk_id": "chr1:1:9999",
                 },
             ]
             self.assertEqual(expected_sample_variants, sample_variants)
@@ -71,6 +84,8 @@ class Persistence(unittest.TestCase):
                     "val_arr_str": [],
                     "val_num": None,
                     "val_str": None,
+                    "run_id": "test_integration.vcf",
+                    "chunk_id": "chr1:1:9999",
                 },
                 {
                     "key": "IntAnn",
@@ -79,6 +94,8 @@ class Persistence(unittest.TestCase):
                     "val_arr_str": [],
                     "val_num": 42.0,
                     "val_str": None,
+                    "run_id": "test_integration.vcf",
+                    "chunk_id": "chr1:1:9999",
                 },
                 {
                     "key": "IHL_VRS",
@@ -87,6 +104,8 @@ class Persistence(unittest.TestCase):
                     "val_arr_str": [],
                     "val_num": None,
                     "val_str": "Frank",
+                    "run_id": "test_integration.vcf",
+                    "chunk_id": "chr1:1:9999",
                 },
             ]
             self.assertEqual(expected_annotations, annotations)

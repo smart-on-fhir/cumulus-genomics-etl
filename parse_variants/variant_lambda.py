@@ -1,15 +1,14 @@
+import datetime
 import json
 import logging
 import os
-from datetime import datetime, timedelta, timezone
 
 import boto3
-from botocore.exceptions import ClientError
-from cyvcf2 import VCF
-from parse_variant import parse_variants
+import cyvcf2
+import parse_variant
+from botocore import exceptions
 
-from shared.persist import Database, PersistFn
-from shared.s3_utils import create_vcf_object
+from shared import persist, s3_utils
 
 s3 = boto3.client("s3", use_ssl=False)
 sqs = boto3.client("sqs")
@@ -63,13 +62,15 @@ def lambda_handler(event, context):
         logger.info("vcf_file_key or vcf_file_bucket not set")
         return []
 
-    vcf = create_vcf_object(index_file_key, vcf_file_bucket, vcf_file_key, s3)
+    vcf = s3_utils.create_vcf_object(index_file_key, vcf_file_bucket, vcf_file_key, s3)
 
     logger.info("Creating a temp file for VCF processing")
     tmp_dir = "/tmp/vcf_processing"
     os.makedirs(tmp_dir, exist_ok=True)
-    logger.info(f"Creating Database object for destination bucket {destination_bucket}")
-    db = Database(destination_bucket, s3, tmp_dir)
+    logger.info(
+        f"Creating persist.Database object for destination bucket {destination_bucket}"
+    )
+    db = persist.Database(destination_bucket, s3, tmp_dir)
     process_from_dir(vcf_file_key, vcf, range_str, db.write_to_s3)
 
     return {"statusCode": 200, "body": "Parsed"}
@@ -77,12 +78,12 @@ def lambda_handler(event, context):
 
 def process_from_dir(
     key: str,
-    vcf: VCF,
+    vcf: cyvcf2.VCF,
     range_str: str,
-    persist_fn: PersistFn,
+    persist_fn: persist.PersistFn,
 ) -> None:
     logger.info("Processing VCF")
-    parse_variants(key, vcf, range_str, persist_fn)
+    parse_variant.parse_variants(key, vcf, range_str, persist_fn)
     logger.info("Done parsing VCF")
 
 
@@ -90,12 +91,12 @@ def s3_object_uploaded_within_last_hour(bucket: str, key: str) -> bool:
     logger.info(f"Checking to see if file {key} exists in bucket {bucket}")
     try:
         response = s3.head_object(Bucket=bucket, Key=key)
-    except ClientError as e:
+    except exceptions.ClientError as e:
         if e.response["Error"]["Code"] == "404":
             return False  # object does not exist
         raise  # real error (permissions, etc.)
 
     last_modified = response["LastModified"]  # timezone-aware datetime
-    one_hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
+    one_hour_ago = datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=1)
 
     return last_modified >= one_hour_ago

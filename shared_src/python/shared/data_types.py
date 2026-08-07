@@ -2,59 +2,237 @@ import datetime
 import logging
 from dataclasses import dataclass
 
-import pyarrow as pa
+from pyiceberg import partitioning, schema, transforms, types
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
-annotation_info = pa.schema(
-    [
-        ("key", pa.string()),
-        ("number", pa.string()),
-        ("number_long", pa.string()),
-        ("val_type", pa.string()),
-        ("description", pa.string()),
-    ]
+annotation_info = schema.Schema(
+    types.NestedField(
+        name="key", field_id=1, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="number", field_id=2, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="number_long", field_id=3, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="val_type", field_id=4, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="description", field_id=5, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="run_id", field_id=6, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="chunk_id", field_id=7, field_type=types.StringType(), required=True
+    ),
 )
 
-parsed_variant = pa.schema(
-    [
-        ("chrom", pa.string()),
-        ("start", pa.int64()),
-        ("ref", pa.string()),
-        ("alleles", pa.list_(pa.string())),
-        ("vrs_id", pa.string()),
-        ("gene", pa.string()),
-    ]
+annotation_info_partitions = partitioning.PartitionSpec(
+    partitioning.PartitionField(
+        source_id=6,
+        field_id=1000,
+        transform=transforms.IdentityTransform(),
+        name="run_id",
+    ),
+    partitioning.PartitionField(
+        source_id=1, field_id=1002, transform=transforms.IdentityTransform(), name="key"
+    ),
 )
 
-sample_variant = pa.schema(
-    [
-        ("vrs_id", pa.string()),
-        ("allele_1", pa.int64()),
-        ("allele_2", pa.int64()),
-        ("sample_id", pa.string()),
-    ]
+parsed_variant = schema.Schema(
+    types.NestedField(
+        name="chrom", field_id=1, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="start", field_id=2, field_type=types.IntegerType(), required=True
+    ),
+    types.NestedField(
+        name="ref", field_id=3, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="alleles",
+        field_id=4,
+        field_type=types.ListType(element_id=5, element_type=types.StringType()),
+        required=True,
+    ),
+    types.NestedField(
+        name="vrs_id", field_id=6, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="gene", field_id=7, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="run_id", field_id=8, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="chunk_id", field_id=9, field_type=types.StringType(), required=True
+    ),
 )
 
-annotation = pa.schema(
-    [
-        ("vrs_id", pa.string()),
-        ("key", pa.string()),
-        ("val_str", pa.string()),
-        ("val_num", pa.float64()),
-        ("val_arr_str", pa.list_(pa.string())),
-        ("val_arr_num", pa.list_(pa.float64())),
-    ]
+parsed_variant_partitions = partitioning.PartitionSpec(
+    partitioning.PartitionField(
+        source_id=8,
+        field_id=1000,
+        transform=transforms.IdentityTransform(),
+        name="run_id",
+    ),
+    partitioning.PartitionField(
+        source_id=6,
+        field_id=1002,
+        transform=transforms.BucketTransform(16),
+        name="vrs_id_16",
+    ),
+    partitioning.PartitionField(
+        source_id=7,
+        field_id=1003,
+        transform=transforms.BucketTransform(8),
+        name="gene_8",
+    ),
 )
 
-vcf = pa.schema(
-    [
-        ("file_name", pa.string()),
-        ("date_parsed", pa.date64()),
-        ("build", pa.string()),
-        ("sample_ids", pa.list_(pa.string())),
-    ]
+sample_variant = schema.Schema(
+    types.NestedField(
+        name="vrs_id", field_id=1, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="allele_1", field_id=2, field_type=types.IntegerType(), required=True
+    ),
+    types.NestedField(
+        name="allele_2", field_id=3, field_type=types.IntegerType(), required=True
+    ),
+    types.NestedField(
+        name="sample_id", field_id=4, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="run_id", field_id=5, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="chunk_id", field_id=6, field_type=types.StringType(), required=True
+    ),
+)
+
+sample_variant_partitions = partitioning.PartitionSpec(
+    partitioning.PartitionField(
+        source_id=5,
+        field_id=1000,
+        transform=transforms.IdentityTransform(),
+        name="run_id",
+    ),
+    partitioning.PartitionField(
+        source_id=1,
+        field_id=1002,
+        transform=transforms.BucketTransform(16),
+        name="vrs_id_16",
+    ),
+    partitioning.PartitionField(
+        source_id=4,
+        field_id=1003,
+        transform=transforms.BucketTransform(8),
+        name="sample_id_8",
+    ),
+)
+
+annotation = schema.Schema(
+    types.NestedField(
+        name="vrs_id", field_id=1, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="key", field_id=2, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="val_str",
+        field_id=3,
+        field_type=types.StringType(),
+        required=False,
+        nullable=True,
+    ),
+    types.NestedField(
+        name="val_num",
+        field_id=4,
+        field_type=types.FloatType(),
+        required=False,
+        nullable=True,
+    ),
+    types.NestedField(
+        name="val_arr_str",
+        field_id=5,
+        field_type=types.ListType(
+            element_id=6, element_type=types.StringType(), nullable=True
+        ),
+        required=True,
+    ),
+    types.NestedField(
+        name="val_arr_num",
+        field_id=7,
+        field_type=types.ListType(
+            element_id=8, element_type=types.FloatType(), nullable=True
+        ),
+        required=True,
+    ),
+    types.NestedField(
+        name="run_id", field_id=9, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="chunk_id", field_id=10, field_type=types.StringType(), required=True
+    ),
+)
+
+annotation_partitions = partitioning.PartitionSpec(
+    partitioning.PartitionField(
+        source_id=9,
+        field_id=1000,
+        transform=transforms.IdentityTransform(),
+        name="run_id",
+    ),
+    partitioning.PartitionField(
+        source_id=1,
+        field_id=1002,
+        transform=transforms.BucketTransform(16),
+        name="vrs_id_16",
+    ),
+    partitioning.PartitionField(
+        source_id=2,
+        field_id=1003,
+        transform=transforms.BucketTransform(8),
+        name="key_8",
+    ),
+)
+
+vcf = schema.Schema(
+    types.NestedField(
+        name="file_name", field_id=1, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="date_parsed", field_id=2, field_type=types.DateType(), required=False
+    ),
+    types.NestedField(
+        name="build", field_id=3, field_type=types.StringType(), required=False
+    ),
+    types.NestedField(
+        name="sample_ids",
+        field_id=4,
+        field_type=types.ListType(element_id=5, element_type=types.StringType()),
+        required=True,
+    ),
+    types.NestedField(
+        name="run_id", field_id=6, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="chunk_id", field_id=7, field_type=types.StringType(), required=True
+    ),
+)
+
+vcf_partitions = partitioning.PartitionSpec(
+    partitioning.PartitionField(
+        source_id=6,
+        field_id=1000,
+        transform=transforms.IdentityTransform(),
+        name="run_id",
+    ),
 )
 
 
@@ -62,10 +240,13 @@ class SchemaBackedDataObject:
     def table_name(self) -> str:
         raise NotImplementedError("Must implement table_name method")
 
-    def schema(self) -> pa.Schema:
+    def schema(self) -> schema.Schema:
         raise NotImplementedError("Must implement schema method")
 
-    def to_tuple(self) -> tuple:
+    def partition_spec(self) -> partitioning.PartitionSpec:
+        raise NotImplementedError("Must implement partition_spec method")
+
+    def to_tuple(self, vcf: str, range_str: str) -> tuple:
         raise NotImplementedError("Must implement to_tuple method")
 
     def add_row(self, row):
@@ -116,16 +297,21 @@ class AnnotationInfoList(SchemaBackedDataObject):
     def table_name(self) -> str:
         return "annotation_info"
 
-    def schema(self) -> pa.Schema:
+    def schema(self) -> schema.Schema:
         return annotation_info
 
-    def to_tuple(self) -> tuple:
+    def partition_spec(self) -> partitioning.PartitionSpec:
+        return annotation_info_partitions
+
+    def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
             self.key,
             self.number,
             self.number_long,
             self.val_type,
             self.description,
+            [vcf for _ in range(len(self.key))],
+            [range_str for _ in range(len(self.key))],
         )
 
     def add_row(self, row: tuple):
@@ -161,10 +347,13 @@ class ParsedVariantList(SchemaBackedDataObject):
     def table_name(self) -> str:
         return "variant"
 
-    def schema(self) -> pa.Schema:
+    def schema(self) -> schema.Schema:
         return parsed_variant
 
-    def to_tuple(self) -> tuple:
+    def partition_spec(self) -> partitioning.PartitionSpec:
+        return parsed_variant_partitions
+
+    def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
             self.chrom,
             self.start,
@@ -172,6 +361,8 @@ class ParsedVariantList(SchemaBackedDataObject):
             self.alleles,
             self.vrs_id,
             self.gene,
+            [vcf for _ in range(len(self.chrom))],
+            [range_str for _ in range(len(self.chrom))],
         )
 
     def add_row(self, row: tuple):
@@ -196,15 +387,20 @@ class SampleVariantList(SchemaBackedDataObject):
     def table_name(self) -> str:
         return "sample_variant"
 
-    def schema(self) -> pa.Schema:
+    def schema(self) -> schema.Schema:
         return sample_variant
 
-    def to_tuple(self) -> tuple:
+    def partition_spec(self) -> partitioning.PartitionSpec:
+        return sample_variant_partitions
+
+    def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
             self.vrs_ids,
             self.allele_1,
             self.allele_2,
             self.sample_ids,
+            [vcf for _ in range(len(self.vrs_ids))],
+            [range_str for _ in range(len(self.vrs_ids))],
         )
 
     def add_row(self, row: tuple):
@@ -239,10 +435,13 @@ class AnnotationList(SchemaBackedDataObject):
     def table_name(self) -> str:
         return "annotation"
 
-    def schema(self) -> pa.Schema:
+    def schema(self) -> schema.Schema:
         return annotation
 
-    def to_tuple(self) -> tuple:
+    def partition_spec(self) -> partitioning.PartitionSpec:
+        return annotation_partitions
+
+    def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
             self.vrs_ids,
             self.keys,
@@ -250,6 +449,8 @@ class AnnotationList(SchemaBackedDataObject):
             self.val_nums,
             self.val_arr_strs,
             self.val_arr_nums,
+            [vcf for _ in range(len(self.vrs_ids))],
+            [range_str for _ in range(len(self.vrs_ids))],
         )
 
     def add_row(self, row: tuple):
@@ -288,10 +489,13 @@ class VCFList(SchemaBackedDataObject):
     def table_name(self) -> str:
         return "vcf"
 
-    def schema(self) -> pa.Schema:
+    def schema(self) -> schema.Schema:
         return vcf
 
-    def to_tuple(self) -> tuple:
+    def partition_spec(self) -> partitioning.PartitionSpec:
+        return vcf_partitions
+
+    def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
             self.file_names,
             self.date_parsed,

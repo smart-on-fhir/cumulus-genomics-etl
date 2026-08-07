@@ -347,11 +347,14 @@ Resources:
 
   VariantParserLambda:
     Type: AWS::Serverless::Function
+    Metadata:
+      DockerTag: parse-variants-latest
+      DockerContext: ../
+      Dockerfile: parse_variants/Dockerfile
     Properties:
       FunctionName: !Sub '${ProjectName}-${Environment}-variant-parser'
-      Runtime: python3.14
-      Handler: variant_lambda.lambda_handler
-      CodeUri: ../parse_variants
+      PackageType: Image
+      # ImageUri: !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${ProjectName}-${Environment}-variant-parser:latest'
       Policies:
         - AWSLambdaBasicExecutionRole
         - Statement:
@@ -379,13 +382,26 @@ Resources:
                 - s3:PutObject
               Resource:
                 - !Sub '${AthenaGenomicsBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - glue:CreateDatabase
+                - glue:GetDatabase
+                - glue:CreateTable
+                - glue:GetTable
+                - glue:UpdateTable
+                - glue:DeleteTable
+                - glue:GetPartitions
+                - glue:GetPartition
+                - glue:BatchGetPartition
+                - glue:CreatePartition
+                - glue:UpdatePartition
+                - glue:DeletePartition
+              Resource:
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
       Timeout: 900
       MemorySize: 10240
-      Layers:
-        - !Ref Cyvcf2Layer
-        - !Ref PyarrowLayer
-        - !Ref TypingExtensionsLayer
-        - !Ref SharedUtilsLayer
       Environment:
         Variables:
           VCF_DATA_BUCKET: !Ref VcfDataBucket

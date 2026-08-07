@@ -8,6 +8,8 @@ from shared.persist import PersistFn
 
 
 def create_persist_fn(
+    vcf_str: str,
+    range_str: str,
     annotation_infos: data_types.AnnotationInfoList,
     vcf: data_types.VCFList,
 ) -> PersistFn:
@@ -32,7 +34,7 @@ def create_persist_fn(
                     add_from.subindex,
                 )
             else:
-                tup = add_from.to_tuple()
+                tup = add_from.to_tuple(vcf_str, range_str)
             tup = tuple(column[i] for column in tup)
             table_to_extend.add_row(tup)
         return ":)"
@@ -44,10 +46,12 @@ class HeaderParser(unittest.TestCase):
     def test_parse_vcf_headers(self):
         annotation_infos = data_types.AnnotationInfoList()
         vcf_list = data_types.VCFList([], [], [], [])
-        persist_fn = create_persist_fn(annotation_infos, vcf_list)
-        vcf = VCF("test_data/test_integration.vcf.gz")
+        vcf_name = "test_integration.vcf.gz"
+        range_str = "headers"
+        persist_fn = create_persist_fn(vcf_name, range_str, annotation_infos, vcf_list)
+        vcf = VCF(f"test_data/{vcf_name}")
         samples = parse_header.parse_vcf_headers(
-            "test_data/test_integration.vcf.gz", vcf, persist_fn
+            f"test_data/{vcf_name}", vcf, persist_fn
         )
 
         expected_samples = [
@@ -87,32 +91,53 @@ class HeaderParser(unittest.TestCase):
                 '"Allelic depths"',
                 '"Phred-scaled genotype likelihoods"',
             ],
+            [
+                vcf_name,
+                vcf_name,
+                vcf_name,
+                vcf_name,
+                vcf_name,
+                vcf_name,
+                vcf_name,
+                vcf_name,
+            ],
+            [
+                range_str,
+                range_str,
+                range_str,
+                range_str,
+                range_str,
+                range_str,
+                range_str,
+                range_str,
+            ],
         )
         expected_vcfs = (
-            ["test_data/test_integration.vcf.gz"],
+            [f"test_data/{vcf_name}"],
             ["ignore"],
             ["GRCh38"],
             [["SAMPLE1", "SAMPLE2"]],
         )
-        self.assertEqual(expected_samples, expected_samples)
         self.assertEqual(expected_samples, samples)
-        self.assertEqual(annotation_infos.to_tuple(), expected_annotations)
-        self.assertEqual(vcf_list.to_tuple()[0], expected_vcfs[0])
+        self.assertEqual(
+            annotation_infos.to_tuple(vcf_name, range_str), expected_annotations
+        )
+        self.assertEqual(vcf_list.to_tuple(vcf_name, range_str)[0], expected_vcfs[0])
         # skipping datetime comparison
-        self.assertEqual(vcf_list.to_tuple()[2], expected_vcfs[2])
-        self.assertEqual(vcf_list.to_tuple()[3], expected_vcfs[3])
+        self.assertEqual(vcf_list.to_tuple(vcf_name, range_str)[2], expected_vcfs[2])
+        self.assertEqual(vcf_list.to_tuple(vcf_name, range_str)[3], expected_vcfs[3])
 
     def test_should_parse_custom_delimiter(self):
         annotation_infos = data_types.AnnotationInfoList()
         vcf_list = data_types.VCFList([], [], [], [])
-        persist_fn = create_persist_fn(annotation_infos, vcf_list)
-        vcf = VCF("test_data/snapper_headers.vcf.gz")
-        parse_header.parse_vcf_headers(
-            "test_data/snapper_headers.vcf.gz", vcf, persist_fn
-        )
+        vcf_name = "snapper_headers.vcf.gz"
+        range_str = "headers"
+        vcf = VCF(f"test_data/{vcf_name}")
+        persist_fn = create_persist_fn(vcf_name, range_str, annotation_infos, vcf_list)
+        parse_header.parse_vcf_headers(f"test_data/{vcf_name}", vcf, persist_fn)
 
         expected_vcfs = (
-            ["test_data/snapper_headers.vcf.gz"],
+            [f"test_data/{vcf_name}"],
             ["ignore"],
             ["hg38"],
             [["BCH-NOT-PHI-1"]],
@@ -184,7 +209,7 @@ class HeaderParser(unittest.TestCase):
             "IHL_ANN__omim_phenotypes",
         ]
         self.assertEqual(annotation_infos.key[47:], expected_annotation_keys)
-        self.assertEqual(vcf_list.to_tuple()[0], expected_vcfs[0])
+        self.assertEqual(vcf_list.to_tuple(vcf_name, range_str)[0], expected_vcfs[0])
         # skipping datetime comparison
-        self.assertEqual(vcf_list.to_tuple()[2], expected_vcfs[2])
-        self.assertEqual(vcf_list.to_tuple()[3], expected_vcfs[3])
+        self.assertEqual(vcf_list.to_tuple(vcf_name, range_str)[2], expected_vcfs[2])
+        self.assertEqual(vcf_list.to_tuple(vcf_name, range_str)[3], expected_vcfs[3])

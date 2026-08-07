@@ -8,7 +8,7 @@ from shared import data_types, parse_annotation_headers
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
-default = data_types.AnnotationInfo("__", "1", "String", "")
+default = data_types.AnnotationInfo("my_default_vcf", "range", "__", "1", "String", "")
 
 
 def get_vrs_id(variant: cyvcf2.Variant, key: str) -> str:
