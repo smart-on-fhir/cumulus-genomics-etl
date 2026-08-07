@@ -1,20 +1,19 @@
-import io
 import logging
 import os.path
-import pathlib
 from collections.abc import Callable
-from typing import TypeAlias
 
 import pyarrow as pa
-import pyarrow.parquet as pq
 from pyarrow import Schema
+from pyiceberg import catalog, exceptions, partitioning, schema, table
+from pyiceberg.catalog import glue, sql
+from pyiceberg.io import pyarrow
 
-from shared.data_types import SchemaBackedDataObject
+from shared import data_types
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
-PersistFn: TypeAlias = Callable[[SchemaBackedDataObject, str, str], str]
+PersistFn = Callable[[data_types.SchemaBackedDataObject, str, str], None]
 
 
 class Database:
@@ -27,40 +26,108 @@ class Database:
         self.bucket = bucket
         self.s3 = s3
         self.file_system_prefix = file_system_prefix
+        self.iceberg_tables: dict[str, table.Table] = {}
+        self.catalog: catalog.MetastoreCatalog | None = None
 
-    def write_to_s3(
-        self, rows: SchemaBackedDataObject, range_str: str, vcf: str
-    ) -> str:
-        schema = rows.schema()
-        table = rows.table_name()
-        if len(rows) == 0 or schema is None:
-            logger.info("No rows persisted")
-            return ""
-        logger.info(f"Writing {len(rows)} to table {table}")
-        key = self._construct_s3_key(table, vcf, range_str)
-        table = self._create_pq_table(rows.to_tuple(), schema)
+    def init_local_iceberg_table(
+        self,
+        table_name: str,
+        arrow_schema: schema.Schema,
+        partition_spec: partitioning.PartitionSpec,
+    ):
+        if table_name in self.iceberg_tables:
+            return self.iceberg_tables[table_name]
+        local_path = os.path.join(self.file_system_prefix, table_name)
+        os.makedirs(local_path, exist_ok=True)
+        catalog_db_path = os.path.join(local_path, "catalog.db")
+        warehouse_path = os.path.join(local_path, "warehouse")
+        if not self.catalog:
+            self.catalog = sql.SqlCatalog(
+                "local_catalog",
+                uri=f"sqlite:///{catalog_db_path}",
+                warehouse=f"file://{warehouse_path}",
+            )
+            self.catalog.create_namespace_if_not_exists("default")
 
-        logger.info("Writing rows to byte buffer")
-        buffer = io.BytesIO()
-        pq.write_table(table, buffer)
-        buffer.seek(0)
+        table_identifier = f"default.{table_name}"
+        try:
+            iceberg_table = self.catalog.load_table(table_identifier)
+        except exceptions.NoSuchTableError:
+            iceberg_table = self.catalog.create_table(
+                identifier=table_identifier,
+                schema=arrow_schema,
+                partition_spec=partition_spec,
+            )
 
-        logger.info(f"Writing {len(rows)} to s3://{self.bucket}/{key}")
-        self.s3.upload_fileobj(buffer, self.bucket, key)
-        return key
+        self.iceberg_tables[table_name] = iceberg_table
+        return iceberg_table
+
+    def init_s3_iceberg_table(
+        self,
+        table_name: str,
+        arrow_schema: pa.Schema,
+        partition_spec: partitioning.PartitionSpec,
+    ):
+        if table_name in self.iceberg_tables:
+            return self.iceberg_tables[table_name]
+
+        s3_warehouse_path = f"s3://{self.bucket}/warehouse"
+
+        if not self.catalog:
+            self.catalog = glue.GlueCatalog(
+                "s3_catalog",
+                warehouse=s3_warehouse_path,
+                **{
+                    "py-io-impl": "pyiceberg.io.pyarrow.PyArrowFileIO",
+                },
+            )
+            self.catalog.create_namespace_if_not_exists("default")
+
+        table_identifier = f"default.{table_name}"
+
+        try:
+            iceberg_table = self.catalog.load_table(table_identifier)
+        except exceptions.NoSuchTableError:
+            iceberg_table = self.catalog.create_table(
+                identifier=table_identifier,
+                schema=arrow_schema,
+                partition_spec=partition_spec,
+            )
+
+        self.iceberg_tables[table_name] = iceberg_table
+        return iceberg_table
 
     def write_to_fs(
-        self, rows: SchemaBackedDataObject, range_str: str, vcf_file_name: str
-    ) -> str:
-        table = rows.table_name()
-        schema = rows.schema()
-        if len(rows) == 0 or schema is None:
-            return ""
-        path = self._construct_fs_path(table, vcf_file_name, range_str)
-        pathlib.Path(os.path.dirname(path)).mkdir(parents=True, exist_ok=True)
-        table = self._create_pq_table(rows.to_tuple(), schema)
-        pq.write_table(table, path)
-        return path
+        self, rows: data_types.SchemaBackedDataObject, range_str: str, vcf: str
+    ):
+        iceberg_table = self.init_local_iceberg_table(
+            rows.table_name(), rows.schema(), rows.partition_spec()
+        )
+        self.write_iceberg_table(rows, range_str, vcf, iceberg_table)
+
+    def write_to_s3(
+        self, rows: data_types.SchemaBackedDataObject, range_str: str, vcf: str
+    ):
+        iceberg_table = self.init_s3_iceberg_table(
+            rows.table_name(), rows.schema(), rows.partition_spec()
+        )
+        self.write_iceberg_table(rows, range_str, vcf, iceberg_table)
+
+    def write_iceberg_table(
+        self,
+        rows: data_types.SchemaBackedDataObject,
+        range_str: str,
+        vcf: str,
+        iceberg_table: table.Table,
+    ):
+        if len(rows) == 0:
+            return
+        table_schema = pyarrow.schema_to_pyarrow(iceberg_table.schema())
+        arrow_table = pa.Table.from_arrays(
+            arrays=rows.to_tuple(vcf, range_str), schema=table_schema
+        )
+        iceberg_table.overwrite(arrow_table)
+        iceberg_table.refresh()
 
     def _create_pq_table(self, rows: tuple, schema: Schema):
         table = pa.Table.from_arrays(arrays=rows, schema=schema)

@@ -1,29 +1,28 @@
+import datetime
 import logging
 import os
 import re
-from datetime import datetime, timezone
 
-from cyvcf2 import VCF
+import cyvcf2
 
-from shared import data_types, persist
-from shared.parse_annotation_headers import parse_annotation_headers, parse_vcf_type
+from shared import data_types, parse_annotation_headers, persist
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
 
 def parse_vcf_headers(
-    vcf_file_key: str, vcf: VCF, persist_fn: persist.PersistFn
+    vcf_file_key: str, vcf: cyvcf2.VCF, persist_fn: persist.PersistFn
 ) -> list[data_types.SampleShell]:
-    vcf_type = parse_vcf_type(vcf)
+    vcf_type = parse_annotation_headers.parse_vcf_type(vcf)
     samples = _process_all_samples(vcf_file_key, vcf, vcf_type)
     vcf_table = _create_vcf(samples, vcf_file_key, parse_reference_genome_build(vcf))
-    annotation_infos = parse_annotation_headers(vcf)
+    annotation_infos = parse_annotation_headers.parse_annotation_headers(vcf)
     logger.info("Persisting VCF")
     persist_fn(vcf_table, "headers", vcf_file_key)
     logger.info(f"Persisting {len(annotation_infos)} annotation infos")
     persist_fn(annotation_infos, "header", vcf_file_key)
-    logger.info("Done parsing VCF, returning samples")
+    logger.info("Done parsing cyvcf2.VCF, returning samples")
     return samples
 
 
@@ -32,12 +31,12 @@ def _create_vcf(
 ) -> data_types.VCFList:
     sample_ids = [s.sample_id for s in samples]
     return data_types.VCFList(
-        [file_name], [datetime.now(timezone.utc)], [build], [sample_ids]
+        [file_name], [datetime.datetime.now(datetime.UTC)], [build], [sample_ids]
     )
 
 
 def _process_all_samples(
-    vcf_file_key: str, vcf: VCF, vcf_type: str
+    vcf_file_key: str, vcf: cyvcf2.VCF, vcf_type: str
 ) -> list[data_types.SampleShell]:
     build = parse_reference_genome_build(vcf)
     vcf_name = os.path.basename(vcf_file_key)
@@ -49,8 +48,8 @@ def _process_all_samples(
 
 
 # This is a messy function because there is no standard for declaring the reference genome
-# used in a VCF. That information is almost always included, but not in a standardized way
-def parse_reference_genome_build(vcf: VCF) -> str:
+# used in a cyvcf2.VCF. That information is almost always included, but not in a standardized way
+def parse_reference_genome_build(vcf: cyvcf2.VCF) -> str:
     # Roughly, we are looking for a string that looks like a reference genome
     build_pattern = r"(GRCh|hg|ncbi)(\d+)"
     # If we don't find that, we're looking for something talking about a reference genome

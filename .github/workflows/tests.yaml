@@ -25,4 +25,6 @@ jobs:
       run: uv sync --group dev
 
     - name: Run tests
+      env:
+        AWS_DEFAULT_REGION: us-east-1
       run: uv run pytest -v

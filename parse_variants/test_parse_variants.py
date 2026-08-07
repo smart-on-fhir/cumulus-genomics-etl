@@ -33,7 +33,9 @@ def create_persist_fn(
         else:
             return ":("
         for i in range(len(add_from)):
-            table_to_extend.add_row(tuple(column[i] for column in add_from.to_tuple()))
+            table_to_extend.add_row(
+                tuple(column[i] for column in add_from.to_tuple(vcf_name, range_str))
+            )
         return ":)"
 
     return persist_fn
@@ -44,6 +46,8 @@ class Processing(unittest.TestCase):
         variants = data_types.ParsedVariantList()
         sample_variants = data_types.SampleVariantList()
         annotations = data_types.AnnotationList()
+        vcf_name = "test_multi_sample.vcf"
+        range_str = ""
 
         persist_fn = create_persist_fn(
             variants,
@@ -67,7 +71,10 @@ class Processing(unittest.TestCase):
         expected_variants.vrs_id = ["ga4gh:VA.ogqAbjFCXe_klNzo3uDxC84g66kuWWSy"]
         expected_variants.gene = ["OR4F5"]
 
-        self.assertEqual(expected_variants.to_tuple(), variants.to_tuple())
+        self.assertEqual(
+            expected_variants.to_tuple(vcf_name, range_str),
+            variants.to_tuple(vcf_name, range_str),
+        )
 
     def test_multi_sample(self):
         variants = data_types.ParsedVariantList()
@@ -78,6 +85,8 @@ class Processing(unittest.TestCase):
             sample_variants,
             annotations,
         )
+        vcf_name = "test_multi_sample.vcf"
+        range_str = ""
         vcf = VCF("test_data/test_multi_sample.vcf.gz")
         parse_variants(
             file_name="test_multi_sample.vcf",
@@ -92,7 +101,10 @@ class Processing(unittest.TestCase):
         expected_variants.alleles = [["T", "C"], ["A"]]
         expected_variants.vrs_id = ["A", "B"]
         expected_variants.gene = ["UNKNOWN", "UNKNOWN"]
-        self.assertEqual(expected_variants.to_tuple(), variants.to_tuple())
+        self.assertEqual(
+            expected_variants.to_tuple(vcf_name, range_str),
+            variants.to_tuple(vcf_name, range_str),
+        )
 
         expected_sample_vars: data_types.SampleVariantList = (
             data_types.SampleVariantList()
@@ -107,7 +119,10 @@ class Processing(unittest.TestCase):
         expected_sample_vars.allele_2 = [1, 2, 0, 1]
         expected_sample_vars.sample_ids = ["SAMPLE1", "SAMPLE2", "SAMPLE1", "SAMPLE2"]
 
-        self.assertEqual(expected_sample_vars.to_tuple(), sample_variants.to_tuple())
+        self.assertEqual(
+            expected_sample_vars.to_tuple(vcf_name, range_str),
+            sample_variants.to_tuple(vcf_name, range_str),
+        )
         expected_annotations: data_types.AnnotationList = data_types.AnnotationList()
         expected_annotations.vrs_ids = ["A", "A", "B", "B"]
         expected_annotations.keys = ["AF_gnomAD", "IHL_VRS", "AF_gnomAD", "IHL_VRS"]
@@ -120,7 +135,10 @@ class Processing(unittest.TestCase):
             [0.18000000715255737],
             [],
         ]
-        self.assertEqual(expected_annotations.to_tuple(), annotations.to_tuple())
+        self.assertEqual(
+            expected_annotations.to_tuple(vcf_name, range_str),
+            annotations.to_tuple(vcf_name, range_str),
+        )
 
     def test_no_coverage_sample(self):
         variants = data_types.ParsedVariantList()
@@ -131,12 +149,14 @@ class Processing(unittest.TestCase):
             sample_variants,
             annotations,
         )
-        vcf = VCF("test_data/test_no_coverage.vcf.gz")
+        vcf_name = "test_no_coverage.vcf.gz"
+        range_str = ""
+        vcf = VCF(f"test_data/{vcf_name}")
         parse_variants(
-            file_name="test_no_coverage.vcf",
+            file_name=vcf_name,
             persist_fn=persist_fn,
             vcf=vcf,
-            range_str="",
+            range_str=range_str,
         )
         expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
         expected_variants.chrom = ["chr2"]
@@ -145,7 +165,10 @@ class Processing(unittest.TestCase):
         expected_variants.alleles = [["A"]]
         expected_variants.vrs_id = ["B"]
         expected_variants.gene = ["UNKNOWN"]
-        self.assertEqual(expected_variants.to_tuple(), variants.to_tuple())
+        self.assertEqual(
+            expected_variants.to_tuple(vcf_name, range_str),
+            variants.to_tuple(vcf_name, range_str),
+        )
 
         expected_sample_vars: data_types.SampleVariantList = (
             data_types.SampleVariantList()
@@ -154,7 +177,10 @@ class Processing(unittest.TestCase):
         expected_sample_vars.allele_1 = [1]
         expected_sample_vars.allele_2 = [-1]
         expected_sample_vars.sample_ids = ["SAMPLE1"]
-        self.assertEqual(expected_sample_vars.to_tuple(), sample_variants.to_tuple())
+        self.assertEqual(
+            expected_sample_vars.to_tuple(vcf_name, range_str),
+            sample_variants.to_tuple(vcf_name, range_str),
+        )
 
         expected_annotations: data_types.AnnotationList = data_types.AnnotationList()
         expected_annotations.vrs_ids = ["B", "B"]
@@ -163,7 +189,10 @@ class Processing(unittest.TestCase):
         expected_annotations.val_nums = [None, None]
         expected_annotations.val_arr_strs = [[], []]
         expected_annotations.val_arr_nums = [[0.18000000715255737], []]
-        self.assertEqual(expected_annotations.to_tuple(), annotations.to_tuple())
+        self.assertEqual(
+            expected_annotations.to_tuple(vcf_name, range_str),
+            annotations.to_tuple(vcf_name, range_str),
+        )
 
     def test_no_sample(self):
         variants = data_types.ParsedVariantList()
@@ -174,12 +203,14 @@ class Processing(unittest.TestCase):
             sample_variants,
             annotations,
         )
-        vcf = VCF("test_data/test_no_sample.vcf.gz")
+        vcf_name = "test_no_sample.vcf.gz"
+        range_str = ""
+        vcf = VCF(f"test_data/{vcf_name}")
         parse_variants(
-            file_name="test_no_sample.vcf",
+            file_name=vcf_name,
             persist_fn=persist_fn,
             vcf=vcf,
-            range_str="",
+            range_str=range_str,
         )
         expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
         expected_variants.chrom = ["chr1", "chr1", "chr1"]
@@ -188,7 +219,10 @@ class Processing(unittest.TestCase):
         expected_variants.alleles = [["T"], ["A"], ["T"]]
         expected_variants.vrs_id = ["A", "B", "C"]
         expected_variants.gene = ["UNKNOWN", "UNKNOWN", "UNKNOWN"]
-        self.assertEqual(expected_variants.to_tuple(), variants.to_tuple())
+        self.assertEqual(
+            expected_variants.to_tuple(vcf_name, range_str),
+            variants.to_tuple(vcf_name, range_str),
+        )
 
         expected_sample_vars: data_types.SampleVariantList = (
             data_types.SampleVariantList()
@@ -197,11 +231,14 @@ class Processing(unittest.TestCase):
         expected_sample_vars.allele_1 = [0, 1, 0]
         expected_sample_vars.allele_2 = [1, 1, 0]
         expected_sample_vars.sample_ids = [
-            "test_no_sample.vcf",
-            "test_no_sample.vcf",
-            "test_no_sample.vcf",
+            "test_no_sample.vcf.gz",
+            "test_no_sample.vcf.gz",
+            "test_no_sample.vcf.gz",
         ]
-        self.assertEqual(expected_sample_vars.to_tuple(), sample_variants.to_tuple())
+        self.assertEqual(
+            expected_sample_vars.to_tuple(vcf_name, range_str),
+            sample_variants.to_tuple(vcf_name, range_str),
+        )
 
         expected_annotations: data_types.AnnotationList = data_types.AnnotationList()
         expected_annotations.vrs_ids = ["A", "A", "A", "B", "B", "B", "C", "C", "C"]
@@ -240,7 +277,10 @@ class Processing(unittest.TestCase):
         ]
         expected_annotations.val_arr_strs = [[], [], [], [], [], [], [], [], []]
         expected_annotations.val_arr_nums = [[], [], [], [], [], [], [], [], []]
-        self.assertEqual(expected_annotations.to_tuple(), annotations.to_tuple())
+        self.assertEqual(
+            expected_annotations.to_tuple(vcf_name, range_str),
+            annotations.to_tuple(vcf_name, range_str),
+        )
 
 
 if __name__ == "__main__":

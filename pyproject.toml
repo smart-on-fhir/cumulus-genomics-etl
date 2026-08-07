@@ -8,11 +8,19 @@ dependencies = [
     "boto3~=1.42.53",
     "cyvcf2~=0.32.1",
     "duckdb~=1.4.4",
+    "moto>=5.2.2",
     "pyarrow~=23.0.1",
+    "pyiceberg[pyarrow,s3fs]>=0.11.1",
     "pysnowflake~=0.1.3",
+    "s3fs>=2026.7.0",
     "snowflake-connector-python~=4.2.0",
+    "sqlalchemy>=2.0.51",
+    "sqlalchemy-s3sqlite>=0.1",
     "typing-extensions>=4.16.0",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
 
 [tool.ruff.lint]
 extend-ignore = ["N999", "BLE001"]
@@ -21,4 +29,9 @@ extend-ignore = ["N999", "BLE001"]
 dev = [
     "pytest>=9.1.1",
     "ruff>=0.16.1",
+    # Used by ThreadedMotoServer
+    "flask>=3.1.3",
+    "flask-cors>=6.0.5",
+    "sqlalchemy-s3sqlite>=0.1",
 ]
+
