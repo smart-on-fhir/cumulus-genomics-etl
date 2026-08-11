@@ -2,14 +2,14 @@ import logging
 import math
 import re
 
-from cyvcf2 import VCF
+import cyvcf2
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
 
 def create_chunk_ranges(
-    vcf_size_bytes: float, vcf: VCF, chunk_size_bytes: float = 1_000_000_000
+    vcf_size_bytes: float, vcf: cyvcf2.VCF, chunk_size_bytes: float = 1_000_000_000
 ) -> list[str]:
     bytes_per_base_pair = vcf_size_bytes / TOTAL_BASE_PAIRS
     coordinates = []

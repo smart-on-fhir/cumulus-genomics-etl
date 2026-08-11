@@ -3,8 +3,8 @@ import logging
 import os
 
 import boto3
-from cyvcf2 import VCF
-from file_chunker import create_chunk_ranges
+import cyvcf2
+import file_chunker
 
 s3 = boto3.client("s3", use_ssl=False)
 sqs = boto3.client("sqs")
@@ -62,7 +62,7 @@ def lambda_handler(event, context):
     )
     vcf_url = vcf_url.replace("https://", "http://")
     logger.info("Constructing VCF")
-    vcf = VCF(vcf_url)
+    vcf = cyvcf2.VCF(vcf_url)
     vcf.set_index(local_tbi)
     logger.info("Calculating size of VCF...")
     vcf_size_bytes = float(
@@ -70,7 +70,7 @@ def lambda_handler(event, context):
     )
     chunk_size_bytes = chunk_size_mb * 1024 * 1024
     logger.info(f"VCF is {vcf_size_bytes} bytes (compressed). Creating ranges")
-    ranges = create_chunk_ranges(vcf_size_bytes, vcf, chunk_size_bytes)
+    ranges = file_chunker.create_chunk_ranges(vcf_size_bytes, vcf, chunk_size_bytes)
     logger.info(f"Calculated {len(ranges)} ranges for this VCF. Dispatching...")
     for i, r in enumerate(ranges):
         _async_dispatch_parse(source_key, source_bucket, r, segment_queue_url, i == 0)

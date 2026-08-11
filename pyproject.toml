@@ -27,6 +27,8 @@ extend-ignore = ["N999", "BLE001"]
 
 [dependency-groups]
 dev = [
+    "pylint>=4.0.7",
+    "pylint-google-style-guide-imports-enforcing>=1.3.1",
     "pytest>=9.1.1",
     "ruff>=0.16.1",
     # Used by ThreadedMotoServer
@@ -35,3 +37,9 @@ dev = [
     "sqlalchemy-s3sqlite>=0.1",
 ]
 
+[tool.pylint.MAIN]
+load-plugins = ["pylint_google_style_guide_imports_enforcing"]
+init-hook = "import sys, os; sys.path.extend(['.', 'shared_src/python', 'parse_variants', 'parse_headers', 'dispatch'])"
+[tool.pylint."messages control"]
+disable = ["all"]
+enable = ["only-importing-modules-is-allowed"]

@@ -1,12 +1,12 @@
 import unittest
 
-from cyvcf2 import VCF, Variant
-from parse_variant import parse_variants
+import cyvcf2
+import parse_variant
 
 from shared import data_types, persist
 
 
-def get_nth_variant(vcf: VCF, index: int) -> Variant | None:
+def get_nth_variant(vcf: cyvcf2.VCF, index: int) -> cyvcf2.Variant | None:
     for i, variant in enumerate(vcf):
         if i == index:
             return variant
@@ -54,9 +54,9 @@ class Processing(unittest.TestCase):
             sample_variants,
             annotations,
         )
-        vcf = VCF("test_data/snapper_headers.vcf.gz")
+        vcf = cyvcf2.VCF("test_data/snapper_headers.vcf.gz")
 
-        parse_variants(
+        parse_variant.parse_variants(
             file_name="test_multi_sample.vcf",
             persist_fn=persist_fn,
             vcf=vcf,
@@ -87,8 +87,8 @@ class Processing(unittest.TestCase):
         )
         vcf_name = "test_multi_sample.vcf"
         range_str = ""
-        vcf = VCF("test_data/test_multi_sample.vcf.gz")
-        parse_variants(
+        vcf = cyvcf2.VCF("test_data/test_multi_sample.vcf.gz")
+        parse_variant.parse_variants(
             file_name="test_multi_sample.vcf",
             persist_fn=persist_fn,
             vcf=vcf,
@@ -151,8 +151,8 @@ class Processing(unittest.TestCase):
         )
         vcf_name = "test_no_coverage.vcf.gz"
         range_str = ""
-        vcf = VCF(f"test_data/{vcf_name}")
-        parse_variants(
+        vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
+        parse_variant.parse_variants(
             file_name=vcf_name,
             persist_fn=persist_fn,
             vcf=vcf,
@@ -205,8 +205,8 @@ class Processing(unittest.TestCase):
         )
         vcf_name = "test_no_sample.vcf.gz"
         range_str = ""
-        vcf = VCF(f"test_data/{vcf_name}")
-        parse_variants(
+        vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
+        parse_variant.parse_variants(
             file_name=vcf_name,
             persist_fn=persist_fn,
             vcf=vcf,

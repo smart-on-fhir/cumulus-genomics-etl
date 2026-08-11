@@ -1,16 +1,18 @@
 import os
 import unittest
 
-from cyvcf2 import VCF
+import cyvcf2
 
-from dispatch.file_chunker import create_chunk_ranges
+from dispatch import file_chunker
 
 
 class Chunker(unittest.TestCase):
     def test_create_file_name(self):
-        vcf = VCF("test_data/test_integration.vcf")
+        vcf = cyvcf2.VCF("test_data/test_integration.vcf")
         vcf_size_bytes: float = 25_000_000_000
-        actual_ranges = create_chunk_ranges(vcf_size_bytes, vcf, 1_000_000_000)
+        actual_ranges = file_chunker.create_chunk_ranges(
+            vcf_size_bytes, vcf, 1_000_000_000
+        )
         # I'm verifying the following here:
         # 1. Each chr in the VCF is present in the ranges
         # 2. The ranges don't overlap
@@ -25,10 +27,10 @@ class Chunker(unittest.TestCase):
         self.assertEqual(expected_ranges, actual_ranges)
 
     def test_indexed_ranges(self):
-        vcf = VCF("test_data/test_ranges.vcf.gz")
+        vcf = cyvcf2.VCF("test_data/test_ranges.vcf.gz")
         vcf.set_index("test_data/test_ranges.vcf.gz.tbi")
         size_bytes = os.path.getsize("test_data/test_ranges.vcf.gz")
-        actual_ranges = create_chunk_ranges(size_bytes, vcf, 1_000_000_000)
+        actual_ranges = file_chunker.create_chunk_ranges(size_bytes, vcf, 1_000_000_000)
         # one range per chromosome
         # chrUn_KN707625v1_decoy chromosome is included
         # tbi works as expected

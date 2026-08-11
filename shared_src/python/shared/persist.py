@@ -1,9 +1,8 @@
 import logging
 import os.path
-from collections.abc import Callable
+from collections import abc
 
 import pyarrow as pa
-from pyarrow import Schema
 from pyiceberg import catalog, exceptions, partitioning, schema, table
 from pyiceberg.catalog import glue, sql
 from pyiceberg.io import pyarrow
@@ -13,7 +12,7 @@ from shared import data_types
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
-PersistFn = Callable[[data_types.SchemaBackedDataObject, str, str], None]
+PersistFn = abc.Callable[[data_types.SchemaBackedDataObject, str, str], None]
 
 
 class Database:
@@ -129,7 +128,7 @@ class Database:
         iceberg_table.overwrite(arrow_table)
         iceberg_table.refresh()
 
-    def _create_pq_table(self, rows: tuple, schema: Schema):
+    def _create_pq_table(self, rows: tuple, schema: pa.Schema):
         table = pa.Table.from_arrays(arrays=rows, schema=schema)
         return table
 

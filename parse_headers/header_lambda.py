@@ -3,7 +3,7 @@ import logging
 import os
 
 import boto3
-from parse_header import parse_vcf_headers
+import parse_header
 
 from shared import persist, s3_utils
 
@@ -48,7 +48,7 @@ def lambda_handler(event, context):
     os.makedirs(tmp_dir, exist_ok=True)
     logger.info(f"Creating Database object for destination bucket {destination_bucket}")
     db = persist.Database(destination_bucket, s3, tmp_dir)
-    samples = parse_vcf_headers(vcf_file_key, vcf, db.write_to_s3)
+    samples = parse_header.parse_vcf_headers(vcf_file_key, vcf, db.write_to_s3)
     sample_ids = [
         [s.sample_id for s in samples[i : i + 50]] for i in range(0, len(samples), 50)
     ]

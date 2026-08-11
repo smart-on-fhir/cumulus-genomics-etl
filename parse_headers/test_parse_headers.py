@@ -1,10 +1,9 @@
 import unittest
 
-from cyvcf2 import VCF
+import cyvcf2
 
 from parse_headers import parse_header
-from shared import data_types
-from shared.persist import PersistFn
+from shared import data_types, persist
 
 
 def create_persist_fn(
@@ -12,7 +11,7 @@ def create_persist_fn(
     range_str: str,
     annotation_infos: data_types.AnnotationInfoList,
     vcf: data_types.VCFList,
-) -> PersistFn:
+) -> persist.PersistFn:
     def persist_fn(add_from: data_types.SchemaBackedDataObject, _: str, __: str):
         table_to_extend: data_types.SchemaBackedDataObject
         table = add_from.table_name()
@@ -49,7 +48,7 @@ class HeaderParser(unittest.TestCase):
         vcf_name = "test_integration.vcf.gz"
         range_str = "headers"
         persist_fn = create_persist_fn(vcf_name, range_str, annotation_infos, vcf_list)
-        vcf = VCF(f"test_data/{vcf_name}")
+        vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
         samples = parse_header.parse_vcf_headers(
             f"test_data/{vcf_name}", vcf, persist_fn
         )
@@ -132,7 +131,7 @@ class HeaderParser(unittest.TestCase):
         vcf_list = data_types.VCFList([], [], [], [])
         vcf_name = "snapper_headers.vcf.gz"
         range_str = "headers"
-        vcf = VCF(f"test_data/{vcf_name}")
+        vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
         persist_fn = create_persist_fn(vcf_name, range_str, annotation_infos, vcf_list)
         parse_header.parse_vcf_headers(f"test_data/{vcf_name}", vcf, persist_fn)
 
