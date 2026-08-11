@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import MagicMock
+from unittest import mock
 
 import cyvcf2
 import parse_annotation
@@ -9,7 +9,7 @@ from shared import data_types
 
 class Persistence(unittest.TestCase):
     def test_process_str_annotation(self):
-        variant = MagicMock()
+        variant = mock.MagicMock()
         variant.INFO = [("Gene_with_variant", "OR4G4P")]
         meta = {
             "Gene_with_variant": data_types.AnnotationInfo(
@@ -32,7 +32,7 @@ class Persistence(unittest.TestCase):
         )
 
     def test_process_num_annotation(self):
-        variant = MagicMock()
+        variant = mock.MagicMock()
         meta = {"AC": data_types.AnnotationInfo("AC", "1", "Float", "")}
         variant.INFO = [("AC", 123)]
         batch = data_types.Batch()
@@ -51,7 +51,7 @@ class Persistence(unittest.TestCase):
         )
 
     def test_process_num_arr_annotation(self):
-        variant = MagicMock()
+        variant = mock.MagicMock()
         meta = {"AN": data_types.AnnotationInfo("AN", "A", "Integer", "")}
         variant.INFO = [("AN", 3611)]
         batch = data_types.Batch()

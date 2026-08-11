@@ -1,6 +1,6 @@
+import dataclasses
 import datetime
 import logging
-from dataclasses import dataclass
 
 from pyiceberg import partitioning, schema, transforms, types
 
@@ -256,7 +256,7 @@ class SchemaBackedDataObject:
         raise NotImplementedError("Must implement __len__ method")
 
 
-@dataclass
+@dataclasses.dataclass
 class AnnotationInfo:
     key: str
     number: str
@@ -413,7 +413,7 @@ class SampleVariantList(SchemaBackedDataObject):
         return len(self.vrs_ids)
 
 
-@dataclass
+@dataclasses.dataclass
 class Annotation:
     vrs_id: str
     key: str

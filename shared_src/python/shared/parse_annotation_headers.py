@@ -1,12 +1,12 @@
+import dataclasses
 import re
-from dataclasses import dataclass
 
-from cyvcf2 import VCF
+import cyvcf2
 
 from shared import data_types
 
 
-@dataclass
+@dataclasses.dataclass
 class CustomAnnotation:
     header_regex: str
     delimiter: str
@@ -19,7 +19,7 @@ CUSTOM_ANNOTATIONS = {
 SUB_ANNOTAION_DELIMITER = "__"
 
 
-def parse_vcf_type(vcf: VCF) -> str:
+def parse_vcf_type(vcf: cyvcf2.VCF) -> str:
     # If a VCF doesn't have any samples, it's a single sample VCF
     # this is rare in the context of our ETL, since we're dealing with
     # large populations, but it could happen.
@@ -28,7 +28,7 @@ def parse_vcf_type(vcf: VCF) -> str:
     return "site_only" if len(vcf.samples) == 0 else "sample"
 
 
-def parse_annotation_headers(vcf: VCF) -> data_types.AnnotationInfoList:
+def parse_annotation_headers(vcf: cyvcf2.VCF) -> data_types.AnnotationInfoList:
     annotation_infos = data_types.AnnotationInfoList()
     for header_item in vcf.header_iter():
         if _safe_header_get(header_item, "HeaderType", "") in ["INFO", "FORMAT"]:
