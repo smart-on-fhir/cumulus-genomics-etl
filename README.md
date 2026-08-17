@@ -4,6 +4,10 @@
 
 This repo houses the logic to store and query genomic data in the Cumulus ecosystem. It consists of and ETL that ingests VCF files and stores them in S3, a REST API for querying the data, and an export system for delivering VCF excerpts to researchers.
 
+Here's a friendly architecture diagram: 
+
+![architecture.png](architecture.png)
+
 ## Data Requirements
 
 We try to accept as many different VCF formats as we possibly can. Here are our requirements and recommendations:
@@ -35,6 +39,28 @@ type Query = {
     sample_ids: string[],
 }
 
+```
+
+## Renaming Identifiers
+
+Sample IDs and MRNs can both be renamed using the `IdAlias` lambda. In practice, none of the identifiers in the underlying
+database are renamed. Rather, we alias from new identifier to old. You can trigger this lambda by submitting objects to
+the `AliasQueue`. Here are examples for sample_id and mrn renames:
+
+Sample ID:
+```json
+{
+  "sample_id": "my_original_sample_id",
+  "alias": "my_new_sample_id"
+}
+```
+
+MRN:
+```json
+{
+  "mrn": "my_original_mrn",
+  "alias": "my_new_mrn"
+}
 ```
 
 ## Export

@@ -3,8 +3,9 @@ import os.path
 from collections import abc
 
 import pyarrow as pa
-from pyiceberg import catalog, exceptions, partitioning, schema, table
+from pyiceberg import catalog, exceptions, expressions, partitioning, schema, table
 from pyiceberg.catalog import glue, sql
+from pyiceberg.expressions import parser
 from pyiceberg.io import pyarrow
 
 from shared import data_types
@@ -97,20 +98,28 @@ class Database:
         return iceberg_table
 
     def write_to_fs(
-        self, rows: data_types.SchemaBackedDataObject, range_str: str, vcf: str
+        self,
+        rows: data_types.SchemaBackedDataObject,
+        range_str: str,
+        vcf: str,
+        append: bool = False,
     ):
         iceberg_table = self.init_local_iceberg_table(
             rows.table_name(), rows.schema(), rows.partition_spec()
         )
-        self.write_iceberg_table(rows, range_str, vcf, iceberg_table)
+        self.write_iceberg_table(rows, range_str, vcf, iceberg_table, append)
 
     def write_to_s3(
-        self, rows: data_types.SchemaBackedDataObject, range_str: str, vcf: str
+        self,
+        rows: data_types.SchemaBackedDataObject,
+        range_str: str,
+        vcf: str,
+        append: bool = False,
     ):
         iceberg_table = self.init_s3_iceberg_table(
             rows.table_name(), rows.schema(), rows.partition_spec()
         )
-        self.write_iceberg_table(rows, range_str, vcf, iceberg_table)
+        self.write_iceberg_table(rows, range_str, vcf, iceberg_table, append)
 
     def write_iceberg_table(
         self,
@@ -118,6 +127,7 @@ class Database:
         range_str: str,
         vcf: str,
         iceberg_table: table.Table,
+        append: bool,
     ):
         if len(rows) == 0:
             return
@@ -125,17 +135,30 @@ class Database:
         arrow_table = pa.Table.from_arrays(
             arrays=rows.to_tuple(vcf, range_str), schema=table_schema
         )
-        iceberg_table.overwrite(arrow_table)
-        iceberg_table.refresh()
+        if append:
+            iceberg_table.append(arrow_table)
+        else:
+            overwrite_filter = self.construct_overwrite_filter(rows, range_str, vcf)
+            iceberg_table.overwrite(arrow_table, overwrite_filter=overwrite_filter)
 
-    def _create_pq_table(self, rows: tuple, schema: pa.Schema):
-        table = pa.Table.from_arrays(arrays=rows, schema=schema)
-        return table
+    def construct_overwrite_filter(
+        self,
+        rows: data_types.SchemaBackedDataObject,
+        range_str: str,
+        vcf: str,
+    ) -> expressions.BooleanExpression:
+        fields = rows.overwrite_filter_fields()
+        if not fields or len(fields) == 0:
+            return expressions.AlwaysTrue()
+        overwrite_conditions = []
+        for field in fields:
+            match field:
+                case "run_id":
+                    overwrite_conditions.append(f"run_id='{vcf}'")
+                case "chunk_id":
+                    overwrite_conditions.append(f"chunk_id='{range_str}'")
+                case _:
+                    overwrite_conditions.append(f"{field}='{rows.__dict__[field]}'")
 
-    def _construct_fs_path(self, table: str, vcf: str, range_str: str) -> str:
-        return os.path.join(
-            self.file_system_prefix, self._construct_s3_key(table, vcf, range_str)
-        )
-
-    def _construct_s3_key(self, table: str, vcf: str, range_str: str) -> str:
-        return f"{table}/{vcf}/{range_str}.parquet"
+        full_expression = " AND ".join(overwrite_conditions)
+        return parser.parse(full_expression)

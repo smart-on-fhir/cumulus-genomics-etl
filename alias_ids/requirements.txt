@@ -1,0 +1,4 @@
+sqlalchemy>=2.0.51
+sqlalchemy-s3sqlite>=0.1
+pyarrow==23.0.1
+pyiceberg[pyarrow,s3fs]>=0.11.1
