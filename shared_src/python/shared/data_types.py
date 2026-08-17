@@ -7,6 +7,52 @@ from pyiceberg import partitioning, schema, transforms, types
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
+sample_alias = schema.Schema(
+    types.NestedField(
+        name="sample_id", field_id=1, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="alias", field_id=2, field_type=types.StringType(), required=True
+    ),
+)
+sample_alias_partitions = partitioning.PartitionSpec(
+    partitioning.PartitionField(
+        source_id=1,
+        field_id=1000,
+        transform=transforms.BucketTransform(100),
+        name="sample_id_100",
+    ),
+    partitioning.PartitionField(
+        source_id=2,
+        field_id=1000,
+        transform=transforms.BucketTransform(100),
+        name="alias_100",
+    ),
+)
+mrn_alias = schema.Schema(
+    types.NestedField(
+        name="mrn", field_id=1, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="alias", field_id=2, field_type=types.StringType(), required=True
+    ),
+)
+mrn_alias_partitions = partitioning.PartitionSpec(
+    partitioning.PartitionField(
+        source_id=1,
+        field_id=1000,
+        transform=transforms.BucketTransform(100),
+        name="mrn_100",
+    ),
+    partitioning.PartitionField(
+        source_id=2,
+        field_id=1000,
+        transform=transforms.BucketTransform(100),
+        name="alias_100",
+    ),
+)
+
+
 annotation_info = schema.Schema(
     types.NestedField(
         name="key", field_id=1, field_type=types.StringType(), required=True
@@ -246,6 +292,9 @@ class SchemaBackedDataObject:
     def partition_spec(self) -> partitioning.PartitionSpec:
         raise NotImplementedError("Must implement partition_spec method")
 
+    def overwrite_filter_fields(self) -> list[str]:
+        return ["run_id", "chunk_id"]
+
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         raise NotImplementedError("Must implement to_tuple method")
 
@@ -254,6 +303,62 @@ class SchemaBackedDataObject:
 
     def __len__(self) -> int:
         raise NotImplementedError("Must implement __len__ method")
+
+
+class SampleAliasList(SchemaBackedDataObject):
+    def __init__(self):
+        self.sample_id: list[str] = []
+        self.alias: list[str] = []
+
+    def table_name(self) -> str:
+        return "sample_alias"
+
+    def schema(self) -> schema.Schema:
+        return sample_alias
+
+    def partition_spec(self) -> partitioning.PartitionSpec:
+        return sample_alias_partitions
+
+    def overwrite_filter_fields(self) -> list[str]:
+        return []
+
+    def to_tuple(self, vcf: str, range_str: str) -> tuple:
+        return (self.sample_id, self.alias)
+
+    def add_row(self, row: tuple):
+        self.sample_id.append(row[0])
+        self.alias.append(row[1])
+
+    def __len__(self) -> int:
+        return len(self.sample_id)
+
+
+class MrnAliasList(SchemaBackedDataObject):
+    def __init__(self):
+        self.mrn: list[str] = []
+        self.alias: list[str] = []
+
+    def table_name(self) -> str:
+        return "mrn_alias"
+
+    def schema(self) -> schema.Schema:
+        return mrn_alias
+
+    def partition_spec(self) -> partitioning.PartitionSpec:
+        return mrn_alias_partitions
+
+    def overwrite_filter_fields(self) -> list[str]:
+        return []
+
+    def to_tuple(self, vcf: str, range_str: str) -> tuple:
+        return (self.mrn, self.alias)
+
+    def add_row(self, row: tuple):
+        self.mrn.append(row[0])
+        self.alias.append(row[1])
+
+    def __len__(self) -> int:
+        return len(self.mrn)
 
 
 @dataclasses.dataclass

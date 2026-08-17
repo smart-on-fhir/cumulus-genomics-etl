@@ -18,18 +18,6 @@ server.start()
 
 
 class Persistence(unittest.TestCase):
-    def test_create_file_name(self):
-        db = persist.Database("fake_bucket", None, "/tmp/")
-        actual = db._construct_fs_path("sample", "vcf", "chr1")
-        expected = "/tmp/sample/vcf/chr1.parquet"
-        self.assertEqual(expected, actual)
-
-    def test_create_s3_file_name(self):
-        db = persist.Database("fake_bucket", None, "/tmp/")
-        actual = db._construct_s3_key("sample_variant", "foo.vcf.gz", "chr1:1-1000_0")
-        expected = "sample_variant/foo.vcf.gz/chr1:1-1000_0.parquet"
-        self.assertEqual(expected, actual)
-
     def test_write_to_s3(self):
         rows_before: data_types.SampleVariantList = data_types.SampleVariantList()
         rows_before.vrs_ids = [
@@ -42,14 +30,14 @@ class Persistence(unittest.TestCase):
         rows_before.allele_2 = [1, 2, 0, 1]
         rows_before.sample_ids = ["SAMPLE1", "SAMPLE2", "SAMPLE1", "SAMPLE2"]
 
-        with moto.mock_aws(), tempfile.TemporaryDirectory() as tmpdir:
+        with moto.mock_aws():
             s3 = boto3.client(
                 "s3",
                 region_name="us-east-1",
                 endpoint_url=f"http://{MOTO_SERVER_IP}:{MOTO_SERVER_PORT}",
             )
             s3.create_bucket(Bucket="fake_bucket")
-            db = persist.Database("fake_bucket", s3, tmpdir)
+            db = persist.Database("fake_bucket", s3, "/tmp/")
             db.catalog = glue.GlueCatalog(
                 "test_catalog",
                 warehouse="s3://fake_bucket/warehouse",

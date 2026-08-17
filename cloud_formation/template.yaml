@@ -139,6 +139,19 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
 
+  AliasQueueDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-alias-dlq'
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
   VcfHeaderQueue:
     Type: AWS::SQS::Queue
     Properties:
@@ -181,6 +194,23 @@ Resources:
       MessageRetentionPeriod: 345600
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt VcfSampleQueueDLQ.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  AliasQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-alias-queue'
+      VisibilityTimeout: 900
+      MessageRetentionPeriod: 345600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt AliasQueueDLQ.Arn
         maxReceiveCount: 3
       Tags:
         - Key: Project
@@ -412,6 +442,74 @@ Resources:
           Properties:
             Queue: !GetAtt VcfChunkQueue.Arn
             BatchSize: 1
+            Enabled: true
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+
+  IdAliasLambda:
+    Type: AWS::Serverless::Function
+    Metadata:
+      DockerTag: id-alias-latest
+      DockerContext: ../
+      Dockerfile: alias_ids/Dockerfile
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-id-alias'
+      PackageType: Image
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sqs:ReceiveMessage
+                - sqs:DeleteMessage
+                - sqs:GetQueueAttributes
+              Resource:
+                - !GetAtt AliasQueue.Arn
+            - Effect: Allow
+              Action:
+                - s3:ListBucket
+              Resource:
+                - !GetAtt AthenaGenomicsBucket.Arn
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+              Resource:
+                - !Sub '${AthenaGenomicsBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - glue:CreateDatabase
+                - glue:GetDatabase
+                - glue:CreateTable
+                - glue:GetTable
+                - glue:UpdateTable
+                - glue:DeleteTable
+                - glue:GetPartitions
+                - glue:GetPartition
+                - glue:BatchGetPartition
+                - glue:CreatePartition
+                - glue:UpdatePartition
+                - glue:DeletePartition
+              Resource:
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
+      Timeout: 900
+      MemorySize: 10240
+      Environment:
+        Variables:
+          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
+      Events:
+        AliasQueue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt AliasQueue.Arn
+            BatchSize: 100
+            MaximumBatchingWindowInSeconds: 1
             Enabled: true
             FunctionResponseTypes:
               - ReportBatchItemFailures
