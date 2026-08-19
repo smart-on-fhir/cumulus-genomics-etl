@@ -16,12 +16,13 @@ This repository now uses a single SAM template that combines the former infrastr
 
 ## Deployment Steps
 
-### Step 1: Prepare Deployment Artifacts
+### Step 1: Initiate SeqRepo
 
-The provided script packages layer assets into the local [cloud_formation/layers](layers) directory for the SAM template
+If your VCFs do not come with VRS_ID precalculated, you need to initiate a seqrepo database to calculate them. This script can take upwards of an hour to complete
 
 ```bash
-  ./build.sh
+  ./vrs_src/init_local_seqrepo.sh
+  # choose all builds your VCFs use. Ex: GRCh38
 ```
 
 ### Step 2: Deploy the Single SAM Template

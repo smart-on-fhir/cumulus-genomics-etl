@@ -9,6 +9,7 @@ import parse_variant
 from botocore import exceptions
 
 from shared import persist, s3_utils
+from vrs_src import vrs
 
 s3 = boto3.client("s3", use_ssl=False)
 sqs = boto3.client("sqs")
@@ -30,6 +31,9 @@ def lambda_handler(event, context):
     vcf_file_bucket = message_body.get("vcf_file_bucket")
     index_file_key = message_body.get("index_file_key")
     range_str = message_body.get("range")
+    vcf_build = message_body.get("vcf_build")
+    vrs_id_column = message_body.get("vrs_id_column")
+    gene_column = message_body.get("gene_column")
     if (
         vcf_file_key is None
         or vcf_file_bucket is None
@@ -71,7 +75,15 @@ def lambda_handler(event, context):
         f"Creating persist.Database object for destination bucket {destination_bucket}"
     )
     db = persist.Database(destination_bucket, s3, tmp_dir)
-    process_from_dir(vcf_file_key, vcf, range_str, db.write_to_s3)
+    process_from_dir(
+        vcf_file_key,
+        vcf,
+        range_str,
+        db.write_to_s3,
+        vrs_id_column,
+        gene_column,
+        vcf_build,
+    )
 
     return {"statusCode": 200, "body": "Parsed"}
 
@@ -81,9 +93,15 @@ def process_from_dir(
     vcf: cyvcf2.VCF,
     range_str: str,
     persist_fn: persist.PersistFn,
+    vrs_id_column: str,
+    gene_column: str,
+    build: str,
 ) -> None:
     logger.info("Processing VCF")
-    parse_variant.parse_variants(key, vcf, range_str, persist_fn)
+    vrs_fn = vrs.pick_vrs_id_function(vcf, vrs_id_column)
+    parse_variant.parse_variants(
+        key, vcf, range_str, persist_fn, vrs_fn, gene_column, build
+    )
     logger.info("Done parsing VCF")
 
 

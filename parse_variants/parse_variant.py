@@ -6,6 +6,7 @@ import cyvcf2
 import parse_annotation
 
 from shared import data_types, parse_annotation_headers, persist
+from vrs_src import vrs
 
 s3 = boto3.client("s3")
 logger = logging.getLogger()
@@ -16,11 +17,7 @@ logger.setLevel("INFO")
 # Smaller sizes = less efficient IO
 # If we encounter more monster VCFs, this might need to become configurable
 CHUNK_SIZE = 700
-# VRS ID is a universal identifier for a variant.
-# You can read about it here: https://www.ga4gh.org/product/variation-representation/
-# tl;dr: it's a hash of the coordinates and reference genome
-VRS_ID_COL = os.environ.get("VRS_ID_COL", "IHL_VRS")
-GENE_COL = os.environ.get("GENE_COL", "IHL_ANN")
+SEQ_REPO_DIR = os.environ.get("SEQ_REPO_DIR", "./vrs_src/seqrepo/master/")
 
 
 def parse_variants(
@@ -28,6 +25,12 @@ def parse_variants(
     vcf: cyvcf2.VCF,
     range_str: str,
     persist_fn: persist.PersistFn,
+    # VRS ID is a universal identifier for a variant.
+    # You can read about it here: https://www.ga4gh.org/product/variation-representation/
+    # tl;dr: it's a hash of the coordinates and reference genome
+    vrs_id_fn: vrs.VrsCalcFn,
+    gene_column: str,
+    build: str,
 ) -> None:
     vcf_type = parse_annotation_headers.parse_vcf_type(vcf)
     logger.info("Processing VCF with %d samples...", len(vcf.samples))
@@ -36,9 +39,6 @@ def parse_variants(
     meta = parse_annotation_headers.create_annotation_meta_map(headers)
     sub_meta = parse_annotation_headers.create_sub_annotation_meta_map(headers)
 
-    if VRS_ID_COL not in meta:
-        logger.error(f"VRS ID column {VRS_ID_COL} not found in VCF INFO headers")
-        return
     variant: cyvcf2.Variant
     batch = data_types.Batch()
     for i, variant in enumerate(vcf(range_str)):
@@ -50,12 +50,20 @@ def parse_variants(
                 persist_fn, batch, range_str + "_" + str(chunk_no), file_name
             )
             batch = data_types.Batch()
-        vrs_id = parse_annotation.get_vrs_id(variant, VRS_ID_COL)
+        vrs_id = vrs_id_fn(variant, build, SEQ_REPO_DIR)
         if vcf_type == "sample":
-            _process_multi_sample_variant(variant, vcf, batch, meta, sub_meta, vrs_id)
+            _process_multi_sample_variant(
+                variant, vcf, batch, meta, sub_meta, vrs_id, gene_column
+            )
         else:
             _process_implicit_sample_variant(
-                variant, os.path.basename(file_name), batch, meta, sub_meta, vrs_id
+                variant,
+                os.path.basename(file_name),
+                batch,
+                meta,
+                sub_meta,
+                vrs_id,
+                gene_column,
             )
     logger.info("Persisting...")
     _persist_batch(persist_fn, batch, range_str + "_0", file_name)
@@ -80,6 +88,7 @@ def _process_multi_sample_variant(
     meta: dict[str, data_types.AnnotationInfo],
     sub_meta: dict[tuple[str, int], data_types.AnnotationInfo],
     vrs_id: str,
+    gene_col: str,
 ):
     added_variants = False
     for geno, smpl in zip(variant.genotypes, vcf.samples):
@@ -89,7 +98,7 @@ def _process_multi_sample_variant(
             added_variants = True
     if added_variants:
         selected_annotations = parse_annotation.process_annotations(
-            variant, vrs_id, batch, meta, sub_meta, ["IHL_GENE"]
+            variant, vrs_id, batch, meta, sub_meta, [gene_col]
         )
         gene = safe_get_gene(selected_annotations)
         proc_variant = (
@@ -126,6 +135,7 @@ def _process_implicit_sample_variant(
     meta: dict[str, data_types.AnnotationInfo],
     sub_meta: dict[tuple[str, int], data_types.AnnotationInfo],
     vrs_id: str,
+    gene_col: str,
 ):
     # An allele is a version of a gene, or sequence of DNA
     #
@@ -154,7 +164,7 @@ def _process_implicit_sample_variant(
         return
     else:
         selected_annotations = parse_annotation.process_annotations(
-            variant, vrs_id, batch, meta, sub_meta, ["IHL_GENE"]
+            variant, vrs_id, batch, meta, sub_meta, [gene_col]
         )
         gene = safe_get_gene(selected_annotations)
         proc_variant = (

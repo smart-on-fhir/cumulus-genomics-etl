@@ -8,15 +8,7 @@ from shared import data_types, parse_annotation_headers
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
-default = data_types.AnnotationInfo("my_default_vcf", "range", "__", "1", "String", "")
-
-
-def get_vrs_id(variant: cyvcf2.Variant, key: str) -> str:
-    vrs_id = variant.INFO.get(key)
-    if vrs_id is None:
-        logger.warning(f"VRS ID not found for variant {variant.CHROM}:{variant.POS}")
-        return "NOT FOUND"
-    return urllib.parse.unquote(vrs_id)
+default = data_types.AnnotationInfo("my_default_vcf", "range", "__", "1", "String")
 
 
 def get_gene(variant: cyvcf2.Variant, key: str) -> str:

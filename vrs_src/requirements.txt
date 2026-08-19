@@ -1,0 +1,2 @@
+biocommons-seqrepo>=0.6.11
+ga4gh-vrs>=2.3.3

@@ -384,7 +384,6 @@ Resources:
     Properties:
       FunctionName: !Sub '${ProjectName}-${Environment}-variant-parser'
       PackageType: Image
-      # ImageUri: !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${ProjectName}-${Environment}-variant-parser:latest'
       Policies:
         - AWSLambdaBasicExecutionRole
         - Statement:

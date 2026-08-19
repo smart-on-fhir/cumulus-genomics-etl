@@ -1,7 +1,6 @@
 import unittest
 from unittest import mock
 
-import cyvcf2
 import parse_annotation
 
 from shared import data_types
@@ -68,15 +67,3 @@ class Persistence(unittest.TestCase):
         self.assertEqual(
             expected_annotations.to_tuple("", ""), actual_annotations.to_tuple("", "")
         )
-
-    def test_get_vrs_id(self):
-        vcf = cyvcf2.VCF("./test_data/test_multi_sample.vcf.gz")
-        variant = next(vcf)
-        actual = parse_annotation.get_vrs_id(variant, "IHL_VRS")
-        self.assertEqual("A", actual)
-
-    def test_no_vrs_id(self):
-        vcf = cyvcf2.VCF("./test_data/test_multi_sample.vcf.gz")
-        variant = next(vcf)
-        actual = parse_annotation.get_vrs_id(variant, "NO_VRS")
-        self.assertEqual("NOT FOUND", actual)

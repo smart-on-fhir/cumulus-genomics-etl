@@ -14,7 +14,13 @@ logger.setLevel("INFO")
 
 
 def _async_dispatch_parse(
-    key: str, bucket: str, range_str: str, queue_url: str, persist_header_data: bool
+    key: str,
+    bucket: str,
+    range_str: str,
+    queue_url: str,
+    vcf_build: str,
+    vrs_id_column: str,
+    gene_column: str,
 ):
     logger.info(
         f"Dispatching a parsing job to queue {queue_url} for range {range_str}..."
@@ -24,12 +30,25 @@ def _async_dispatch_parse(
         "vcf_file_key": key,
         "index_file_key": key + ".tbi",
         "range": range_str,
-        "persist_header_data": persist_header_data,
+        "vcf_build": vcf_build,
+        "vrs_id_column": vrs_id_column,
+        "gene_column": gene_column,
     }
     sqs.send_message(QueueUrl=queue_url, MessageBody=json.dumps(body))
 
 
 def lambda_handler(event, context):
+    vcf_build = event.get("vcf_build", "GRCh38")
+    vrs_id_column = event.get("vrs_id_column", "UNKNOWN")
+    if vrs_id_column == "UNKNOWN":
+        logger.warning(
+            "vrs_id_column not provided in event. Parsing will be significantly slower."
+        )
+    gene_column = event.get("gene_column", "UNKNOWN")
+    if gene_column == "UNKNOWN":
+        logger.warning(
+            "gene_column not provided in event. Gene based queries will not work."
+        )
     source_key = event.get("source_key")
     source_bucket = event.get("source_bucket")
     header_queue_url = os.environ.get("VCF_HEADER_QUEUE_URL")
@@ -72,10 +91,26 @@ def lambda_handler(event, context):
     logger.info(f"VCF is {vcf_size_bytes} bytes (compressed). Creating ranges")
     ranges = file_chunker.create_chunk_ranges(vcf_size_bytes, vcf, chunk_size_bytes)
     logger.info(f"Calculated {len(ranges)} ranges for this VCF. Dispatching...")
-    for i, r in enumerate(ranges):
-        _async_dispatch_parse(source_key, source_bucket, r, segment_queue_url, i == 0)
+    for r in ranges:
+        _async_dispatch_parse(
+            source_key,
+            source_bucket,
+            r,
+            segment_queue_url,
+            vcf_build,
+            vrs_id_column,
+            gene_column,
+        )
     logger.info("Dispatching header parsing job...")
-    _async_dispatch_parse(source_key, source_bucket, "header", header_queue_url, True)
+    _async_dispatch_parse(
+        source_key,
+        source_bucket,
+        "header",
+        header_queue_url,
+        vcf_build,
+        vrs_id_column,
+        gene_column,
+    )
     return {
         "status_code": 200,
         "message": ranges,

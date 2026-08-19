@@ -6,6 +6,7 @@ import parse_variant
 import test_parse_variants
 
 from shared import data_types, persist
+from vrs_src import vrs
 
 
 class Persistence(unittest.TestCase):
@@ -16,11 +17,15 @@ class Persistence(unittest.TestCase):
         persist_fn = test_parse_variants.create_persist_fn(
             variants, sample_variants, annotations
         )
+        vcf = cyvcf2.VCF("test_data/test_integration.vcf.gz")
         parse_variant.parse_variants(
             file_name="test_data/test_integration.vcf",
             persist_fn=persist_fn,
             range_str="chr1:1-9999",
-            vcf=cyvcf2.VCF("test_data/test_integration.vcf.gz"),
+            vcf=vcf,
+            vrs_id_fn=vrs.pick_vrs_id_function(vcf, "IHL_VRS"),
+            gene_column="UNKNOWN",
+            build="GRCh38",
         )
         with tempfile.TemporaryDirectory() as tmpdir:
             db = persist.Database("fake_bucket", None, tmpdir)

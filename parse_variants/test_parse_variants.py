@@ -4,6 +4,7 @@ import cyvcf2
 import parse_variant
 
 from shared import data_types, persist
+from vrs_src import vrs
 
 
 def get_nth_variant(vcf: cyvcf2.VCF, index: int) -> cyvcf2.Variant | None:
@@ -31,12 +32,11 @@ def create_persist_fn(
         elif table == "annotation":
             table_to_extend = annotations
         else:
-            return ":("
+            return
         for i in range(len(add_from)):
             table_to_extend.add_row(
                 tuple(column[i] for column in add_from.to_tuple(vcf_name, range_str))
             )
-        return ":)"
 
     return persist_fn
 
@@ -56,11 +56,15 @@ class Processing(unittest.TestCase):
         )
         vcf = cyvcf2.VCF("test_data/snapper_headers.vcf.gz")
 
+        vrs_id_fn = lambda variant, _, __: vrs.get_vrs_id(variant, "IHL_VRS")
         parse_variant.parse_variants(
             file_name="test_multi_sample.vcf",
             persist_fn=persist_fn,
             vcf=vcf,
             range_str="",
+            vrs_id_fn=vrs_id_fn,
+            gene_column="IHL_GENE",
+            build="GRCh38",
         )
 
         expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
@@ -93,6 +97,9 @@ class Processing(unittest.TestCase):
             persist_fn=persist_fn,
             vcf=vcf,
             range_str="",
+            vrs_id_fn=lambda v, _, __: vrs.get_vrs_id(v, "IHL_VRS"),
+            gene_column="IHL_GENE",
+            build="GRCh38",
         )
         expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
         expected_variants.chrom = ["chr1", "chr2"]
@@ -157,6 +164,9 @@ class Processing(unittest.TestCase):
             persist_fn=persist_fn,
             vcf=vcf,
             range_str=range_str,
+            vrs_id_fn=lambda v, _, __: vrs.get_vrs_id(v, "IHL_VRS"),
+            gene_column="IHL_GENE",
+            build="GRCh38",
         )
         expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
         expected_variants.chrom = ["chr2"]
@@ -211,6 +221,9 @@ class Processing(unittest.TestCase):
             persist_fn=persist_fn,
             vcf=vcf,
             range_str=range_str,
+            vrs_id_fn=lambda v, _, __: vrs.get_vrs_id(v, "IHL_VRS"),
+            gene_column="IHL_GENE",
+            build="GRCh38",
         )
         expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
         expected_variants.chrom = ["chr1", "chr1", "chr1"]
