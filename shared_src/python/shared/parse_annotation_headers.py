@@ -14,7 +14,8 @@ class CustomAnnotation:
 
 
 CUSTOM_ANNOTATIONS = {
-    "IHL_ANN": CustomAnnotation(r"(?:Format:\s+)?(\w+)(?=\||$)", "|", "IHL_ANN")
+    "IHL_ANN": CustomAnnotation(r"(?:Format:\s+)?(\w+)(?=\||$)", "|", "IHL_ANN"),
+    "CSQ": CustomAnnotation(r"(?:Format:\s+)?(\w+)(?=\||$)", "|", "CSQ"),
 }
 SUB_ANNOTAION_DELIMITER = "__"
 

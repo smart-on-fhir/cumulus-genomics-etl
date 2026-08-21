@@ -5,7 +5,7 @@ import boto3
 import cyvcf2
 import parse_annotation
 
-from shared import data_types, parse_annotation_headers, persist
+from shared import constants, data_types, parse_annotation_headers, persist
 from vrs_src import vrs
 
 s3 = boto3.client("s3")
@@ -121,7 +121,7 @@ def safe_get_gene(
         return str(selected_annotations[0].val_str)
     else:
         logger.warning("Gene annotation not found")
-        return "UNKNOWN"
+        return constants.UNKNOWN
 
 
 def _no_coverage(geno) -> bool:

@@ -5,7 +5,7 @@ import cyvcf2
 import parse_variant
 import test_parse_variants
 
-from shared import data_types, persist
+from shared import constants, data_types, persist
 from vrs_src import vrs
 
 
@@ -24,7 +24,7 @@ class Persistence(unittest.TestCase):
             range_str="chr1:1-9999",
             vcf=vcf,
             vrs_id_fn=vrs.pick_vrs_id_function(vcf, "IHL_VRS"),
-            gene_column="UNKNOWN",
+            gene_column=constants.UNKNOWN,
             build="GRCh38",
         )
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -32,21 +32,20 @@ class Persistence(unittest.TestCase):
             db.write_to_fs(variants, "chr1:1:9999", "test_integration.vcf")
             db.write_to_fs(sample_variants, "chr1:1:9999", "test_integration.vcf")
             db.write_to_fs(annotations, "chr1:1:9999", "test_integration.vcf")
+            catalog = db.catalog
+            assert catalog is not None
 
             variants = (
-                db.catalog.load_table("default.variant").scan().to_arrow().to_pylist()
+                catalog.load_table("default.variant").scan().to_arrow().to_pylist()
             )
             sample_variants = (
-                db.catalog.load_table("default.sample_variant")
+                catalog.load_table("default.sample_variant")
                 .scan()
                 .to_arrow()
                 .to_pylist()
             )
             annotations = (
-                db.catalog.load_table("default.annotation")
-                .scan()
-                .to_arrow()
-                .to_pylist()
+                catalog.load_table("default.annotation").scan().to_arrow().to_pylist()
             )
 
             expected_variants = [
@@ -56,9 +55,9 @@ class Persistence(unittest.TestCase):
                     "vrs_id": "Frank",
                     "ref": "A",
                     "start": 1000,
-                    "gene": "UNKNOWN",
-                    "run_id": "test_integration.vcf",
-                    "chunk_id": "chr1:1:9999",
+                    "gene": constants.UNKNOWN,
+                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
+                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
             ]
             self.assertEqual(expected_variants, variants)
@@ -68,16 +67,16 @@ class Persistence(unittest.TestCase):
                     "allele_2": 1,
                     "vrs_id": "Frank",
                     "sample_id": "SAMPLE1",
-                    "run_id": "test_integration.vcf",
-                    "chunk_id": "chr1:1:9999",
+                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
+                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
                 {
                     "allele_1": 1,
                     "allele_2": 2,
                     "vrs_id": "Frank",
                     "sample_id": "SAMPLE2",
-                    "run_id": "test_integration.vcf",
-                    "chunk_id": "chr1:1:9999",
+                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
+                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
             ]
             self.assertEqual(expected_sample_variants, sample_variants)
@@ -89,8 +88,8 @@ class Persistence(unittest.TestCase):
                     "val_arr_str": [],
                     "val_num": None,
                     "val_str": None,
-                    "run_id": "test_integration.vcf",
-                    "chunk_id": "chr1:1:9999",
+                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
+                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
                 {
                     "key": "IntAnn",
@@ -99,8 +98,8 @@ class Persistence(unittest.TestCase):
                     "val_arr_str": [],
                     "val_num": 42.0,
                     "val_str": None,
-                    "run_id": "test_integration.vcf",
-                    "chunk_id": "chr1:1:9999",
+                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
+                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
                 {
                     "key": "IHL_VRS",
@@ -109,8 +108,8 @@ class Persistence(unittest.TestCase):
                     "val_arr_str": [],
                     "val_num": None,
                     "val_str": "Frank",
-                    "run_id": "test_integration.vcf",
-                    "chunk_id": "chr1:1:9999",
+                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
+                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
             ]
             self.assertEqual(expected_annotations, annotations)

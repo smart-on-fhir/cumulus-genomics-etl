@@ -3,6 +3,7 @@ from unittest.mock import Mock
 import cyvcf2
 import pytest
 
+from shared import constants
 from vrs_src import vrs
 
 
@@ -59,7 +60,7 @@ def test_marshall_records_rejects_invalid_messages(variant):
         },
         {
             "vcf_file": "./test_data/test_integration.vcf",
-            "vrs_col": "UNKNOWN",
+            "vrs_col": constants.UNKNOWN,
             "vrs_id": "ga4gh:VA.0kzjJXRtuQzZhKZG81EqLmpMesjSdFs5",
         },
     ],

@@ -4,6 +4,8 @@ import logging
 
 from pyiceberg import partitioning, schema, transforms, types
 
+from shared import constants
+
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
@@ -70,10 +72,16 @@ annotation_info = schema.Schema(
         name="description", field_id=5, field_type=types.StringType(), required=True
     ),
     types.NestedField(
-        name="run_id", field_id=6, field_type=types.StringType(), required=True
+        name=constants.SHARED_COLUMNS_RUN_ID,
+        field_id=6,
+        field_type=types.StringType(),
+        required=True,
     ),
     types.NestedField(
-        name="chunk_id", field_id=7, field_type=types.StringType(), required=True
+        name=constants.SHARED_COLUMNS_CHUNK_ID,
+        field_id=7,
+        field_type=types.StringType(),
+        required=True,
     ),
 )
 
@@ -82,7 +90,7 @@ annotation_info_partitions = partitioning.PartitionSpec(
         source_id=6,
         field_id=1000,
         transform=transforms.IdentityTransform(),
-        name="run_id",
+        name=constants.SHARED_COLUMNS_RUN_ID,
     ),
     partitioning.PartitionField(
         source_id=1, field_id=1002, transform=transforms.IdentityTransform(), name="key"
@@ -112,19 +120,25 @@ parsed_variant = schema.Schema(
         name="gene", field_id=7, field_type=types.StringType(), required=True
     ),
     types.NestedField(
-        name="run_id", field_id=8, field_type=types.StringType(), required=True
+        name=constants.SHARED_COLUMNS_RUN_ID,
+        field_id=8,
+        field_type=types.StringType(),
+        required=True,
     ),
     types.NestedField(
-        name="chunk_id", field_id=9, field_type=types.StringType(), required=True
+        name=constants.SHARED_COLUMNS_CHUNK_ID,
+        field_id=9,
+        field_type=types.StringType(),
+        required=True,
     ),
 )
 
 parsed_variant_partitions = partitioning.PartitionSpec(
     partitioning.PartitionField(
-        source_id=8,
+        source_id=1,
         field_id=1000,
         transform=transforms.IdentityTransform(),
-        name="run_id",
+        name="chrom",
     ),
     partitioning.PartitionField(
         source_id=6,
@@ -154,10 +168,16 @@ sample_variant = schema.Schema(
         name="sample_id", field_id=4, field_type=types.StringType(), required=True
     ),
     types.NestedField(
-        name="run_id", field_id=5, field_type=types.StringType(), required=True
+        name=constants.SHARED_COLUMNS_RUN_ID,
+        field_id=5,
+        field_type=types.StringType(),
+        required=True,
     ),
     types.NestedField(
-        name="chunk_id", field_id=6, field_type=types.StringType(), required=True
+        name=constants.SHARED_COLUMNS_CHUNK_ID,
+        field_id=6,
+        field_type=types.StringType(),
+        required=True,
     ),
 )
 
@@ -166,7 +186,7 @@ sample_variant_partitions = partitioning.PartitionSpec(
         source_id=5,
         field_id=1000,
         transform=transforms.IdentityTransform(),
-        name="run_id",
+        name=constants.SHARED_COLUMNS_RUN_ID,
     ),
     partitioning.PartitionField(
         source_id=1,
@@ -220,33 +240,34 @@ annotation = schema.Schema(
         required=True,
     ),
     types.NestedField(
-        name="run_id", field_id=9, field_type=types.StringType(), required=True
+        name=constants.SHARED_COLUMNS_RUN_ID,
+        field_id=9,
+        field_type=types.StringType(),
+        required=True,
     ),
     types.NestedField(
-        name="chunk_id", field_id=10, field_type=types.StringType(), required=True
+        name=constants.SHARED_COLUMNS_CHUNK_ID,
+        field_id=10,
+        field_type=types.StringType(),
+        required=True,
     ),
 )
 
 annotation_partitions = partitioning.PartitionSpec(
     partitioning.PartitionField(
-        source_id=9,
-        field_id=1000,
-        transform=transforms.IdentityTransform(),
-        name="run_id",
-    ),
-    partitioning.PartitionField(
         source_id=1,
         field_id=1002,
-        transform=transforms.BucketTransform(16),
-        name="vrs_id_16",
+        transform=transforms.BucketTransform(64),
+        name="vrs_id_64",
     ),
     partitioning.PartitionField(
         source_id=2,
         field_id=1003,
-        transform=transforms.BucketTransform(8),
-        name="key_8",
+        transform=transforms.BucketTransform(64),
+        name="key_64",
     ),
 )
+
 
 vcf = schema.Schema(
     types.NestedField(
@@ -265,10 +286,16 @@ vcf = schema.Schema(
         required=True,
     ),
     types.NestedField(
-        name="run_id", field_id=6, field_type=types.StringType(), required=True
+        name=constants.SHARED_COLUMNS_RUN_ID,
+        field_id=6,
+        field_type=types.StringType(),
+        required=True,
     ),
     types.NestedField(
-        name="chunk_id", field_id=7, field_type=types.StringType(), required=True
+        name=constants.SHARED_COLUMNS_CHUNK_ID,
+        field_id=7,
+        field_type=types.StringType(),
+        required=True,
     ),
 )
 
@@ -277,9 +304,129 @@ vcf_partitions = partitioning.PartitionSpec(
         source_id=6,
         field_id=1000,
         transform=transforms.IdentityTransform(),
-        name="run_id",
+        name=constants.SHARED_COLUMNS_RUN_ID,
     ),
 )
+
+sample = schema.Schema(
+    types.NestedField(
+        name="resourceType", field_id=1, field_type=types.StringType(), required=True
+    ),
+    types.NestedField(
+        name="status", field_id=2, field_type=types.StringType(), required=False
+    ),
+    types.NestedField(
+        name="receivedTime", field_id=3, field_type=types.StringType(), required=False
+    ),
+    types.NestedField(
+        name="note", field_id=4, field_type=types.StringType(), required=False
+    ),
+    types.NestedField(
+        name="subject",
+        field_id=5,
+        field_type=types.StructType(
+            types.NestedField(
+                name="id", field_id=6, field_type=types.StringType(), required=False
+            ),
+            types.NestedField(
+                name="display",
+                field_id=7,
+                field_type=types.StringType(),
+                required=False,
+            ),
+            types.NestedField(
+                name="type", field_id=8, field_type=types.StringType(), required=False
+            ),
+            types.NestedField(
+                name="reference",
+                field_id=9,
+                field_type=types.StringType(),
+                required=False,
+            ),
+        ),
+        required=False,
+    ),
+    types.NestedField(
+        name="identifier",
+        field_id=10,
+        field_type=types.ListType(
+            element_id=11,
+            element_type=types.StructType(
+                types.NestedField(
+                    name="system",
+                    field_id=12,
+                    field_type=types.StringType(),
+                    required=True,
+                ),
+                types.NestedField(
+                    name="value",
+                    field_id=13,
+                    field_type=types.StringType(),
+                    required=False,
+                ),
+            ),
+            element_required=False,
+        ),
+        required=False,
+    ),
+    types.NestedField(
+        name="_batch_number", field_id=14, field_type=types.IntegerType(), required=True
+    ),
+    types.NestedField(
+        name="_run_id", field_id=15, field_type=types.StringType(), required=True
+    ),
+)
+
+sample_partitions = partitioning.PartitionSpec(
+    partitioning.PartitionField(
+        source_id=15,
+        field_id=1000,
+        transform=transforms.IdentityTransform(),
+        name="_run_id",
+    ),
+    partitioning.PartitionField(
+        source_id=14,
+        field_id=1001,
+        transform=transforms.BucketTransform(16),
+        name="_batch_number_16",
+    ),
+)
+
+
+class SchemaBackedDataDict:
+    data: list[dict]
+
+    def table_name(self) -> str:
+        raise NotImplementedError("Must implement table_name method")
+
+    def schema(self) -> schema.Schema:
+        raise NotImplementedError("Must implement schema method")
+
+    def partition_spec(self) -> partitioning.PartitionSpec:
+        raise NotImplementedError("Must implement partition_spec method")
+
+    def overwrite_filter_fields(self) -> list[str]:
+        return [constants.SHARED_COLUMNS_RUN_ID, constants.SHARED_COLUMNS_CHUNK_ID]
+
+    def __len__(self) -> int:
+        return len(self.data)
+
+
+class SampleList(SchemaBackedDataDict):
+    def __init__(self, data: list[dict]):
+        self.data = data
+
+    def table_name(self) -> str:
+        return "sample"
+
+    def schema(self) -> schema.Schema:
+        return sample
+
+    def partition_spec(self) -> partitioning.PartitionSpec:
+        return sample_partitions
+
+    def overwrite_filter_fields(self) -> list[str]:
+        return ["_run_id", "_batch_number"]
 
 
 class SchemaBackedDataObject:
@@ -293,7 +440,7 @@ class SchemaBackedDataObject:
         raise NotImplementedError("Must implement partition_spec method")
 
     def overwrite_filter_fields(self) -> list[str]:
-        return ["run_id", "chunk_id"]
+        return [constants.SHARED_COLUMNS_RUN_ID, constants.SHARED_COLUMNS_CHUNK_ID]
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         raise NotImplementedError("Must implement to_tuple method")
@@ -303,6 +450,9 @@ class SchemaBackedDataObject:
 
     def __len__(self) -> int:
         raise NotImplementedError("Must implement __len__ method")
+
+
+type PADataType = SchemaBackedDataObject | SchemaBackedDataDict
 
 
 class SampleAliasList(SchemaBackedDataObject):
@@ -367,7 +517,7 @@ class AnnotationInfo:
     number: str
     val_type: str
     description: str
-    number_long: str = ""
+    number_long: str = "0"
     subindex: int | None = None
 
     def __post_init__(self):
@@ -606,6 +756,8 @@ class VCFList(SchemaBackedDataObject):
             self.date_parsed,
             self.builds,
             self.sample_ids,
+            [vcf for _ in range(len(self.file_names))],
+            [range_str for _ in range(len(self.file_names))],
         )
 
     def add_row(self, row: tuple):

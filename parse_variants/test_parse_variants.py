@@ -3,7 +3,7 @@ import unittest
 import cyvcf2
 import parse_variant
 
-from shared import data_types, persist
+from shared import constants, data_types, persist
 from vrs_src import vrs
 
 
@@ -107,7 +107,7 @@ class Processing(unittest.TestCase):
         expected_variants.ref = ["A", "G"]
         expected_variants.alleles = [["T", "C"], ["A"]]
         expected_variants.vrs_id = ["A", "B"]
-        expected_variants.gene = ["UNKNOWN", "UNKNOWN"]
+        expected_variants.gene = [constants.UNKNOWN, constants.UNKNOWN]
         self.assertEqual(
             expected_variants.to_tuple(vcf_name, range_str),
             variants.to_tuple(vcf_name, range_str),
@@ -174,7 +174,7 @@ class Processing(unittest.TestCase):
         expected_variants.ref = ["G"]
         expected_variants.alleles = [["A"]]
         expected_variants.vrs_id = ["B"]
-        expected_variants.gene = ["UNKNOWN"]
+        expected_variants.gene = [constants.UNKNOWN]
         self.assertEqual(
             expected_variants.to_tuple(vcf_name, range_str),
             variants.to_tuple(vcf_name, range_str),
@@ -231,7 +231,11 @@ class Processing(unittest.TestCase):
         expected_variants.ref = ["A", "G", "C"]
         expected_variants.alleles = [["T"], ["A"], ["T"]]
         expected_variants.vrs_id = ["A", "B", "C"]
-        expected_variants.gene = ["UNKNOWN", "UNKNOWN", "UNKNOWN"]
+        expected_variants.gene = [
+            constants.UNKNOWN,
+            constants.UNKNOWN,
+            constants.UNKNOWN,
+        ]
         self.assertEqual(
             expected_variants.to_tuple(vcf_name, range_str),
             variants.to_tuple(vcf_name, range_str),

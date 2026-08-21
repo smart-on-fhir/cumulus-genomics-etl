@@ -1,4 +1,5 @@
 import unittest
+from typing import cast
 
 import cyvcf2
 
@@ -20,23 +21,23 @@ def create_persist_fn(
         elif table == "vcf":
             table_to_extend = vcf
         else:
-            return ":("
+            return
         for i in range(len(add_from)):
             # This is odd, and I'm sorry.
             if table == "annotation_info":
+                annotation_info = cast(data_types.AnnotationInfoList, add_from)
                 tup = (
-                    add_from.key,
-                    add_from.number,
-                    add_from.number_long,
-                    add_from.val_type,
-                    add_from.description,
-                    add_from.subindex,
+                    annotation_info.key,
+                    annotation_info.number,
+                    annotation_info.number_long,
+                    annotation_info.val_type,
+                    annotation_info.description,
+                    annotation_info.subindex,
                 )
             else:
                 tup = add_from.to_tuple(vcf_str, range_str)
             tup = tuple(column[i] for column in tup)
             table_to_extend.add_row(tup)
-        return ":)"
 
     return persist_fn
 
@@ -50,7 +51,7 @@ class HeaderParser(unittest.TestCase):
         persist_fn = create_persist_fn(vcf_name, range_str, annotation_infos, vcf_list)
         vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
         samples = parse_header.parse_vcf_headers(
-            f"test_data/{vcf_name}", vcf, persist_fn
+            f"test_data/{vcf_name}", vcf, persist_fn, "GRCh38"
         )
 
         expected_samples = [
@@ -133,7 +134,7 @@ class HeaderParser(unittest.TestCase):
         range_str = "headers"
         vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
         persist_fn = create_persist_fn(vcf_name, range_str, annotation_infos, vcf_list)
-        parse_header.parse_vcf_headers(f"test_data/{vcf_name}", vcf, persist_fn)
+        parse_header.parse_vcf_headers(f"test_data/{vcf_name}", vcf, persist_fn, "hg38")
 
         expected_vcfs = (
             [f"test_data/{vcf_name}"],

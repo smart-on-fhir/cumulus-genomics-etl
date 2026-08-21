@@ -6,7 +6,7 @@ import os
 
 import boto3
 
-from shared import data_types, persist
+from shared import constants, data_types, persist
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -23,11 +23,6 @@ def lambda_handler(event, context):
             "No destination bucket or local destination provided in environment variables."
         )
         return {"statusCode": 500, "message": "No destination bucket configured."}
-    persist_fn: persist.PersistFn = (
-        database.write_to_fs
-        if destination_bucket == "NO_BUCKET"
-        else database.write_to_s3
-    )
     records = event.get("Records", [])
     sample_aliases, mrn_aliases = unmarshall_records(records)
     logger.info(
@@ -36,8 +31,12 @@ def lambda_handler(event, context):
         len(mrn_aliases),
     )
 
-    persist_fn(sample_aliases, "sqs", "alias_identifier", True)
-    persist_fn(mrn_aliases, "sqs", "alias_identifier", True)
+    if destination_bucket == "NO_BUCKET":
+        database.write_to_fs(sample_aliases, "", "", True)
+        database.write_to_fs(mrn_aliases, "", "", True)
+    else:
+        database.write_to_s3(sample_aliases, "", "", True)
+        database.write_to_s3(mrn_aliases, "", "", True)
 
     return {
         "statusCode": 200,
@@ -53,7 +52,7 @@ def unmarshall_records(
     mrn_aliases = data_types.MrnAliasList()
 
     for record in records:
-        message = json.loads(record["body"])
+        message = json.loads(record[constants.SQS_MESSAGE_BODY])
         if not isinstance(message, dict):
             raise TypeError("SQS message body must be a JSON object")
 

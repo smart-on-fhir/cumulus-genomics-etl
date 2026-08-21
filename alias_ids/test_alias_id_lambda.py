@@ -8,7 +8,7 @@ from moto.moto_server import threaded_moto_server
 from pyiceberg.catalog import glue
 
 from alias_ids import alias_id_lambda
-from shared import persist
+from shared import constants, persist
 
 MOTO_SERVER_IP = "127.0.0.1"
 MOTO_SERVER_PORT = 5001
@@ -20,10 +20,22 @@ server.start()
 
 def test_does_not_overwrite():
     event_a = {
-        "Records": [{"body": json.dumps({"sample_id": "sample-1", "alias": "stinky"})}]
+        "Records": [
+            {
+                constants.SQS_MESSAGE_BODY: json.dumps(
+                    {"sample_id": "sample-1", "alias": "stinky"}
+                )
+            }
+        ]
     }
     event_b = {
-        "Records": [{"body": json.dumps({"sample_id": "sample-1", "alias": "smelly"})}]
+        "Records": [
+            {
+                constants.SQS_MESSAGE_BODY: json.dumps(
+                    {"sample_id": "sample-1", "alias": "smelly"}
+                )
+            }
+        ]
     }
     with moto.mock_aws():
         s3 = boto3.client(
@@ -62,10 +74,14 @@ def test_does_not_overwrite():
 def test_persists_aliases():
     event = {
         "Records": [
-            {"body": json.dumps({"sample_id": "sample-1", "alias": "alpha"})},
-            {"body": json.dumps({"mrn": "mrn-1", "alias": "beta"})},
             {
-                "body": json.dumps(
+                constants.SQS_MESSAGE_BODY: json.dumps(
+                    {"sample_id": "sample-1", "alias": "alpha"}
+                )
+            },
+            {constants.SQS_MESSAGE_BODY: json.dumps({"mrn": "mrn-1", "alias": "beta"})},
+            {
+                constants.SQS_MESSAGE_BODY: json.dumps(
                     {"sample_id": "sample-2", "mrn": "mrn-2", "alias": "gamma"}
                 )
             },
@@ -88,7 +104,7 @@ def test_persists_aliases():
 
 
 @pytest.mark.parametrize(
-    "body",
+    constants.SQS_MESSAGE_BODY,
     [
         {},
         {"sample_id": "sample-1"},
@@ -98,9 +114,13 @@ def test_persists_aliases():
 )
 def test_marshall_records_rejects_invalid_messages(body):
     with pytest.raises(ValueError):
-        alias_id_lambda.unmarshall_records([{"body": json.dumps(body)}])
+        alias_id_lambda.unmarshall_records(
+            [{constants.SQS_MESSAGE_BODY: json.dumps(body)}]
+        )
 
 
 def test_marshall_records_rejects_non_dict_message():
     with pytest.raises(TypeError):
-        alias_id_lambda.unmarshall_records([{"body": json.dumps(["not", "a", "dict"])}])
+        alias_id_lambda.unmarshall_records(
+            [{constants.SQS_MESSAGE_BODY: json.dumps(["not", "a", "dict"])}]
+        )

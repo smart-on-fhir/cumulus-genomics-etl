@@ -7,6 +7,8 @@ from biocommons.seqrepo import SeqRepo
 from ga4gh import core
 from ga4gh.vrs import models
 
+from shared import constants
+
 VrsCalcFn = abc.Callable[[cyvcf2.Variant, str, str], str]
 VrsFetchFn = abc.Callable[[cyvcf2.Variant, str], str]
 
@@ -25,7 +27,11 @@ def get_vrs_id(variant: cyvcf2.Variant, key: str) -> str:
 def pick_vrs_id_function(vcf: cyvcf2.VCF, vrs_id_column: str) -> VrsCalcFn:
     # We support calculating VRS ID on the fly, but if the annotation is
     # already present in the VCF, it's far faster to just pull that
-    if vrs_id_column == "UNKNOWN" or vrs_id_column not in vcf:
+    if (
+        not vrs_id_column
+        or vrs_id_column == constants.UNKNOWN
+        or vrs_id_column not in vcf
+    ):
         logger.warning(f"VRS ID column {vrs_id_column} not found in VCF INFO headers")
         return calculate_vrs_id
     else:

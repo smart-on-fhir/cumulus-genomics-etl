@@ -1,2 +1,4 @@
 sample_id,mrn,date_received
 my_sample,1,2020-01-01
+your_sample,2,
+our_sample,3,2020-01-03
