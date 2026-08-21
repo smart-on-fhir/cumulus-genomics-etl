@@ -8,7 +8,7 @@ from pyiceberg.catalog import glue, sql
 from pyiceberg.expressions import parser
 from pyiceberg.io import pyarrow
 
-from shared import data_types
+from shared import constants, data_types
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -99,7 +99,7 @@ class Database:
 
     def write_to_fs(
         self,
-        rows: data_types.SchemaBackedDataObject,
+        rows: data_types.PADataType,
         range_str: str,
         vcf: str,
         append: bool = False,
@@ -111,7 +111,7 @@ class Database:
 
     def write_to_s3(
         self,
-        rows: data_types.SchemaBackedDataObject,
+        rows: data_types.PADataType,
         range_str: str,
         vcf: str,
         append: bool = False,
@@ -123,7 +123,7 @@ class Database:
 
     def write_iceberg_table(
         self,
-        rows: data_types.SchemaBackedDataObject,
+        rows: data_types.PADataType,
         range_str: str,
         vcf: str,
         iceberg_table: table.Table,
@@ -132,9 +132,12 @@ class Database:
         if len(rows) == 0:
             return
         table_schema = pyarrow.schema_to_pyarrow(iceberg_table.schema())
-        arrow_table = pa.Table.from_arrays(
-            arrays=rows.to_tuple(vcf, range_str), schema=table_schema
-        )
+        if isinstance(rows, data_types.SchemaBackedDataDict):
+            arrow_table = pa.Table.from_pylist(rows.data, schema=table_schema)
+        else:
+            arrow_table = pa.Table.from_arrays(
+                arrays=rows.to_tuple(vcf, range_str), schema=table_schema
+            )
         if append:
             iceberg_table.append(arrow_table)
         else:
@@ -143,7 +146,7 @@ class Database:
 
     def construct_overwrite_filter(
         self,
-        rows: data_types.SchemaBackedDataObject,
+        rows: data_types.PADataType,
         range_str: str,
         vcf: str,
     ) -> expressions.BooleanExpression:
@@ -153,12 +156,19 @@ class Database:
         overwrite_conditions = []
         for field in fields:
             match field:
-                case "run_id":
-                    overwrite_conditions.append(f"run_id='{vcf}'")
-                case "chunk_id":
-                    overwrite_conditions.append(f"chunk_id='{range_str}'")
+                case constants.SHARED_COLUMNS_RUN_ID:
+                    overwrite_conditions.append(
+                        f"{constants.SHARED_COLUMNS_RUN_ID}='{vcf}'"
+                    )
+                case constants.SHARED_COLUMNS_CHUNK_ID:
+                    overwrite_conditions.append(
+                        f"{constants.SHARED_COLUMNS_CHUNK_ID}='{range_str}'"
+                    )
                 case _:
-                    overwrite_conditions.append(f"{field}='{rows.__dict__[field]}'")
+                    if isinstance(rows, data_types.SchemaBackedDataDict):
+                        overwrite_conditions.append(f"{field}='{rows.data[0][field]}'")
+                    else:
+                        overwrite_conditions.append(f"{field}='{rows.__dict__[field]}'")
 
         full_expression = " AND ".join(overwrite_conditions)
         return parser.parse(full_expression)

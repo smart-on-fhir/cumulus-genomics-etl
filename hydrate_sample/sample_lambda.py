@@ -4,8 +4,9 @@ import os
 
 import boto3
 import deidentify
-import sample_persist
 import sample_query
+
+from shared import constants, persist
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -36,7 +37,7 @@ def lambda_handler(event, context):
 
     records = event.get("Records", [])
     logger.info(f"Processing {len(records)} records")
-    body = json.loads(event.get("Records", [])[0]["body"])
+    body = json.loads(event.get("Records", [])[0][constants.SQS_MESSAGE_BODY])
     build = body["build"]
     vcf = body["vcf"]
     batch_num = body["batch_num"]
@@ -59,27 +60,15 @@ def lambda_handler(event, context):
         )
     logger.info(f"Parsed {len(sample_ids)} sample/vcf pairs to hydrate")
     logger.info("Hydrating sample data")
-    full_samples = sample_query.hydrate_samples(sample_data)
+    full_samples = sample_query.hydrate_samples(sample_data, batch_num)
+    db = persist.Database(destination_bucket, s3, "/tmp/samples")
+    db.write_to_s3(full_samples, "sample", vcf)
     logger.info("Writing samples to local parquet")
-    local_parquet = sample_persist.persist_samples_to_disk(full_samples, "/tmp/")
-    logger.info(f"Persisting samples to {destination_bucket}")
-    sample_persist.write_samples_to_s3(
-        local_parquet, destination_bucket, body["vcf"], batch_num
-    )
-
-
-def pull_snowflake_key(secret_name: str) -> str:
-    session = boto3.session.Session()
-    client = session.client(service_name="secretsmanager", region_name="us-east-1")
-    response = client.get_secret_value(SecretId=secret_name)
-    logger.info("Successfully pulled snowflake secret")
-    secret_key = response["SecretString"]
-    with open(key_file, "w") as k:
-        k.write(secret_key)
-        return key_file
 
 
 def pull_mapping_file(s3_path: str, bucket: str) -> str:
-    local_path = "/tmp/mapping.csv.gz"
+    # The two mappings are downloaded during a single invocation.  Keep their
+    # local copies separate so the second download cannot overwrite the first.
+    local_path = os.path.join("/tmp", os.path.basename(s3_path))
     s3.download_file(bucket, s3_path, local_path)
     return local_path

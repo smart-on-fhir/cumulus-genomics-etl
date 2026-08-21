@@ -7,7 +7,7 @@ import moto
 from moto.moto_server import threaded_moto_server
 from pyiceberg.catalog import glue
 
-from shared import data_types, persist
+from shared import constants, data_types, persist
 
 MOTO_SERVER_IP = "127.0.0.1"
 MOTO_SERVER_PORT = 5000
@@ -60,32 +60,32 @@ class Persistence(unittest.TestCase):
                 "allele_2": 1,
                 "vrs_id": "chr1-1000-A",
                 "sample_id": "SAMPLE1",
-                "run_id": "foo.vcf.gz",
-                "chunk_id": "chr1:1:2",
+                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:2",
             },
             {
                 "allele_1": 1,
                 "allele_2": 2,
                 "vrs_id": "chr1-1000-A",
                 "sample_id": "SAMPLE2",
-                "run_id": "foo.vcf.gz",
-                "chunk_id": "chr1:1:2",
+                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:2",
             },
             {
                 "allele_1": 0,
                 "allele_2": 0,
                 "vrs_id": "chr2-2000-G",
                 "sample_id": "SAMPLE1",
-                "run_id": "foo.vcf.gz",
-                "chunk_id": "chr1:1:2",
+                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:2",
             },
             {
                 "allele_1": 0,
                 "allele_2": 1,
                 "vrs_id": "chr2-2000-G",
                 "sample_id": "SAMPLE2",
-                "run_id": "foo.vcf.gz",
-                "chunk_id": "chr1:1:2",
+                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:2",
             },
         ]
         self.assertEqual(expected_after, rows_after)
@@ -115,32 +115,32 @@ class Persistence(unittest.TestCase):
                 "allele_2": 1,
                 "vrs_id": "chr1-1000-A",
                 "sample_id": "SAMPLE1",
-                "chunk_id": "foo.vcf.gz",
-                "run_id": "chr1:1:2",
+                constants.SHARED_COLUMNS_CHUNK_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_RUN_ID: "chr1:1:2",
             },
             {
                 "allele_1": 1,
                 "allele_2": 2,
                 "vrs_id": "chr1-1000-A",
                 "sample_id": "SAMPLE2",
-                "chunk_id": "foo.vcf.gz",
-                "run_id": "chr1:1:2",
+                constants.SHARED_COLUMNS_CHUNK_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_RUN_ID: "chr1:1:2",
             },
             {
                 "allele_1": 0,
                 "allele_2": 0,
                 "vrs_id": "chr2-2000-G",
                 "sample_id": "SAMPLE1",
-                "chunk_id": "foo.vcf.gz",
-                "run_id": "chr1:1:2",
+                constants.SHARED_COLUMNS_CHUNK_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_RUN_ID: "chr1:1:2",
             },
             {
                 "allele_1": 0,
                 "allele_2": 1,
                 "vrs_id": "chr2-2000-G",
                 "sample_id": "SAMPLE2",
-                "chunk_id": "foo.vcf.gz",
-                "run_id": "chr1:1:2",
+                constants.SHARED_COLUMNS_CHUNK_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_RUN_ID: "chr1:1:2",
             },
         ]
         self.assertEqual(expected_after, rows_after)
@@ -168,8 +168,8 @@ class Persistence(unittest.TestCase):
                 "allele_2": 1,
                 "vrs_id": "chr1-1000-B",
                 "sample_id": "SAMPLE1",
-                "chunk_id": "foo.vcf.gz",
-                "run_id": "chr1:1:2",
+                constants.SHARED_COLUMNS_CHUNK_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_RUN_ID: "chr1:1:2",
             },
         ]
         self.assertEqual(expected_after, rows_after)

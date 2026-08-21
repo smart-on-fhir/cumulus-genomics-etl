@@ -3,19 +3,19 @@ import urllib.parse
 
 import cyvcf2
 
-from shared import data_types, parse_annotation_headers
+from shared import constants, data_types, parse_annotation_headers
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
-default = data_types.AnnotationInfo("my_default_vcf", "range", "__", "1", "String")
+default = data_types.AnnotationInfo("my_default_vcf", "0", "__", "1", "String")
 
 
 def get_gene(variant: cyvcf2.Variant, key: str) -> str:
     gene = variant.INFO.get(key)
     if gene is None:
         logger.warning(f"Gene not found for variant {variant.CHROM}:{variant.POS}")
-        return "UNKNOWN"
+        return constants.UNKNOWN
     return gene
 
 

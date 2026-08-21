@@ -5,7 +5,7 @@ import os
 import boto3
 import parse_header
 
-from shared import persist, s3_utils
+from shared import constants, persist, s3_utils
 
 s3 = boto3.client("s3", use_ssl=False)
 sqs = boto3.client("sqs")
@@ -22,10 +22,11 @@ def fix_dict(samples: list[dict]) -> list[dict]:
 
 
 def lambda_handler(event, context):
-    message_body = json.loads(event["Records"][0]["body"])
-    vcf_file_key = message_body.get("vcf_file_key")
-    vcf_file_bucket = message_body.get("vcf_file_bucket")
-    index_file_key = message_body.get("index_file_key")
+    message_body = json.loads(event["Records"][0][constants.SQS_MESSAGE_BODY])
+    vcf_file_key = message_body.get(constants.VCF_FILE)
+    vcf_file_bucket = message_body.get(constants.VCF_BUCKET)
+    index_file_key = message_body.get(constants.VCF_INDEX_FILE)
+    vcf_build = message_body.get(constants.VCF_BUILD)
     if vcf_file_key is None or vcf_file_bucket is None or index_file_key is None:
         logger.error("Missing required parameters in message body.")
         return {"statusCode": 400, "message": "Missing required parameters."}
@@ -48,13 +49,16 @@ def lambda_handler(event, context):
     os.makedirs(tmp_dir, exist_ok=True)
     logger.info(f"Creating Database object for destination bucket {destination_bucket}")
     db = persist.Database(destination_bucket, s3, tmp_dir)
-    samples = parse_header.parse_vcf_headers(vcf_file_key, vcf, db.write_to_s3)
+    samples = parse_header.parse_vcf_headers(
+        vcf_file_key, vcf, db.write_to_s3, vcf_build
+    )
+    vcf.close()
     sample_ids = [
         [s.sample_id for s in samples[i : i + 50]] for i in range(0, len(samples), 50)
     ]
     for i, batch in enumerate(sample_ids):
         _async_dispatch_hydrate_samples(
-            sample_queue, i, batch, samples[0].build, samples[0].vcf
+            sample_queue, i, batch, vcf_build, samples[0].vcf
         )
 
 

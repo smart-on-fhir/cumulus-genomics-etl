@@ -3,6 +3,8 @@ import logging
 import boto3
 import duckdb
 
+from shared import data_types
+
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
@@ -22,6 +24,8 @@ def _create_sample_shell() -> dict:
         },
         "receivedTime": "",
         "note": "",
+        "_batch_number": 0,
+        "_run_id": "",
     }
 
 
@@ -64,11 +68,12 @@ def pull_sample_data(
         return [SampleDatum(r[0], build, vcf_name, r[2], r[1]) for r in results]
 
 
-def hydrate_samples(rows: list[SampleDatum]) -> list[dict]:
-    return [hydrate_sample(row) for row in rows]
+def hydrate_samples(rows: list[SampleDatum], batch_num: int) -> data_types.SampleList:
+    samples = [hydrate_sample(row, batch_num) for row in rows]
+    return data_types.SampleList(samples)
 
 
-def hydrate_sample(row: SampleDatum) -> dict:
+def hydrate_sample(row: SampleDatum, batch_num: int) -> dict:
     sample = _create_sample_shell()
     sample["note"] = (
         f"DNA sequencing data from sample ID {row.sample_id} in VCF {row.vcf_name} with build {row.build}"
@@ -76,4 +81,6 @@ def hydrate_sample(row: SampleDatum) -> dict:
     sample["subject"]["reference"] = row.athena_id
     sample["identifier"][0]["value"] = str(row.sample_id)
     sample["receivedTime"] = row.received_time
+    sample["_run_id"] = row.vcf_name
+    sample["_batch_number"] = batch_num
     return sample

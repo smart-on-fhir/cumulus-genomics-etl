@@ -8,7 +8,7 @@ import cyvcf2
 import parse_variant
 from botocore import exceptions
 
-from shared import persist, s3_utils
+from shared import constants, persist, s3_utils
 from vrs_src import vrs
 
 s3 = boto3.client("s3", use_ssl=False)
@@ -26,14 +26,14 @@ def fix_dict(samples: list[dict]):
 
 
 def lambda_handler(event, context):
-    message_body = json.loads(event["Records"][0]["body"])
-    vcf_file_key = message_body.get("vcf_file_key")
-    vcf_file_bucket = message_body.get("vcf_file_bucket")
-    index_file_key = message_body.get("index_file_key")
-    range_str = message_body.get("range")
-    vcf_build = message_body.get("vcf_build")
-    vrs_id_column = message_body.get("vrs_id_column")
-    gene_column = message_body.get("gene_column")
+    message_body = json.loads(event["Records"][0][constants.SQS_MESSAGE_BODY])
+    vcf_file_key = message_body.get(constants.VCF_FILE)
+    vcf_file_bucket = message_body.get(constants.VCF_BUCKET)
+    index_file_key = message_body.get(constants.VCF_INDEX_FILE)
+    range_str = message_body.get(constants.VCF_RANGE)
+    vcf_build = message_body.get(constants.VCF_BUILD)
+    vrs_id_column = message_body.get(constants.VCF_VRS_COLUMN)
+    gene_column = message_body.get(constants.VCF_GENE_COLUMN)
     if (
         vcf_file_key is None
         or vcf_file_bucket is None
@@ -55,7 +55,7 @@ def lambda_handler(event, context):
     )
     if already_processed and not force_overwrite:
         logger.info("Duplicate call detected (fresh parquets). Short circuiting")
-        return {"statusCode": 200, "body": "Previously parsed"}
+        return {"statusCode": 200, constants.SQS_MESSAGE_BODY: "Previously parsed"}
     else:
         logger.info(
             f"variant/{vcf_file_key}_{range_str}_1.parquet DNE, kicking off parsing"
@@ -85,7 +85,9 @@ def lambda_handler(event, context):
         vcf_build,
     )
 
-    return {"statusCode": 200, "body": "Parsed"}
+    vcf.close()
+
+    return {"statusCode": 200, constants.SQS_MESSAGE_BODY: "Parsed"}
 
 
 def process_from_dir(

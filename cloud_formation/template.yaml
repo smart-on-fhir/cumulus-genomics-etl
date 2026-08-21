@@ -221,55 +221,6 @@ Resources:
           Value: CloudFormation
 
   # ============================================================================
-  # Lambda layers
-  # ============================================================================
-
-  Cyvcf2Layer:
-    Type: AWS::Serverless::LayerVersion
-    Properties:
-      LayerName: !Sub '${ProjectName}-${Environment}-cyvcf2'
-      Description: Lambda layer containing cyvcf2 dependencies
-      ContentUri: layers/cyvcf2_layer.zip
-      CompatibleRuntimes:
-        - python3.14
-
-  DuckDBLayer:
-    Type: AWS::Serverless::LayerVersion
-    Properties:
-      LayerName: !Sub '${ProjectName}-${Environment}-duckdb'
-      Description: Lambda layer containing duckdb dependencies
-      ContentUri: layers/duckdb.zip
-      CompatibleRuntimes:
-        - python3.14
-
-  PyarrowLayer:
-    Type: AWS::Serverless::LayerVersion
-    Properties:
-      LayerName: !Sub '${ProjectName}-${Environment}-pyarrow'
-      Description: Lambda layer containing pyarrow dependencies
-      ContentUri: layers/pyarrow_layer.zip
-      CompatibleRuntimes:
-        - python3.14
-
-  TypingExtensionsLayer:
-    Type: AWS::Serverless::LayerVersion
-    Properties:
-      LayerName: !Sub '${ProjectName}-${Environment}-typing-extensions'
-      Description: Lambda layer containing typing extensions dependencies
-      ContentUri: layers/typing-extensions.zip
-      CompatibleRuntimes:
-        - python3.14
-
-  SharedUtilsLayer:
-    Type: AWS::Serverless::LayerVersion
-    Properties:
-      LayerName: !Sub '${ProjectName}-${Environment}-shared-utils'
-      Description: Lambda layer containing shared utility modules
-      ContentUri: ../shared_src
-      CompatibleRuntimes:
-        - python3.14
-
-  # ============================================================================
   # Lambda functions
   # ============================================================================
 
@@ -298,8 +249,6 @@ Resources:
                 - !GetAtt VcfChunkQueue.Arn
       Timeout: 900
       MemorySize: 512
-      Layers:
-        - !Ref Cyvcf2Layer
       Environment:
         Variables:
           VCF_DATA_BUCKET: !Ref VcfDataBucket
@@ -313,11 +262,13 @@ Resources:
 
   HeaderParserLambda:
     Type: AWS::Serverless::Function
+    Metadata:
+      DockerTag: parse-headers-latest
+      DockerContext: ../
+      Dockerfile: parse_headers/Dockerfile
     Properties:
       FunctionName: !Sub '${ProjectName}-${Environment}-header-parser'
-      Runtime: python3.14
-      Handler: header_lambda.lambda_handler
-      CodeUri: ../parse_headers
+      PackageType: Image
       Policies:
         - AWSLambdaBasicExecutionRole
         - Statement:
@@ -340,7 +291,16 @@ Resources:
                 - !Sub '${VcfDataBucket.Arn}/*'
             - Effect: Allow
               Action:
+                - s3:ListBucket
+                - s3:GetBucketLocation
+              Resource:
+                - !GetAtt AthenaGenomicsBucket.Arn
+            - Effect: Allow
+              Action:
+                - s3:GetObject
                 - s3:PutObject
+                - s3:DeleteObject
+                - s3:AbortMultipartUpload
               Resource:
                 - !Sub '${AthenaGenomicsBucket.Arn}/*'
             - Effect: Allow
@@ -348,13 +308,26 @@ Resources:
                 - sqs:SendMessage
               Resource:
                 - !GetAtt VcfSampleQueue.Arn
+            - Effect: Allow
+              Action:
+                - glue:CreateDatabase
+                - glue:GetDatabase
+                - glue:CreateTable
+                - glue:GetTable
+                - glue:UpdateTable
+                - glue:DeleteTable
+                - glue:GetPartitions
+                - glue:GetPartition
+                - glue:BatchGetPartition
+                - glue:CreatePartition
+                - glue:UpdatePartition
+                - glue:DeletePartition
+              Resource:
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
       Timeout: 900
       MemorySize: 512
-      Layers:
-        - !Ref Cyvcf2Layer
-        - !Ref PyarrowLayer
-        - !Ref TypingExtensionsLayer
-        - !Ref SharedUtilsLayer
       Environment:
         Variables:
           VCF_DATA_BUCKET: !Ref VcfDataBucket
@@ -471,12 +444,15 @@ Resources:
             - Effect: Allow
               Action:
                 - s3:ListBucket
+                - s3:GetBucketLocation
               Resource:
                 - !GetAtt AthenaGenomicsBucket.Arn
             - Effect: Allow
               Action:
                 - s3:GetObject
                 - s3:PutObject
+                - s3:DeleteObject
+                - s3:AbortMultipartUpload
               Resource:
                 - !Sub '${AthenaGenomicsBucket.Arn}/*'
             - Effect: Allow
@@ -519,11 +495,13 @@ Resources:
 
   SampleHydratorLambda:
     Type: AWS::Serverless::Function
+    Metadata:
+      DockerTag: sample-hydrate-latest
+      DockerContext: ../
+      Dockerfile: hydrate_sample/Dockerfile
     Properties:
       FunctionName: !Sub '${ProjectName}-${Environment}-sample-hydrator'
-      Runtime: python3.14
-      Handler: sample_lambda.lambda_handler
-      CodeUri: ../hydrate_sample
+      PackageType: Image
       Policies:
         - AWSLambdaBasicExecutionRole
         - Statement:
@@ -551,11 +529,26 @@ Resources:
                 - s3:PutObject
               Resource:
                 - !Sub '${AthenaGenomicsBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - glue:CreateDatabase
+                - glue:GetDatabase
+                - glue:CreateTable
+                - glue:GetTable
+                - glue:UpdateTable
+                - glue:DeleteTable
+                - glue:GetPartitions
+                - glue:GetPartition
+                - glue:BatchGetPartition
+                - glue:CreatePartition
+                - glue:UpdatePartition
+                - glue:DeletePartition
+              Resource:
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
       Timeout: 900
       MemorySize: 1024
-      Layers:
-        - !Ref PyarrowLayer
-        - !Ref DuckDBLayer
       Environment:
         Variables:
           VCF_DATA_BUCKET: !Ref VcfDataBucket
