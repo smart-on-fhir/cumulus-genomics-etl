@@ -3,12 +3,11 @@ import os.path
 from collections import abc
 
 import pyarrow as pa
-from pyiceberg import catalog, exceptions, expressions, partitioning, schema, table
+from pyiceberg import catalog, exceptions, partitioning, schema, table
 from pyiceberg.catalog import glue, sql
-from pyiceberg.expressions import parser
 from pyiceberg.io import pyarrow
 
-from shared import constants, data_types
+from shared import data_types
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -28,6 +27,31 @@ class Database:
         self.file_system_prefix = file_system_prefix
         self.iceberg_tables: dict[str, table.Table] = {}
         self.catalog: catalog.MetastoreCatalog | None = None
+
+    def clear_local_iceberg_table_for_vcf(
+        self, table_data: data_types.PADataType, vcf: str
+    ):
+        logger.info(f"Clearing table {table_data.table_name} for vcf {vcf}")
+        table = self.init_local_iceberg_table(
+            table_data.table_name(), table_data.schema(), table_data.partition_spec()
+        )
+        self.clear_iceberg_table_for_vcf(table, vcf, table_data.clear_table_fields())
+
+    def clear_s3_iceberg_table_for_vcf(
+        self, table_data: data_types.PADataType, vcf: str
+    ):
+        logger.info(f"Clearing table {table_data.table_name} for vcf {vcf}")
+        table = self.init_s3_iceberg_table(
+            table_data.table_name(), table_data.schema(), table_data.partition_spec()
+        )
+        self.clear_iceberg_table_for_vcf(table, vcf, table_data.clear_table_fields())
+
+    def clear_iceberg_table_for_vcf(self, ice_table: table.Table, vcf: str, field: str):
+        empty_arrow_table = pa.Table.from_batches([], schema=ice_table.schema())
+        ice_table.overwrite(
+            empty_arrow_table,
+            overwrite_filter=f"{field} = '{vcf}'",
+        )
 
     def init_local_iceberg_table(
         self,
@@ -78,6 +102,7 @@ class Database:
                 "s3_catalog",
                 warehouse=s3_warehouse_path,
                 **{
+                    "commit.retry.num-retries": "10",
                     "py-io-impl": "pyiceberg.io.pyarrow.PyArrowFileIO",
                 },
             )
@@ -97,29 +122,27 @@ class Database:
         self.iceberg_tables[table_name] = iceberg_table
         return iceberg_table
 
-    def write_to_fs(
+    def write_to_fs_iceberg(
         self,
         rows: data_types.PADataType,
         range_str: str,
         vcf: str,
-        append: bool = False,
     ):
         iceberg_table = self.init_local_iceberg_table(
             rows.table_name(), rows.schema(), rows.partition_spec()
         )
-        self.write_iceberg_table(rows, range_str, vcf, iceberg_table, append)
+        self.write_iceberg_table(rows, range_str, vcf, iceberg_table)
 
-    def write_to_s3(
+    def write_to_s3_iceberg(
         self,
         rows: data_types.PADataType,
         range_str: str,
         vcf: str,
-        append: bool = False,
     ):
         iceberg_table = self.init_s3_iceberg_table(
             rows.table_name(), rows.schema(), rows.partition_spec()
         )
-        self.write_iceberg_table(rows, range_str, vcf, iceberg_table, append)
+        self.write_iceberg_table(rows, range_str, vcf, iceberg_table)
 
     def write_iceberg_table(
         self,
@@ -127,7 +150,6 @@ class Database:
         range_str: str,
         vcf: str,
         iceberg_table: table.Table,
-        append: bool,
     ):
         if len(rows) == 0:
             return
@@ -138,37 +160,4 @@ class Database:
             arrow_table = pa.Table.from_arrays(
                 arrays=rows.to_tuple(vcf, range_str), schema=table_schema
             )
-        if append:
-            iceberg_table.append(arrow_table)
-        else:
-            overwrite_filter = self.construct_overwrite_filter(rows, range_str, vcf)
-            iceberg_table.overwrite(arrow_table, overwrite_filter=overwrite_filter)
-
-    def construct_overwrite_filter(
-        self,
-        rows: data_types.PADataType,
-        range_str: str,
-        vcf: str,
-    ) -> expressions.BooleanExpression:
-        fields = rows.overwrite_filter_fields()
-        if not fields or len(fields) == 0:
-            return expressions.AlwaysTrue()
-        overwrite_conditions = []
-        for field in fields:
-            match field:
-                case constants.SHARED_COLUMNS_RUN_ID:
-                    overwrite_conditions.append(
-                        f"{constants.SHARED_COLUMNS_RUN_ID}='{vcf}'"
-                    )
-                case constants.SHARED_COLUMNS_CHUNK_ID:
-                    overwrite_conditions.append(
-                        f"{constants.SHARED_COLUMNS_CHUNK_ID}='{range_str}'"
-                    )
-                case _:
-                    if isinstance(rows, data_types.SchemaBackedDataDict):
-                        overwrite_conditions.append(f"{field}='{rows.data[0][field]}'")
-                    else:
-                        overwrite_conditions.append(f"{field}='{rows.__dict__[field]}'")
-
-        full_expression = " AND ".join(overwrite_conditions)
-        return parser.parse(full_expression)
+        iceberg_table.append(arrow_table)

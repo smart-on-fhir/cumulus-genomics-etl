@@ -9,7 +9,7 @@ from ga4gh.vrs import models
 
 from shared import constants
 
-VrsCalcFn = abc.Callable[[cyvcf2.Variant, str, str], str]
+VrsCalcFn = abc.Callable[[cyvcf2.Variant, str, str | SeqRepo], str]
 VrsFetchFn = abc.Callable[[cyvcf2.Variant, str], str]
 
 logger = logging.getLogger()
@@ -38,7 +38,9 @@ def pick_vrs_id_function(vcf: cyvcf2.VCF, vrs_id_column: str) -> VrsCalcFn:
         return lambda variant, _, __: get_vrs_id(variant, vrs_id_column)
 
 
-def calculate_vrs_id(variant: cyvcf2.Variant, build: str, seqrepo_dir: str) -> str:
+def calculate_vrs_id(
+    variant: cyvcf2.Variant, build: str, seqrepo: str | SeqRepo
+) -> str:
     chrom: str = variant.CHROM.lower().replace("chr", "")
     start: int = variant.POS
     ref: str = variant.REF
@@ -47,11 +49,17 @@ def calculate_vrs_id(variant: cyvcf2.Variant, build: str, seqrepo_dir: str) -> s
         logger.warning(
             f"Variant {chrom}:{start}:{ref}>{alt} has multiple alternate alleles, THIS VRS ID WILL NOT REFLECT THAT"
         )
+    return calculate_vrs_id_from_raw(chrom, start, ref, alt, build, seqrepo)
 
-    seqrepo = SeqRepo(seqrepo_dir)
-    alias = f"{build}:{build}_{chrom}"
 
-    sequence_id = pull_sequence_id(alias, seqrepo)
+def calculate_vrs_id_from_raw(
+    chrom: str, start: int, ref: str, alt: str, build: str, seqrepo: SeqRepo | str
+) -> str:
+    if isinstance(seqrepo, str):
+        seqrepo = SeqRepo(seqrepo, writeable=False)
+    aliases = [f"{build}:{chrom.replace('chr', '')}", f"{build}:{build}_{chrom}"]
+    sequences = [pull_sequence_id(a, seqrepo) for a in aliases]
+    sequence_id = next((s for s in sequences if s != "Unknown"), "Unknown")
     if sequence_id == "Unknown":
         return sequence_id
 

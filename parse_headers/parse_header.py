@@ -4,14 +4,17 @@ import os
 
 import cyvcf2
 
-from shared import data_types, parse_annotation_headers, persist
+from shared import data_types, iceberg_persist, parse_annotation_headers
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
 
 def parse_vcf_headers(
-    vcf_file_key: str, vcf: cyvcf2.VCF, persist_fn: persist.PersistFn, build: str
+    vcf_file_key: str,
+    vcf: cyvcf2.VCF,
+    persist_fn: iceberg_persist.PersistFn,
+    build: str,
 ) -> list[data_types.SampleShell]:
     vcf_type = parse_annotation_headers.parse_vcf_type(vcf)
     samples = _process_all_samples(vcf_file_key, vcf, vcf_type, build)

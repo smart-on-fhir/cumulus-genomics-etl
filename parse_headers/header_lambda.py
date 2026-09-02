@@ -5,7 +5,7 @@ import os
 import boto3
 import parse_header
 
-from shared import constants, persist, s3_utils
+from shared import constants, pq_persist, s3_utils
 
 s3 = boto3.client("s3", use_ssl=False)
 sqs = boto3.client("sqs")
@@ -48,9 +48,8 @@ def lambda_handler(event, context):
     tmp_dir = "/tmp/vcf_processing"
     os.makedirs(tmp_dir, exist_ok=True)
     logger.info(f"Creating Database object for destination bucket {destination_bucket}")
-    db = persist.Database(destination_bucket, s3, tmp_dir)
     samples = parse_header.parse_vcf_headers(
-        vcf_file_key, vcf, db.write_to_s3, vcf_build
+        vcf_file_key, vcf, pq_persist.write_to_local_pq, vcf_build
     )
     vcf.close()
     sample_ids = [

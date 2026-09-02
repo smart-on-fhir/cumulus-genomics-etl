@@ -226,11 +226,13 @@ Resources:
 
   DispatcherLambda:
     Type: AWS::Serverless::Function
+    Metadata:
+      DockerTag: dispatch-latest
+      DockerContext: ../
+      Dockerfile: dispatch/Dockerfile
     Properties:
       FunctionName: !Sub '${ProjectName}-${Environment}-dispatcher'
-      Runtime: python3.14
-      Handler: dispatch_lambda.lambda_handler
-      CodeUri: ../dispatch
+      PackageType: Image
       Policies:
         - AWSLambdaBasicExecutionRole
         - Statement:
@@ -247,10 +249,37 @@ Resources:
               Resource:
                 - !GetAtt VcfHeaderQueue.Arn
                 - !GetAtt VcfChunkQueue.Arn
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+                - s3:AbortMultipartUpload
+              Resource:
+                - !Sub '${AthenaGenomicsBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - glue:CreateDatabase
+                - glue:GetDatabase
+                - glue:CreateTable
+                - glue:GetTable
+                - glue:UpdateTable
+                - glue:DeleteTable
+                - glue:GetPartitions
+                - glue:GetPartition
+                - glue:BatchGetPartition
+                - glue:CreatePartition
+                - glue:UpdatePartition
+                - glue:DeletePartition
+              Resource:
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
       Timeout: 900
-      MemorySize: 512
+      MemorySize: 1000
       Environment:
         Variables:
+          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
           VCF_DATA_BUCKET: !Ref VcfDataBucket
           VCF_HEADER_QUEUE_URL: !Ref VcfHeaderQueue
           VCF_SEGMENT_QUEUE_URL: !Ref VcfChunkQueue
@@ -384,24 +413,6 @@ Resources:
                 - s3:PutObject
               Resource:
                 - !Sub '${AthenaGenomicsBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - glue:CreateDatabase
-                - glue:GetDatabase
-                - glue:CreateTable
-                - glue:GetTable
-                - glue:UpdateTable
-                - glue:DeleteTable
-                - glue:GetPartitions
-                - glue:GetPartition
-                - glue:BatchGetPartition
-                - glue:CreatePartition
-                - glue:UpdatePartition
-                - glue:DeletePartition
-              Resource:
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
       Timeout: 900
       MemorySize: 10240
       Environment:
@@ -529,24 +540,6 @@ Resources:
                 - s3:PutObject
               Resource:
                 - !Sub '${AthenaGenomicsBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - glue:CreateDatabase
-                - glue:GetDatabase
-                - glue:CreateTable
-                - glue:GetTable
-                - glue:UpdateTable
-                - glue:DeleteTable
-                - glue:GetPartitions
-                - glue:GetPartition
-                - glue:BatchGetPartition
-                - glue:CreatePartition
-                - glue:UpdatePartition
-                - glue:DeletePartition
-              Resource:
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
       Timeout: 900
       MemorySize: 1024
       Environment:
@@ -597,6 +590,73 @@ Resources:
         Project: !Ref ProjectName
         Environment: !Ref Environment
         ManagedBy: CloudFormation
+
+  IcebergProcessorLambda:
+    Type: AWS::Serverless::Function
+    Metadata:
+      DockerTag: iceberg-processor-latest
+      DockerContext: ../
+      Dockerfile: iceberg_processor/Dockerfile
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-iceberg-processor'
+      PackageType: Image
+      ReservedConcurrentExecutions: 1
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:ListBucket
+                - s3:GetBucketLocation
+              Resource:
+                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+                - s3:AbortMultipartUpload
+              Resource:
+                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}/*'
+            - Effect: Allow
+              Action:
+                - glue:CreateDatabase
+                - glue:GetDatabase
+                - glue:CreateTable
+                - glue:GetTable
+                - glue:UpdateTable
+                - glue:DeleteTable
+                - glue:GetPartitions
+                - glue:GetPartition
+                - glue:BatchGetPartition
+                - glue:CreatePartition
+                - glue:UpdatePartition
+                - glue:DeletePartition
+              Resource:
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
+      Timeout: 900
+      MemorySize: 1024
+      Environment:
+        Variables:
+          ATHENA_OUTPUT_BUCKET: !Sub '${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
+          VCF_DATA_BUCKET: !Ref VcfDataBucket
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+      Events:
+        S3CreateParquet:
+          Type: S3
+          Properties:
+            Bucket: !Ref AthenaGenomicsBucket
+            Events: s3:ObjectCreated:*
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: suffix
+                    Value: .parquet
 
 Outputs:
   VcfDataBucketName:

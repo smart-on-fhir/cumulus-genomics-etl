@@ -3,20 +3,12 @@ import urllib.parse
 
 import cyvcf2
 
-from shared import constants, data_types, parse_annotation_headers
+from shared import data_types, parse_annotation_headers
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
 default = data_types.AnnotationInfo("my_default_vcf", "0", "__", "1", "String")
-
-
-def get_gene(variant: cyvcf2.Variant, key: str) -> str:
-    gene = variant.INFO.get(key)
-    if gene is None:
-        logger.warning(f"Gene not found for variant {variant.CHROM}:{variant.POS}")
-        return constants.UNKNOWN
-    return gene
 
 
 def process_annotations(
@@ -28,15 +20,15 @@ def process_annotations(
     # some annotations are relevant to other parts of the ETL, namely VRS ID and gene
     # we return those
     annotations_to_return: list[str],
-) -> tuple[None | data_types.Annotation, ...]:
-    to_return: list[None | data_types.Annotation] = [None] * len(annotations_to_return)
+) -> dict[str, None | data_types.Annotation]:
+    to_return: dict[str, None | data_types.Annotation] = {}
     for ann in variant.INFO:
         annotations = extract_annotations(vrs_id, ann, meta, sub_meta)
         for a in annotations:
             batch.annotations.add_annotation(a)
             if a.key in annotations_to_return:
-                to_return[annotations_to_return.index(a.key)] = a
-    return tuple(to_return)
+                to_return[a.key] = a
+    return to_return
 
 
 def extract_annotations(

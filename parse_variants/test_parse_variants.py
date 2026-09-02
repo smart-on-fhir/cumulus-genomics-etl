@@ -3,7 +3,7 @@ import unittest
 import cyvcf2
 import parse_variant
 
-from shared import constants, data_types, persist
+from shared import constants, data_types, iceberg_persist
 from vrs_src import vrs
 
 
@@ -18,7 +18,7 @@ def create_persist_fn(
     variants: data_types.ParsedVariantList,
     sample_variants: data_types.SampleVariantList,
     annotations: data_types.AnnotationList,
-) -> persist.PersistFn:
+) -> iceberg_persist.PersistFn:
     def persist_fn(
         add_from: data_types.SchemaBackedDataObject, range_str: str, vcf_name: str
     ):
@@ -56,6 +56,7 @@ class Processing(unittest.TestCase):
         )
         vcf = cyvcf2.VCF("test_data/snapper_headers.vcf.gz")
 
+        parse_variant.SEQ_REPO_DIR = "test_data/seqrepo_test_db"
         vrs_id_fn = lambda variant, _, __: vrs.get_vrs_id(variant, "IHL_VRS")
         parse_variant.parse_variants(
             file_name="test_multi_sample.vcf",
@@ -92,6 +93,7 @@ class Processing(unittest.TestCase):
         vcf_name = "test_multi_sample.vcf"
         range_str = ""
         vcf = cyvcf2.VCF("test_data/test_multi_sample.vcf.gz")
+        parse_variant.SEQ_REPO_DIR = "test_data/seqrepo_test_db"
         parse_variant.parse_variants(
             file_name="test_multi_sample.vcf",
             persist_fn=persist_fn,
@@ -156,6 +158,7 @@ class Processing(unittest.TestCase):
             sample_variants,
             annotations,
         )
+        parse_variant.SEQ_REPO_DIR = "test_data/seqrepo_test_db"
         vcf_name = "test_no_coverage.vcf.gz"
         range_str = ""
         vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
@@ -216,6 +219,7 @@ class Processing(unittest.TestCase):
         vcf_name = "test_no_sample.vcf.gz"
         range_str = ""
         vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
+        parse_variant.SEQ_REPO_DIR = "test_data/seqrepo_test_db"
         parse_variant.parse_variants(
             file_name=vcf_name,
             persist_fn=persist_fn,

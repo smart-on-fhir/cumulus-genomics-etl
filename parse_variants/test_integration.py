@@ -5,7 +5,7 @@ import cyvcf2
 import parse_variant
 import test_parse_variants
 
-from shared import constants, data_types, persist
+from shared import constants, data_types, iceberg_persist
 from vrs_src import vrs
 
 
@@ -18,6 +18,7 @@ class Persistence(unittest.TestCase):
             variants, sample_variants, annotations
         )
         vcf = cyvcf2.VCF("test_data/test_integration.vcf.gz")
+        parse_variant.SEQ_REPO_DIR = "test_data/seqrepo_test_db"
         parse_variant.parse_variants(
             file_name="test_data/test_integration.vcf",
             persist_fn=persist_fn,
@@ -28,10 +29,12 @@ class Persistence(unittest.TestCase):
             build="GRCh38",
         )
         with tempfile.TemporaryDirectory() as tmpdir:
-            db = persist.Database("fake_bucket", None, tmpdir)
-            db.write_to_fs(variants, "chr1:1:9999", "test_integration.vcf")
-            db.write_to_fs(sample_variants, "chr1:1:9999", "test_integration.vcf")
-            db.write_to_fs(annotations, "chr1:1:9999", "test_integration.vcf")
+            db = iceberg_persist.Database("fake_bucket", None, tmpdir)
+            db.write_to_fs_iceberg(variants, "chr1:1:9999", "test_integration.vcf")
+            db.write_to_fs_iceberg(
+                sample_variants, "chr1:1:9999", "test_integration.vcf"
+            )
+            db.write_to_fs_iceberg(annotations, "chr1:1:9999", "test_integration.vcf")
             catalog = db.catalog
             assert catalog is not None
 

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os
@@ -6,7 +7,7 @@ import boto3
 import cyvcf2
 import file_chunker
 
-from shared import constants
+from shared import constants, data_types, iceberg_persist
 
 s3 = boto3.client("s3", use_ssl=False)
 sqs = boto3.client("sqs")
@@ -39,6 +40,26 @@ def _async_dispatch_parse(
     sqs.send_message(QueueUrl=queue_url, MessageBody=json.dumps(body))
 
 
+async def clear_all_tables(vcf: str, bucket: str):
+    logger.info(f"Kicking off background task to reset tables for vcf {vcf}")
+    tables = [
+        data_types.SampleList([]),
+        data_types.AnnotationInfoList(),
+        data_types.ParsedVariantList(),
+        data_types.SampleVariantList(),
+        data_types.AnnotationList(),
+        data_types.VCFList([], [], [], []),
+    ]
+    db = iceberg_persist.Database(bucket, s3, "/tmp/")
+
+    tasks = [
+        asyncio.to_thread(db.clear_s3_iceberg_table_for_vcf, table, vcf)
+        for table in tables
+    ]
+    await asyncio.gather(*tasks)
+    logger.info("All tables reset.")
+
+
 def lambda_handler(event, context):
     vcf_build = event.get(constants.VCF_BUILD, "GRCh38")
     vrs_id_column = event.get(constants.VCF_VRS_COLUMN, constants.UNKNOWN)
@@ -53,6 +74,7 @@ def lambda_handler(event, context):
         )
     source_key = event.get("source_key")
     source_bucket = event.get("source_bucket")
+    athena_data_bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
     header_queue_url = os.environ.get("VCF_HEADER_QUEUE_URL")
     segment_queue_url = os.environ.get("VCF_SEGMENT_QUEUE_URL")
     chunk_size_mb = int(os.environ.get("CHUNK_SIZE_MB", "25"))
@@ -68,10 +90,38 @@ def lambda_handler(event, context):
     if not segment_queue_url:
         logger.error("No segment queue URL provided in environment variables.")
         return {"status_code": 500, "message": "No segment queue URL configured."}
+    if not athena_data_bucket:
+        logger.error("No athena data bucket provided in environment variables.")
+        return {"status_code": 500, "message": "No segment queue URL configured."}
 
+    return run_dispatch(
+        chunk_size_mb,
+        gene_column,
+        header_queue_url,
+        segment_queue_url,
+        source_bucket,
+        source_key,
+        vcf_build,
+        vrs_id_column,
+        athena_data_bucket,
+    )
+
+
+async def run_dispatch(
+    chunk_size_mb: int,
+    gene_column,
+    header_queue_url: str,
+    segment_queue_url: str,
+    source_bucket: str,
+    source_key: str,
+    vcf_build: str,
+    vrs_id_column: str,
+    athena_data_bucket: str,
+) -> dict[str, int | list[str]]:
     logger.info(
         f"Starting chunking into {chunk_size_mb} MB chunks and dispatching. Key = {source_key} Bucket = {source_bucket}"
     )
+    cleanup_task = asyncio.create_task(clear_all_tables(source_key, athena_data_bucket))
     logger.info("Downloading tbi...")
     local_tbi = "/tmp/file.vcf.gz.tbi"
     s3.download_file(source_bucket, source_key + ".tbi", local_tbi)
@@ -113,6 +163,8 @@ def lambda_handler(event, context):
         vrs_id_column,
         gene_column,
     )
+    logger.info("Waiting for DB cleanup to finish...")
+    await cleanup_task
     return {
         "status_code": 200,
         "message": ranges,

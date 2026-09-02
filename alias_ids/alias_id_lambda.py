@@ -6,7 +6,7 @@ import os
 
 import boto3
 
-from shared import constants, data_types, persist
+from shared import constants, data_types, iceberg_persist
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -14,7 +14,7 @@ s3 = boto3.client("s3")
 
 destination_bucket = os.environ.get("ATHENA_OUTPUT_BUCKET", "NO_BUCKET")
 local_destination = os.environ.get("LOCAL_OUTPUT_DIR", "NO_DIR")
-database = persist.Database(destination_bucket, s3, local_destination)
+database = iceberg_persist.Database(destination_bucket, s3, local_destination)
 
 
 def lambda_handler(event, context):
@@ -32,11 +32,11 @@ def lambda_handler(event, context):
     )
 
     if destination_bucket == "NO_BUCKET":
-        database.write_to_fs(sample_aliases, "", "", True)
-        database.write_to_fs(mrn_aliases, "", "", True)
+        database.write_to_fs_iceberg(sample_aliases, "", "")
+        database.write_to_fs_iceberg(mrn_aliases, "", "")
     else:
-        database.write_to_s3(sample_aliases, "", "", True)
-        database.write_to_s3(mrn_aliases, "", "", True)
+        database.write_to_s3_iceberg(sample_aliases, "", "")
+        database.write_to_s3_iceberg(mrn_aliases, "", "")
 
     return {
         "statusCode": 200,

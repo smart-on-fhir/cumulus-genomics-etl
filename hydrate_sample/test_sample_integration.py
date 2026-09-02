@@ -1,15 +1,16 @@
+import io
 import json
 import tempfile
 from pathlib import Path
 
 import boto3
 import moto
+import pyarrow.parquet as pq
 import sample_lambda
 from moto.moto_server import threaded_moto_server
-from pyiceberg.catalog import glue
 from sample_query import _create_sample_shell
 
-from shared import constants, data_types, persist
+from shared import constants, data_types, iceberg_persist
 
 
 def test_persist_samples():
@@ -21,8 +22,8 @@ def test_persist_samples():
         shell["_run_id"] = "my_vcf"
         shell["_batch_number"] = 1
         sample = data_types.SampleList([shell])
-        db = persist.Database("", None, tmp)
-        db.write_to_fs(sample, "", "my_vcf")
+        db = iceberg_persist.Database("", None, tmp)
+        db.write_to_fs_iceberg(sample, "", "my_vcf")
         if db.catalog is None:
             assert False, "Catalog is None, cannot load table"
         table = db.catalog.load_table("default.sample")
@@ -35,23 +36,6 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch):
     server = threaded_moto_server.ThreadedMotoServer(ip_address="127.0.0.1", port=5002)
     server.start()
     endpoint = "http://127.0.0.1:5002"
-    databases = []
-
-    class MotoDatabase(persist.Database):
-        def __init__(self, bucket, s3, file_system_prefix):
-            super().__init__(bucket, s3, file_system_prefix)
-            self.catalog = glue.GlueCatalog(
-                "test_catalog",
-                warehouse=f"s3://{bucket}/warehouse",
-                **{
-                    "s3.endpoint": endpoint,
-                    "s3.region": "us-east-1",
-                    "s3.asynchronous": "false",
-                    "py-io-impl": "pyiceberg.io.pyarrow.PyArrowFileIO",
-                },
-            )
-            self.catalog.create_namespace_if_not_exists("default")
-            databases.append(self)
 
     try:
         with moto.mock_aws():
@@ -76,7 +60,11 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch):
             monkeypatch.setenv("MRN_MAPPING_CSV_PATH", sample_mapping_key)
             monkeypatch.setenv("MAPPING_BUCKET", mapping_bucket)
             monkeypatch.setattr(sample_lambda, "s3", s3)
-            monkeypatch.setattr(sample_lambda.persist, "Database", MotoDatabase)
+            monkeypatch.setattr(sample_lambda.pq_persist, "bucket", athena_bucket)
+            monkeypatch.setattr(sample_lambda.pq_persist, "s3", s3)
+            monkeypatch.setattr(
+                sample_lambda.pq_persist, "uuid_gen", lambda: "test-uuid"
+            )
 
             event = {
                 "Records": [
@@ -93,16 +81,14 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch):
                 ]
             }
             sample_lambda.lambda_handler(event, None)
-
-            assert len(databases) == 1
-            rows = (
-                databases[0]
-                .catalog.load_table("default.sample")
-                .scan()
-                .to_arrow()
-                .to_pylist()
+            sample_pq = s3.get_object(
+                Bucket=athena_bucket,
+                Key=f"{constants.S3_STAGING_PREFIX}/sample/test-uuid.parquet",
             )
-            assert sorted(rows, key=lambda row: row["identifier"][0]["value"]) == [
+            parquet_bytes = sample_pq["Body"].read()
+
+            actual_rows = pq.read_table(io.BytesIO(parquet_bytes)).to_pylist()
+            assert actual_rows == [
                 {
                     "resourceType": "Specimen",
                     "status": "available",

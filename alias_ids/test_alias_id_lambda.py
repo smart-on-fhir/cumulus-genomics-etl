@@ -8,7 +8,7 @@ from moto.moto_server import threaded_moto_server
 from pyiceberg.catalog import glue
 
 from alias_ids import alias_id_lambda
-from shared import constants, persist
+from shared import constants, iceberg_persist
 
 MOTO_SERVER_IP = "127.0.0.1"
 MOTO_SERVER_PORT = 5001
@@ -44,7 +44,7 @@ def test_does_not_overwrite():
             endpoint_url=f"http://{MOTO_SERVER_IP}:{MOTO_SERVER_PORT}",
         )
         s3.create_bucket(Bucket="fake_bucket")
-        db = persist.Database("fake_bucket", s3, "/tmp/")
+        db = iceberg_persist.Database("fake_bucket", s3, "/tmp/")
         db.catalog = glue.GlueCatalog(
             "test_catalog",
             warehouse="s3://fake_bucket/warehouse",
@@ -94,7 +94,8 @@ def test_persists_aliases():
 
     assert result == {"statusCode": 200, "sample_aliases": 1, "mrn_aliases": 2}
     sample_aliases, mrn_aliases = [
-        call.args[0] for call in alias_id_lambda.database.write_to_s3.call_args_list
+        call.args[0]
+        for call in alias_id_lambda.database.write_to_s3_iceberg.call_args_list
     ]
     assert sample_aliases.to_tuple("unused", "unused") == (["sample-1"], ["alpha"])
     assert mrn_aliases.to_tuple("unused", "unused") == (

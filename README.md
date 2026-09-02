@@ -15,6 +15,8 @@ We try to accept as many different VCF formats as we possibly can. Here are our 
 - File formats: `vcf.gz` with a corrosponding `vcf.gz.tbi`
 - Required annotations:
     - `IHL_VRS`: the VRS ID for the variant. [Official documentation](https://www.ga4gh.org/product/variation-representation/)
+    - If you do not have VRS annotations present in your VCFs, we have a preprocessing script that can append them for you
+    [documentation](./preprocessing/README.md)
 - Recommended annotations:
     - `IHL_GENE`: the gene or genes for the variant. If you don't include this, you will not be able to query for specific genes.
 

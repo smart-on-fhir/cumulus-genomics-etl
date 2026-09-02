@@ -4,8 +4,9 @@ import os
 import boto3
 import cyvcf2
 import parse_annotation
+from biocommons import seqrepo
 
-from shared import constants, data_types, parse_annotation_headers, persist
+from shared import constants, data_types, iceberg_persist, parse_annotation_headers
 from vrs_src import vrs
 
 s3 = boto3.client("s3")
@@ -24,7 +25,7 @@ def parse_variants(
     file_name: str,
     vcf: cyvcf2.VCF,
     range_str: str,
-    persist_fn: persist.PersistFn,
+    persist_fn: iceberg_persist.PersistFn,
     # VRS ID is a universal identifier for a variant.
     # You can read about it here: https://www.ga4gh.org/product/variation-representation/
     # tl;dr: it's a hash of the coordinates and reference genome
@@ -38,6 +39,7 @@ def parse_variants(
     headers = parse_annotation_headers.parse_annotation_headers(vcf)
     meta = parse_annotation_headers.create_annotation_meta_map(headers)
     sub_meta = parse_annotation_headers.create_sub_annotation_meta_map(headers)
+    sr = seqrepo.SeqRepo(SEQ_REPO_DIR)
 
     variant: cyvcf2.Variant
     batch = data_types.Batch()
@@ -47,10 +49,13 @@ def parse_variants(
         if i % CHUNK_SIZE == 0:
             chunk_no = int(i / CHUNK_SIZE)
             _persist_batch(
-                persist_fn, batch, range_str + "_" + str(chunk_no), file_name
+                persist_fn,
+                batch,
+                range_str + "_" + str(chunk_no),
+                file_name,
             )
             batch = data_types.Batch()
-        vrs_id = vrs_id_fn(variant, build, SEQ_REPO_DIR)
+        vrs_id = vrs_id_fn(variant, build, sr)
         if vcf_type == "sample":
             _process_multi_sample_variant(
                 variant, vcf, batch, meta, sub_meta, vrs_id, gene_column
@@ -70,7 +75,10 @@ def parse_variants(
 
 
 def _persist_batch(
-    persist_fn: persist.PersistFn, batch: data_types.Batch, range_str: str, vcf: str
+    persist_fn: iceberg_persist.PersistFn,
+    batch: data_types.Batch,
+    range_str: str,
+    vcf: str,
 ):
     logger.info("Persisting variants")
     persist_fn(batch.parsed_variants, range_str, vcf)
@@ -100,7 +108,7 @@ def _process_multi_sample_variant(
         selected_annotations = parse_annotation.process_annotations(
             variant, vrs_id, batch, meta, sub_meta, [gene_col]
         )
-        gene = safe_get_gene(selected_annotations)
+        gene = safe_get_annotation_str(selected_annotations, gene_col)
         proc_variant = (
             variant.CHROM,
             variant.POS,
@@ -114,11 +122,14 @@ def _process_multi_sample_variant(
         logger.warning(f"Found no variants for row {vrs_id}")
 
 
-def safe_get_gene(
-    selected_annotations: tuple[data_types.Annotation | None, ...],
+def safe_get_annotation_str(
+    selected_annotations: dict[str, data_types.Annotation | None], key: str
 ) -> str:
-    if selected_annotations[0] and selected_annotations[0] is not None:
-        return str(selected_annotations[0].val_str)
+    if key in selected_annotations and selected_annotations[key] is not None:
+        values = selected_annotations[key].val_arr_str + [
+            selected_annotations[key].val_str
+        ]
+        return ", ".join([v for v in values if v is not None])
     else:
         logger.warning("Gene annotation not found")
         return constants.UNKNOWN
@@ -166,7 +177,7 @@ def _process_implicit_sample_variant(
         selected_annotations = parse_annotation.process_annotations(
             variant, vrs_id, batch, meta, sub_meta, [gene_col]
         )
-        gene = safe_get_gene(selected_annotations)
+        gene = safe_get_annotation_str(selected_annotations, gene_col)
         proc_variant = (
             variant.CHROM,
             variant.POS,

@@ -4,7 +4,7 @@ from typing import cast
 import cyvcf2
 
 from parse_headers import parse_header
-from shared import data_types, persist
+from shared import data_types, iceberg_persist
 
 
 def create_persist_fn(
@@ -12,7 +12,7 @@ def create_persist_fn(
     range_str: str,
     annotation_infos: data_types.AnnotationInfoList,
     vcf: data_types.VCFList,
-) -> persist.PersistFn:
+) -> iceberg_persist.PersistFn:
     def persist_fn(add_from: data_types.SchemaBackedDataObject, _: str, __: str):
         table_to_extend: data_types.SchemaBackedDataObject
         table = add_from.table_name()

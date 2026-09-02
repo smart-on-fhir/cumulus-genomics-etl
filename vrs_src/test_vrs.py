@@ -45,7 +45,7 @@ def test_marshall_records_rejects_invalid_messages(variant):
     actual_vrs = vrs.calculate_vrs_id(
         variant=cy_variant,
         build=variant["build"],
-        seqrepo_dir="./test_data/seqrepo_test_db",
+        seqrepo="./test_data/seqrepo_test_db",
     )
     assert actual_vrs == variant["expected_vrs"]
 
