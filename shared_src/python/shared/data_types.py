@@ -405,6 +405,9 @@ class SchemaBackedDataDict:
     def partition_spec(self) -> partitioning.PartitionSpec:
         raise NotImplementedError("Must implement partition_spec method")
 
+    def clear_table_fields(self) -> str:
+        return constants.SHARED_COLUMNS_RUN_ID
+
     def overwrite_filter_fields(self) -> list[str]:
         return [constants.SHARED_COLUMNS_RUN_ID, constants.SHARED_COLUMNS_CHUNK_ID]
 
@@ -428,6 +431,9 @@ class SampleList(SchemaBackedDataDict):
     def overwrite_filter_fields(self) -> list[str]:
         return ["_run_id", "_batch_number"]
 
+    def clear_table_fields(self) -> str:
+        return "_run_id"
+
 
 class SchemaBackedDataObject:
     def table_name(self) -> str:
@@ -439,13 +445,16 @@ class SchemaBackedDataObject:
     def partition_spec(self) -> partitioning.PartitionSpec:
         raise NotImplementedError("Must implement partition_spec method")
 
+    def clear_table_fields(self) -> str:
+        return constants.SHARED_COLUMNS_RUN_ID
+
     def overwrite_filter_fields(self) -> list[str]:
         return [constants.SHARED_COLUMNS_RUN_ID, constants.SHARED_COLUMNS_CHUNK_ID]
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         raise NotImplementedError("Must implement to_tuple method")
 
-    def add_row(self, row):
+    def add_row(self, row: tuple):
         raise NotImplementedError("Must implement add_row method")
 
     def __len__(self) -> int:
@@ -648,6 +657,9 @@ class SampleVariantList(SchemaBackedDataObject):
     def partition_spec(self) -> partitioning.PartitionSpec:
         return sample_variant_partitions
 
+    def clear_table_fields(self) -> str:
+        return "_run_id"
+
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
             self.vrs_ids,
@@ -789,3 +801,25 @@ class SampleShell:
             and self.build == other.build
             and self.vcf == other.vcf
         )
+
+
+class TableDNE(Exception):
+    pass
+
+
+def from_table_name(table_name: str) -> PADataType:
+    match table_name:
+        case "vcf":
+            return VCFList([], [], [], [])
+        case "annotation":
+            return AnnotationList()
+        case "sample_variant":
+            return SampleVariantList()
+        case "variant":
+            return ParsedVariantList()
+        case "annotation_info":
+            return AnnotationInfoList()
+        case "sample":
+            return SampleList([])
+        case _:
+            raise TableDNE(table_name)

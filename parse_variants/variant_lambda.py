@@ -8,7 +8,7 @@ import cyvcf2
 import parse_variant
 from botocore import exceptions
 
-from shared import constants, persist, s3_utils
+from shared import constants, iceberg_persist, pq_persist, s3_utils
 from vrs_src import vrs
 
 s3 = boto3.client("s3", use_ssl=False)
@@ -72,14 +72,13 @@ def lambda_handler(event, context):
     tmp_dir = "/tmp/vcf_processing"
     os.makedirs(tmp_dir, exist_ok=True)
     logger.info(
-        f"Creating persist.Database object for destination bucket {destination_bucket}"
+        f"Creating iceberg_persist.Database object for destination bucket {destination_bucket}"
     )
-    db = persist.Database(destination_bucket, s3, tmp_dir)
     process_from_dir(
         vcf_file_key,
         vcf,
         range_str,
-        db.write_to_s3,
+        pq_persist.write_to_local_pq,
         vrs_id_column,
         gene_column,
         vcf_build,
@@ -94,7 +93,7 @@ def process_from_dir(
     key: str,
     vcf: cyvcf2.VCF,
     range_str: str,
-    persist_fn: persist.PersistFn,
+    persist_fn: iceberg_persist.PersistFn,
     vrs_id_column: str,
     gene_column: str,
     build: str,

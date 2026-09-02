@@ -6,7 +6,7 @@ import boto3
 import deidentify
 import sample_query
 
-from shared import constants, persist
+from shared import constants, pq_persist
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -61,8 +61,7 @@ def lambda_handler(event, context):
     logger.info(f"Parsed {len(sample_ids)} sample/vcf pairs to hydrate")
     logger.info("Hydrating sample data")
     full_samples = sample_query.hydrate_samples(sample_data, batch_num)
-    db = persist.Database(destination_bucket, s3, "/tmp/samples")
-    db.write_to_s3(full_samples, "sample", vcf)
+    pq_persist.write_to_s3_pq(full_samples, vcf, "sample")
     logger.info("Writing samples to local parquet")
 
 
