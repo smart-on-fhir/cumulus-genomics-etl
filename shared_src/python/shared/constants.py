@@ -7,6 +7,7 @@ VCF_RANGE = "range"
 VCF_BUILD = "vcf_build"
 VCF_VRS_COLUMN = "vrs_id_column"
 VCF_GENE_COLUMN = "gene_column"
+ATHENA_OUTPUT_BUCKET = "ATHENA_OUTPUT_BUCKET"
 
 UNKNOWN = "UNKNOWN"
 

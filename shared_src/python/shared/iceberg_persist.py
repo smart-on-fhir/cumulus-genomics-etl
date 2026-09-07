@@ -28,6 +28,25 @@ class Database:
         self.iceberg_tables: dict[str, table.Table] = {}
         self.catalog: catalog.MetastoreCatalog | None = None
 
+    def _glue_catalog_kwargs(self) -> dict[str, str]:
+        kwargs: dict[str, str] = {
+            "commit.retry.num-retries": "10",
+            "py-io-impl": "pyiceberg.io.pyarrow.PyArrowFileIO",
+        }
+        if self.s3 is None:
+            return kwargs
+
+        endpoint_url = getattr(self.s3.meta, "endpoint_url", None)
+        if endpoint_url:
+            kwargs["s3.endpoint"] = endpoint_url
+
+        region_name = getattr(self.s3.meta, "region_name", None)
+        if region_name:
+            kwargs["s3.region"] = region_name
+
+        kwargs["s3.asynchronous"] = "false"
+        return kwargs
+
     def clear_local_iceberg_table_for_vcf(
         self, table_data: data_types.PADataType, vcf: str
     ):
@@ -47,7 +66,9 @@ class Database:
         self.clear_iceberg_table_for_vcf(table, vcf, table_data.clear_table_fields())
 
     def clear_iceberg_table_for_vcf(self, ice_table: table.Table, vcf: str, field: str):
-        empty_arrow_table = pa.Table.from_batches([], schema=ice_table.schema())
+        empty_arrow_table = pa.Table.from_batches(
+            [], schema=ice_table.schema().as_arrow()
+        )
         ice_table.overwrite(
             empty_arrow_table,
             overwrite_filter=f"{field} = '{vcf}'",
@@ -101,10 +122,7 @@ class Database:
             self.catalog = glue.GlueCatalog(
                 "s3_catalog",
                 warehouse=s3_warehouse_path,
-                **{
-                    "commit.retry.num-retries": "10",
-                    "py-io-impl": "pyiceberg.io.pyarrow.PyArrowFileIO",
-                },
+                **self._glue_catalog_kwargs(),
             )
             self.catalog.create_namespace_if_not_exists("default")
 
