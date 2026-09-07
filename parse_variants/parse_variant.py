@@ -17,7 +17,7 @@ logger.setLevel("INFO")
 # Larger sizes = OOM
 # Smaller sizes = less efficient IO
 # If we encounter more monster VCFs, this might need to become configurable
-CHUNK_SIZE = 700
+CHUNK_SIZE = int(os.environ.get("CHUNK_SIZE_ROWS", "700"))
 SEQ_REPO_DIR = os.environ.get("SEQ_REPO_DIR", "./vrs_src/seqrepo/master/")
 
 

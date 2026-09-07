@@ -73,6 +73,9 @@ Resources:
         RestrictPublicBuckets: true
       VersioningConfiguration:
         Status: Enabled
+      NotificationConfiguration:
+        EventBridgeConfiguration:
+          EventBridgeEnabled: true
       Tags:
         - Key: Project
           Value: !Ref ProjectName
@@ -413,10 +416,37 @@ Resources:
                 - s3:PutObject
               Resource:
                 - !Sub '${AthenaGenomicsBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+                - s3:AbortMultipartUpload
+              Resource:
+                - !Sub '${AthenaGenomicsBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - glue:CreateDatabase
+                - glue:GetDatabase
+                - glue:CreateTable
+                - glue:GetTable
+                - glue:UpdateTable
+                - glue:DeleteTable
+                - glue:GetPartitions
+                - glue:GetPartition
+                - glue:BatchGetPartition
+                - glue:CreatePartition
+                - glue:UpdatePartition
+                - glue:DeletePartition
+              Resource:
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
       Timeout: 900
       MemorySize: 10240
       Environment:
         Variables:
+          CHUNK_SIZE_ROWS: '1500'
           VCF_DATA_BUCKET: !Ref VcfDataBucket
           ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
       Events:
@@ -540,6 +570,24 @@ Resources:
                 - s3:PutObject
               Resource:
                 - !Sub '${AthenaGenomicsBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - glue:CreateDatabase
+                - glue:GetDatabase
+                - glue:CreateTable
+                - glue:GetTable
+                - glue:UpdateTable
+                - glue:DeleteTable
+                - glue:GetPartitions
+                - glue:GetPartition
+                - glue:BatchGetPartition
+                - glue:CreatePartition
+                - glue:UpdatePartition
+                - glue:DeletePartition
+              Resource:
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
       Timeout: 900
       MemorySize: 1024
       Environment:
@@ -547,7 +595,7 @@ Resources:
           VCF_DATA_BUCKET: !Ref VcfDataBucket
           ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
           ATHENA_MAPPING_CSV_PATH: mrn_to_anon_id.csv.gz
-          MRN_MAPPING_CSV_PATH: mrn_to_sample_id.csv.gz
+          MRN_MAPPING_CSV_PATH: mrn_to_sample_id.csv
           MAPPING_BUCKET: !Ref SampleMappingBucket
       Events:
         SampleQueue:
@@ -585,7 +633,7 @@ Resources:
       MemorySize: 5120
       Environment:
         Variables:
-          ATHENA_GENOMICS_BUCKET: !Ref AthenaGenomicsBucket
+          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
       Tags:
         Project: !Ref ProjectName
         Environment: !Ref Environment
@@ -640,6 +688,8 @@ Resources:
       MemorySize: 1024
       Environment:
         Variables:
+          ATHENA_GENOMICS_WAREHOUSE: !Sub 's3://{ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}/warehouse'
+          ATHENA_GENOMICS_NAMESPACE: 'default'
           ATHENA_OUTPUT_BUCKET: !Sub '${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
           VCF_DATA_BUCKET: !Ref VcfDataBucket
       Tags:
@@ -647,16 +697,21 @@ Resources:
         Environment: !Ref Environment
         ManagedBy: CloudFormation
       Events:
-        S3CreateParquet:
-          Type: S3
+        S3CreateStagingParquet:
+          Type: EventBridgeRule
           Properties:
-            Bucket: !Ref AthenaGenomicsBucket
-            Events: s3:ObjectCreated:*
-            Filter:
-              S3Key:
-                Rules:
-                  - Name: suffix
-                    Value: .parquet
+            Pattern:
+              source:
+                - aws.s3
+              detail-type:
+                - 'Object Created'
+              detail:
+                bucket:
+                  name:
+                    - !Ref AthenaGenomicsBucket
+                object:
+                  key:
+                    - wildcard: staging/*.parquet
 
 Outputs:
   VcfDataBucketName:

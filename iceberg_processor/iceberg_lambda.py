@@ -23,7 +23,7 @@ def process_object(
     )
 
     # determine which table
-    table_regex = r"(^staging/)([a-z_]+)/(\d+.parquet$)"
+    table_regex = r"(^staging/)([a-z_]+)/(.*.parquet?$)"
     match = re.search(table_regex, key)
     if match:
         table_name = match.group(2)
@@ -75,42 +75,26 @@ def lambda_handler(event: dict, context) -> dict:
             "message": "Missing ATHENA_GENOMICS_NAMESPACE environment variable.",
         }
 
-    records = event.get("Records", [])
-    if not records:
-        logger.warning("No records found in event.")
-        return {"statusCode": 200, "message": "No records to process."}
-
-    db = iceberg_persist.Database(
-        records[0].get("s3", {}).get("bucket", {}).get("name"), s3, "/tmp/"
+    detail = event.get("detail", {})
+    db = iceberg_persist.Database(detail.get("bucket", {}).get("name"), s3, "/tmp/")
+    bucket_name = detail.get("bucket", {}).get("name")
+    raw_key = detail.get("object", {}).get("key")
+    key = urllib.parse.unquote_plus(raw_key)
+    logger.info(
+        f"Received S3 ObjectCreated event for bucket: {bucket_name}, key: {key}"
     )
 
-    processed_count = 0
-    for record in records:
-        s3_info = record.get("s3", {})
-        bucket_name = s3_info.get("bucket", {}).get("name")
-        raw_key = s3_info.get("object", {}).get("key")
+    process_object(
+        db=db,
+        bucket=bucket_name,
+        key=key,
+        warehouse=athena_genomics_warehouse,
+        namespace=athena_genomics_namespace,
+    )
 
-        if not bucket_name or not raw_key:
-            logger.warning(f"Skipping record due to missing bucket or key: {record}")
-            continue
-
-        key = urllib.parse.unquote_plus(raw_key)
-        logger.info(
-            f"Received S3 ObjectCreated event for bucket: {bucket_name}, key: {key}"
-        )
-
-        process_object(
-            db=db,
-            bucket=bucket_name,
-            key=key,
-            warehouse=athena_genomics_warehouse,
-            namespace=athena_genomics_namespace,
-        )
-
-        delete_s3_object(bucket=bucket_name, key=key)
-        processed_count += 1
+    delete_s3_object(bucket=bucket_name, key=key)
 
     return {
         "statusCode": 200,
-        "processed_count": processed_count,
+        "processed_count": 1,
     }

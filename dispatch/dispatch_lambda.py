@@ -169,3 +169,24 @@ async def run_dispatch(
         "status_code": 200,
         "message": ranges,
     }
+
+
+if __name__ == "__main__":
+    key = "/mnt/crdc/crdc_wgs_all.annotated.fixed.vcf.gz"
+    v = cyvcf2.VCF(key)
+    ranges = file_chunker.create_chunk_ranges(
+        107 * 1024 * 1024 * 1024, v, 25 * 1024 * 1024
+    )
+    for r in ranges[:10]:
+        body = {
+            constants.VCF_BUCKET: "cumulus-dev-vcf-data-671580021116",
+            constants.VCF_FILE: "crdc_wgs_all.annotated.fixed.vcf.gz",
+            constants.VCF_INDEX_FILE: "crdc_wgs_all.annotated.fixed.vcf.gz.tbi",
+            constants.VCF_RANGE: r,
+            constants.VCF_BUILD: "GRCh38",
+            constants.VCF_VRS_COLUMN: "IHL_VRS",
+            constants.VCF_GENE_COLUMN: "IHL_GENE",
+        }
+
+        print(json.dumps(body))
+    print(len(ranges))

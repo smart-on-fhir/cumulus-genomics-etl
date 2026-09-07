@@ -49,7 +49,7 @@ def lambda_handler(event, context):
     os.makedirs(tmp_dir, exist_ok=True)
     logger.info(f"Creating Database object for destination bucket {destination_bucket}")
     samples = parse_header.parse_vcf_headers(
-        vcf_file_key, vcf, pq_persist.write_to_local_pq, vcf_build
+        vcf_file_key, vcf, pq_persist.write_to_s3_pq, vcf_build
     )
     vcf.close()
     sample_ids = [

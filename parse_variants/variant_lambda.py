@@ -34,6 +34,7 @@ def lambda_handler(event, context):
     vcf_build = message_body.get(constants.VCF_BUILD)
     vrs_id_column = message_body.get(constants.VCF_VRS_COLUMN)
     gene_column = message_body.get(constants.VCF_GENE_COLUMN)
+
     if (
         vcf_file_key is None
         or vcf_file_bucket is None
@@ -78,7 +79,7 @@ def lambda_handler(event, context):
         vcf_file_key,
         vcf,
         range_str,
-        pq_persist.write_to_local_pq,
+        pq_persist.write_to_s3_pq,
         vrs_id_column,
         gene_column,
         vcf_build,

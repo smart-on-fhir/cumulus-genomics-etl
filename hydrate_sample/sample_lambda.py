@@ -32,8 +32,9 @@ def lambda_handler(event, context):
     else:
         logger.info(f"Destination bucket: {destination_bucket}")
         logger.info(
-            f"Using CSV at s3://{mapping_bucket}/{mrn_mapping_key} to deidentify MRNs"
+            f"Using CSV at s3://{mapping_bucket}/{athena_mapping_key} to deidentify MRNs"
         )
+        logger.info(f"Using CSV at s3://{mapping_bucket}/{mrn_mapping_key} find MRNs")
 
     records = event.get("Records", [])
     logger.info(f"Processing {len(records)} records")
