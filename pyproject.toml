@@ -5,13 +5,16 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "awswrangler[athena]>=3.17.1",
     "biocommons-seqrepo>=0.6.11",
     "boto3~=1.42.53",
     "cyvcf2~=0.32.1",
     "duckdb~=1.4.4",
     "ga4gh-vrs>=2.3.3",
     "moto>=5.2.2",
+    "pandas>=3.0.5",
     "pyarrow~=23.0.1",
+    "pydantic>=2.13.4",
     "pyiceberg[pyarrow,s3fs]>=0.11.1",
     "s3fs>=2026.7.0",
     "sqlalchemy>=2.0.51",

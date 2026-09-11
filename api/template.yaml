@@ -1,0 +1,173 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: 'Variant API for retrieving variant and sample data by VRS ID and sample ID'
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: cumulus
+    Description: Project name for namespacing resources
+    AllowedPattern: '^[a-z0-9\-]+$'
+
+  Environment:
+    Type: String
+    Default: dev
+    Description: Environment name (dev, staging, prod)
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+
+  Database:
+    Type: String
+    Default: default
+    Description: Athena database used by the API
+
+  Workgroup:
+    Type: String
+    Default: primary
+    Description: Athena workgroup used by the API
+
+Resources:
+  VariantApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub '${ProjectName}-${Environment}-variant-api'
+      Cors:
+        AllowOrigin: "'*'"
+        AllowMethods: "'GET,OPTIONS,HEAD,POST,PUT,DELETE'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+      StageName: !Ref Environment
+      EndpointConfiguration:
+        Type: REGIONAL
+
+  VariantApiLambda:
+    Type: AWS::Serverless::Function
+    Metadata:
+      DockerTag: variant-api-latest
+      DockerContext: ../
+      Dockerfile: api/Dockerfile
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-variant-api'
+      PackageType: Image
+      Timeout: 30
+      MemorySize: 512
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:ListBucket
+                - s3:GetBucketLocation
+              Resource:
+                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+                - s3:AbortMultipartUpload
+              Resource:
+                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}/*'
+            - Effect: Allow
+              # Catalog-level actions required by the Glue Iceberg REST endpoint
+              # (used internally by DuckDB's ATTACH ... TYPE ICEBERG, ENDPOINT_TYPE glue).
+              # Without glue:GetCatalog the initial /iceberg/v1/config handshake returns 403.
+              Action:
+                - glue:GetCatalog
+                - glue:GetDatabases
+                - glue:GetTables
+              Resource:
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+            - Effect: Allow
+              Action:
+                - glue:CreateDatabase
+                - glue:GetDatabase
+                - glue:CreateTable
+                - glue:GetTable
+                - glue:UpdateTable
+                - glue:DeleteTable
+                - glue:GetPartitions
+                - glue:GetPartition
+                - glue:BatchGetPartition
+                - glue:CreatePartition
+                - glue:UpdatePartition
+                - glue:DeletePartition
+              Resource:
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/${Database}'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/${Database}/*'
+            - Effect: Allow
+              # Lets the Lambda run/monitor queries against the Athena workgroup.
+              # Adjust the workgroup name below if you're not using "primary".
+              Action:
+                - athena:StartQueryExecution
+                - athena:GetQueryExecution
+                - athena:GetQueryResults
+                - athena:StopQueryExecution
+                - athena:GetWorkGroup
+              Resource:
+                - !Sub 'arn:aws:athena:${AWS::Region}:${AWS::AccountId}:workgroup/${Workgroup}'
+            - Effect: Allow
+              # Athena needs to read/write query results (CSV/metadata) to an S3 location.
+              # Reusing the existing genomics bucket's /athena-results prefix here -
+              # update to match your workgroup's actual output location if different.
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:ListBucket
+              Resource:
+                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
+                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}/athena-results/*'
+      Events:
+        GetVariantByVrsId:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /variant/{vrs_id}
+            Method: GET
+        GetVariantByVrsIdAndSample:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /variant/{vrs_id}/{sample_id}
+            Method: GET
+        GetSample:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /sample/{sample_id}
+            Method: GET
+        GetVcf:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /vcf/{vcf_id}
+            Method: GET
+        GetAnnotationInfo:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /annotation/{annotation_key}
+            Method: GET
+        GetAnnotationByKey:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /annotation/{annotation_key}/{vrs_id}
+            Method: GET
+      Environment:
+        Variables:
+          ENVIRONMENT: !Ref Environment
+          WORKGROUP: !Ref Workgroup
+          GLUE_DATABASE: !Ref Database
+          GLUE_ACCOUNT_ID: !Ref AWS::AccountId
+          GLUE_CATALOG_NAME: glue_catalog
+          OUTPUT_S3_LOCATION: !Sub 's3://${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}/athena-results/'
+          HOME: "/tmp"
+          ATHENA_OUTPUT_BUCKET: !Sub '${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
+
+Outputs:
+  VariantApiUrl:
+    Description: Base URL for the variant API
+    Value: !Sub 'https://${VariantApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}'
