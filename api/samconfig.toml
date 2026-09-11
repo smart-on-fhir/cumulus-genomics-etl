@@ -1,0 +1,14 @@
+version = 0.1
+
+[dev.deploy.parameters]
+stack_name = "cumulus-genomics-dev-api"
+resolve_s3 = true
+s3_prefix = "cumulus-genomics-dev-api"
+profile = "bch-o1-prd-chip-gic-mapping_f-admin-rl"
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "ProjectName=\"cumulus\" Environment=\"dev\" Database=\"synthetic\" Workgroup=\"primary\""
+image_repositories = []
+resolve_image_repos = true
+
+[dev.global.parameters]
+region = "us-east-1"
