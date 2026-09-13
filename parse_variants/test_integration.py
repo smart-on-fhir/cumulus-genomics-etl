@@ -66,20 +66,16 @@ class Persistence(unittest.TestCase):
             self.assertEqual(expected_variants, variants)
             expected_sample_variants = [
                 {
-                    "allele_1": 0,
-                    "allele_2": 1,
+                    "genotype": "0/1",
                     "vrs_id": "Frank",
-                    "sample_id": "SAMPLE1",
+                    "sample_ids": ["SAMPLE1"],
                     constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
-                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
                 {
-                    "allele_1": 1,
-                    "allele_2": 2,
+                    "genotype": "1/2",
                     "vrs_id": "Frank",
-                    "sample_id": "SAMPLE2",
+                    "sample_ids": ["SAMPLE2"],
                     constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
-                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
             ]
             self.assertEqual(expected_sample_variants, sample_variants)

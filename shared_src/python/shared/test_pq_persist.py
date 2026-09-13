@@ -96,25 +96,21 @@ test_data: list[PQData] = [
     PQData(
         empty_obj=lambda: data_types.SampleVariantList(),
         starting_data_t=[
-            ("vrs-001", 0, 1, "SAMPLE_A"),
-            ("vrs-002", 1, 1, "SAMPLE_B"),
+            ("vrs-001", "0/1", ["SAMPLE_A"]),
+            ("vrs-002", "1/1", ["SAMPLE_B"]),
         ],
         starting_data_d=[],
         expected_data=[
             {
-                "allele_1": 0,
-                "allele_2": 1,
-                "chunk_id": "batch_1",
+                "genotype": "0/1",
                 "run_id": "vcf",
-                "sample_id": "SAMPLE_A",
+                "sample_ids": ["SAMPLE_A"],
                 "vrs_id": "vrs-001",
             },
             {
-                "allele_1": 1,
-                "allele_2": 1,
-                "chunk_id": "batch_1",
+                "genotype": "1/1",
                 "run_id": "vcf",
-                "sample_id": "SAMPLE_B",
+                "sample_ids": ["SAMPLE_B"],
                 "vrs_id": "vrs-002",
             },
         ],
