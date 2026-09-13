@@ -26,9 +26,8 @@ class Persistence(unittest.TestCase):
             "chr2-2000-G",
             "chr2-2000-G",
         ]
-        rows_before.allele_1 = [0, 1, 0, 0]
-        rows_before.allele_2 = [1, 2, 0, 1]
-        rows_before.sample_ids = ["SAMPLE1", "SAMPLE2", "SAMPLE1", "SAMPLE2"]
+        rows_before.genotype = ["0/1", "1/2", "0/0", "0/1"]
+        rows_before.sample_ids = [["SAMPLE1"], ["SAMPLE2"], ["SAMPLE1"], ["SAMPLE2"]]
 
         with moto.mock_aws():
             s3 = boto3.client(
@@ -56,36 +55,28 @@ class Persistence(unittest.TestCase):
 
         expected_after = [
             {
-                "allele_1": 0,
-                "allele_2": 1,
+                "genotype": "0/1",
                 "vrs_id": "chr1-1000-A",
-                "sample_id": "SAMPLE1",
+                "sample_ids": ["SAMPLE1"],
                 constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
-                constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:2",
             },
             {
-                "allele_1": 1,
-                "allele_2": 2,
+                "genotype": "1/2",
                 "vrs_id": "chr1-1000-A",
-                "sample_id": "SAMPLE2",
+                "sample_ids": ["SAMPLE2"],
                 constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
-                constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:2",
             },
             {
-                "allele_1": 0,
-                "allele_2": 0,
+                "genotype": "0/0",
                 "vrs_id": "chr2-2000-G",
-                "sample_id": "SAMPLE1",
+                "sample_ids": ["SAMPLE1"],
                 constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
-                constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:2",
             },
             {
-                "allele_1": 0,
-                "allele_2": 1,
+                "genotype": "0/1",
                 "vrs_id": "chr2-2000-G",
-                "sample_id": "SAMPLE2",
+                "sample_ids": ["SAMPLE2"],
                 constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
-                constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:2",
             },
         ]
         self.assertEqual(expected_after, rows_after)
@@ -98,12 +89,11 @@ class Persistence(unittest.TestCase):
             "chr2-2000-G",
             "chr2-2000-G",
         ]
-        rows_before.allele_1 = [0, 1, 0, 0]
-        rows_before.allele_2 = [1, 2, 0, 1]
-        rows_before.sample_ids = ["SAMPLE1", "SAMPLE2", "SAMPLE1", "SAMPLE2"]
+        rows_before.genotype = ["0/1", "1/2", "0/0", "0/1"]
+        rows_before.sample_ids = [["SAMPLE1"], ["SAMPLE2"], ["SAMPLE1"], ["SAMPLE2"]]
         with tempfile.TemporaryDirectory() as tmpdir:
             db = iceberg_persist.Database("fake_bucket", None, tmpdir)
-            db.write_to_fs_iceberg(rows_before, "foo.vcf.gz", "chr1:1:2")
+            db.write_to_fs_iceberg(rows_before, "chr1:1:2", "foo.vcf.gz")
             if db.catalog is None:
                 self.fail("Catalog is None, cannot load table")
             table = db.catalog.load_table("default.sample_variant")
@@ -111,36 +101,28 @@ class Persistence(unittest.TestCase):
 
         expected_after = [
             {
-                "allele_1": 0,
-                "allele_2": 1,
+                "genotype": "0/1",
                 "vrs_id": "chr1-1000-A",
-                "sample_id": "SAMPLE1",
-                constants.SHARED_COLUMNS_CHUNK_ID: "foo.vcf.gz",
-                constants.SHARED_COLUMNS_RUN_ID: "chr1:1:2",
+                "sample_ids": ["SAMPLE1"],
+                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
             },
             {
-                "allele_1": 1,
-                "allele_2": 2,
+                "genotype": "1/2",
                 "vrs_id": "chr1-1000-A",
-                "sample_id": "SAMPLE2",
-                constants.SHARED_COLUMNS_CHUNK_ID: "foo.vcf.gz",
-                constants.SHARED_COLUMNS_RUN_ID: "chr1:1:2",
+                "sample_ids": ["SAMPLE2"],
+                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
             },
             {
-                "allele_1": 0,
-                "allele_2": 0,
+                "genotype": "0/0",
                 "vrs_id": "chr2-2000-G",
-                "sample_id": "SAMPLE1",
-                constants.SHARED_COLUMNS_CHUNK_ID: "foo.vcf.gz",
-                constants.SHARED_COLUMNS_RUN_ID: "chr1:1:2",
+                "sample_ids": ["SAMPLE1"],
+                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
             },
             {
-                "allele_1": 0,
-                "allele_2": 1,
+                "genotype": "0/1",
                 "vrs_id": "chr2-2000-G",
-                "sample_id": "SAMPLE2",
-                constants.SHARED_COLUMNS_CHUNK_ID: "foo.vcf.gz",
-                constants.SHARED_COLUMNS_RUN_ID: "chr1:1:2",
+                "sample_ids": ["SAMPLE2"],
+                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
             },
         ]
         self.assertEqual(expected_after, rows_after)

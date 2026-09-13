@@ -98,13 +98,25 @@ def _process_multi_sample_variant(
     vrs_id: str,
     gene_col: str,
 ):
-    added_variants = False
+    # a genotype is your mom and dad's allele, separated by a slash
+    # alleles are represented using their index number, with 0 being the reference allele, 1 being the first alt
+    # so 0/0 means both your mom and dad have the reference base pair at this location
+    # a vcf row looks like this:
+    #     chrmosome start ref alt <some boring stuff> 0/0 1/1 0/1 1/1 0/1 0/0 0/0 0/0 ...etc
+    # we're taking all those unique alleles, and for each, listing the samples for that allele
+    genotypes: dict[str, list[str]] = {}  # genotype -> list[sample_id]
     for geno, smpl in zip(variant.genotypes, vcf.samples):
+        geno_str = format_genotype(geno)
         if not _no_coverage(geno):
-            sv_to_add = _build_sample_var(vrs_id, geno, smpl)
-            batch.sample_variants.add_row(sv_to_add)
-            added_variants = True
-    if added_variants:
+            if geno_str not in genotypes:
+                genotypes[geno_str] = [smpl]
+            else:
+                genotypes[geno_str].append(smpl)
+    # This is unlikely to happen, but you could have a row where every sample is marked as no call
+    # we drop that entirely
+    if len(genotypes) > 0:
+        for geno, samples in genotypes.items():
+            batch.sample_variants.add_row((vrs_id, geno, samples))
         selected_annotations = parse_annotation.process_annotations(
             variant, vrs_id, batch, meta, sub_meta, [gene_col]
         )
@@ -136,7 +148,7 @@ def safe_get_annotation_str(
 
 
 def _no_coverage(geno) -> bool:
-    return geno[0] == -1 and geno[1] == -1
+    return geno[0] == -1 and geno[1] == -1 or geno[0] == "." and geno[1] == "."
 
 
 def _process_implicit_sample_variant(
@@ -186,12 +198,12 @@ def _process_implicit_sample_variant(
             vrs_id,
             gene,
         )
-        batch.sample_variants.add_row(_build_sample_var(vrs_id, genotype, sample_id))
+        batch.sample_variants.add_row((vrs_id, format_genotype(genotype), [sample_id]))
         batch.parsed_variants.add_row(proc_variant)
 
 
-def _build_sample_var(vrs_id: str, genotype, sample: str) -> tuple:
-    return vrs_id, _clean_genotype(genotype[0]), _clean_genotype(genotype[1]), sample
+def format_genotype(genotype) -> str:
+    return f"{_clean_genotype(genotype[0])}/{_clean_genotype(genotype[1])}"
 
 
 def _clean_genotype(genotype_half) -> int:

@@ -159,23 +159,17 @@ sample_variant = schema.Schema(
         name="vrs_id", field_id=1, field_type=types.StringType(), required=True
     ),
     types.NestedField(
-        name="allele_1", field_id=2, field_type=types.IntegerType(), required=True
+        name="genotype", field_id=2, field_type=types.StringType(), required=True
     ),
     types.NestedField(
-        name="allele_2", field_id=3, field_type=types.IntegerType(), required=True
-    ),
-    types.NestedField(
-        name="sample_id", field_id=4, field_type=types.StringType(), required=True
+        name="sample_ids",
+        field_id=3,
+        field_type=types.ListType(element_id=4, element_type=types.StringType()),
+        required=True,
     ),
     types.NestedField(
         name=constants.SHARED_COLUMNS_RUN_ID,
         field_id=5,
-        field_type=types.StringType(),
-        required=True,
-    ),
-    types.NestedField(
-        name=constants.SHARED_COLUMNS_CHUNK_ID,
-        field_id=6,
         field_type=types.StringType(),
         required=True,
     ),
@@ -195,10 +189,10 @@ sample_variant_partitions = partitioning.PartitionSpec(
         name="vrs_id_16",
     ),
     partitioning.PartitionField(
-        source_id=4,
-        field_id=1003,
-        transform=transforms.BucketTransform(8),
-        name="sample_id_8",
+        source_id=2,
+        field_id=1002,
+        transform=transforms.IdentityTransform(),
+        name="genotype",
     ),
 )
 
@@ -644,9 +638,8 @@ class ParsedVariantList(SchemaBackedDataObject):
 class SampleVariantList(SchemaBackedDataObject):
     def __init__(self):
         self.vrs_ids: list[str] = []
-        self.allele_1: list[int] = []
-        self.allele_2: list[int] = []
-        self.sample_ids: list[str] = []
+        self.genotype: list[str] = []
+        self.sample_ids: list[list[str]] = []
 
     def table_name(self) -> str:
         return "sample_variant"
@@ -663,18 +656,15 @@ class SampleVariantList(SchemaBackedDataObject):
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
             self.vrs_ids,
-            self.allele_1,
-            self.allele_2,
+            self.genotype,
             self.sample_ids,
             [vcf for _ in range(len(self.vrs_ids))],
-            [range_str for _ in range(len(self.vrs_ids))],
         )
 
     def add_row(self, row: tuple):
         self.vrs_ids.append(row[0])
-        self.allele_1.append(row[1])
-        self.allele_2.append(row[2])
-        self.sample_ids.append(row[3])
+        self.genotype.append(row[1])
+        self.sample_ids.append(row[2])
 
     def __len__(self) -> int:
         return len(self.vrs_ids)
