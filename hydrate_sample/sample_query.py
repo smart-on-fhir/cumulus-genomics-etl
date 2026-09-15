@@ -25,7 +25,7 @@ def _create_sample_shell() -> dict:
         "receivedTime": "",
         "note": "",
         "_batch_number": 0,
-        "_run_id": "",
+        "_vcf_id": "",
     }
 
 
@@ -81,6 +81,6 @@ def hydrate_sample(row: SampleDatum, batch_num: int) -> dict:
     sample["subject"]["reference"] = row.athena_id
     sample["identifier"][0]["value"] = str(row.sample_id)
     sample["receivedTime"] = row.received_time
-    sample["_run_id"] = row.vcf_name
+    sample["_vcf_id"] = row.vcf_name
     sample["_batch_number"] = batch_num
     return sample

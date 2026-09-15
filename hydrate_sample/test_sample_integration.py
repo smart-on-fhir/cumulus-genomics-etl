@@ -19,8 +19,7 @@ def test_persist_samples():
         shell["note"] = "I am a note"
         shell["subject"]["reference"] = "0123456789abcdef"
         shell["identifier"][0]["value"] = "B8E2838B-8ECA-3E95-E053-DC90240A9212"
-        shell["_run_id"] = "my_vcf"
-        shell["_batch_number"] = 1
+        shell["_vcf_id"] = "my_vcf"
         sample = data_types.SampleList([shell])
         db = iceberg_persist.Database("", None, tmp)
         db.write_to_fs_iceberg(sample, "", "my_vcf")
@@ -110,7 +109,7 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch):
                         }
                     ],
                     "_batch_number": 1,
-                    "_run_id": "foo.bar.vcf.gz",
+                    "_vcf_id": "foo.bar.vcf.gz",
                 },
                 {
                     "resourceType": "Specimen",
@@ -133,7 +132,7 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch):
                         }
                     ],
                     "_batch_number": 1,
-                    "_run_id": "foo.bar.vcf.gz",
+                    "_vcf_id": "foo.bar.vcf.gz",
                 },
             ]
     finally:

@@ -58,25 +58,25 @@ class Persistence(unittest.TestCase):
                 "genotype": "0/1",
                 "vrs_id": "chr1-1000-A",
                 "sample_ids": ["SAMPLE1"],
-                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "1/2",
                 "vrs_id": "chr1-1000-A",
                 "sample_ids": ["SAMPLE2"],
-                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "0/0",
                 "vrs_id": "chr2-2000-G",
                 "sample_ids": ["SAMPLE1"],
-                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "0/1",
                 "vrs_id": "chr2-2000-G",
                 "sample_ids": ["SAMPLE2"],
-                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
         ]
         self.assertEqual(expected_after, rows_after)
@@ -104,25 +104,25 @@ class Persistence(unittest.TestCase):
                 "genotype": "0/1",
                 "vrs_id": "chr1-1000-A",
                 "sample_ids": ["SAMPLE1"],
-                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "1/2",
                 "vrs_id": "chr1-1000-A",
                 "sample_ids": ["SAMPLE2"],
-                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "0/0",
                 "vrs_id": "chr2-2000-G",
                 "sample_ids": ["SAMPLE1"],
-                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "0/1",
                 "vrs_id": "chr2-2000-G",
                 "sample_ids": ["SAMPLE2"],
-                constants.SHARED_COLUMNS_RUN_ID: "foo.vcf.gz",
+                constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
         ]
         self.assertEqual(expected_after, rows_after)

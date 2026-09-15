@@ -40,21 +40,17 @@ test_data: list[PQData] = [
         starting_data_d=[],
         expected_data=[
             {
-                "chunk_id": "batch_1",
                 "description": "Allele frequency",
                 "key": "AF",
                 "number": "A",
                 "number_long": "Value per alternate allele",
-                "run_id": "vcf",
                 "val_type": "Float",
             },
             {
-                "chunk_id": "batch_1",
                 "description": "Total depth",
                 "key": "DP",
                 "number": "1",
                 "number_long": "Single value",
-                "run_id": "vcf",
                 "val_type": "Integer",
             },
         ],
@@ -72,20 +68,16 @@ test_data: list[PQData] = [
             {
                 "alleles": ["G", "T"],
                 "chrom": "chr1",
-                "chunk_id": "batch_1",
                 "gene": "BRCA1",
                 "ref": "A",
-                "run_id": "vcf",
                 "start": 1000,
                 "vrs_id": "vrs-001",
             },
             {
                 "alleles": ["T"],
                 "chrom": "chr2",
-                "chunk_id": "batch_1",
                 "gene": "TP53",
                 "ref": "C",
-                "run_id": "vcf",
                 "start": 2000,
                 "vrs_id": "vrs-002",
             },
@@ -103,13 +95,13 @@ test_data: list[PQData] = [
         expected_data=[
             {
                 "genotype": "0/1",
-                "run_id": "vcf",
+                "vcf_id": "vcf",
                 "sample_ids": ["SAMPLE_A"],
                 "vrs_id": "vrs-001",
             },
             {
                 "genotype": "1/1",
-                "run_id": "vcf",
+                "vcf_id": "vcf",
                 "sample_ids": ["SAMPLE_B"],
                 "vrs_id": "vrs-002",
             },
@@ -133,9 +125,7 @@ test_data: list[PQData] = [
         starting_data_d=[],
         expected_data=[
             {
-                "chunk_id": "batch_1",
                 "key": "AF",
-                "run_id": "vcf",
                 "val_arr_num": [],
                 "val_arr_str": [],
                 "val_num": 0.05000000074505806,
@@ -143,9 +133,7 @@ test_data: list[PQData] = [
                 "vrs_id": "vrs-001",
             },
             {
-                "chunk_id": "batch_1",
                 "key": "CLNSIG",
-                "run_id": "vcf",
                 "val_arr_num": [1.0, 2.0],
                 "val_arr_str": ["Pathogenic", "Likely_pathogenic"],
                 "val_num": None,
@@ -176,18 +164,14 @@ test_data: list[PQData] = [
         expected_data=[
             {
                 "build": "GRCh38",
-                "chunk_id": "batch_1",
                 "date_parsed": datetime.date(2026, 1, 1),
                 "file_name": "test1.vcf.gz",
-                "run_id": "vcf",
                 "sample_ids": ["SAMPLE_A", "SAMPLE_B"],
             },
             {
                 "build": "GRCh38",
-                "chunk_id": "batch_1",
                 "date_parsed": datetime.date(2026, 1, 2),
                 "file_name": "test2.vcf.gz",
-                "run_id": "vcf",
                 "sample_ids": ["SAMPLE_C"],
             },
         ],
