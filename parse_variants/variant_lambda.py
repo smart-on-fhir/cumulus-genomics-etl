@@ -61,7 +61,7 @@ def lambda_handler(event, context):
         logger.info(
             f"variant/{vcf_file_key}_{range_str}_1.parquet DNE, kicking off parsing"
         )
-    logger.info(f"Parsing VCF {vcf_file_key} in bucket {vcf_file_bucket}")
+    logger.info(f"Parsing {vcf_file_key=} {vcf_file_bucket=}")
 
     if not vcf_file_key or not vcf_file_bucket or not index_file_key or not range_str:
         logger.info("vcf_file_key or vcf_file_bucket not set")
@@ -72,9 +72,7 @@ def lambda_handler(event, context):
     logger.info("Creating a temp file for VCF processing")
     tmp_dir = "/tmp/vcf_processing"
     os.makedirs(tmp_dir, exist_ok=True)
-    logger.info(
-        f"Creating iceberg_persist.Database object for destination bucket {destination_bucket}"
-    )
+    logger.info(f"Creating iceberg_persist.Database object {destination_bucket=}")
     process_from_dir(
         vcf_file_key,
         vcf,

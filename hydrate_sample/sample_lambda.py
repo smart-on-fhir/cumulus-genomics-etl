@@ -30,7 +30,7 @@ def lambda_handler(event, context):
         logger.warning("One or more required environment variables not set, exiting")
         return
     else:
-        logger.info(f"Destination bucket: {destination_bucket}")
+        logger.info(f"{destination_bucket=}")
         logger.info(
             f"Using CSV at s3://{mapping_bucket}/{athena_mapping_key} to deidentify MRNs"
         )

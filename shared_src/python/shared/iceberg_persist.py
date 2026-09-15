@@ -50,7 +50,7 @@ class Database:
     def clear_local_iceberg_table_for_vcf(
         self, table_data: data_types.PADataType, vcf: str
     ):
-        logger.info(f"Clearing table {table_data.table_name} for vcf {vcf}")
+        logger.info(f"Clearing {table_data.table_name=} {vcf=}")
         table = self.init_local_iceberg_table(
             table_data.table_name(), table_data.schema(), table_data.partition_spec()
         )
@@ -59,7 +59,7 @@ class Database:
     def clear_s3_iceberg_table_for_vcf(
         self, table_data: data_types.PADataType, vcf: str
     ):
-        logger.info(f"Clearing table {table_data.table_name} for vcf {vcf}")
+        logger.info(f"Clearing {table_data.table_name=} {vcf=}")
         table = self.init_s3_iceberg_table(
             table_data.table_name(), table_data.schema(), table_data.partition_spec()
         )
