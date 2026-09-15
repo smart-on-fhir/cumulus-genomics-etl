@@ -71,27 +71,9 @@ annotation_info = schema.Schema(
     types.NestedField(
         name="description", field_id=5, field_type=types.StringType(), required=True
     ),
-    types.NestedField(
-        name=constants.SHARED_COLUMNS_RUN_ID,
-        field_id=6,
-        field_type=types.StringType(),
-        required=True,
-    ),
-    types.NestedField(
-        name=constants.SHARED_COLUMNS_CHUNK_ID,
-        field_id=7,
-        field_type=types.StringType(),
-        required=True,
-    ),
 )
 
 annotation_info_partitions = partitioning.PartitionSpec(
-    partitioning.PartitionField(
-        source_id=6,
-        field_id=1000,
-        transform=transforms.IdentityTransform(),
-        name=constants.SHARED_COLUMNS_RUN_ID,
-    ),
     partitioning.PartitionField(
         source_id=1, field_id=1002, transform=transforms.IdentityTransform(), name="key"
     ),
@@ -118,18 +100,6 @@ parsed_variant = schema.Schema(
     ),
     types.NestedField(
         name="gene", field_id=7, field_type=types.StringType(), required=True
-    ),
-    types.NestedField(
-        name=constants.SHARED_COLUMNS_RUN_ID,
-        field_id=8,
-        field_type=types.StringType(),
-        required=True,
-    ),
-    types.NestedField(
-        name=constants.SHARED_COLUMNS_CHUNK_ID,
-        field_id=9,
-        field_type=types.StringType(),
-        required=True,
     ),
 )
 
@@ -168,7 +138,7 @@ sample_variant = schema.Schema(
         required=True,
     ),
     types.NestedField(
-        name=constants.SHARED_COLUMNS_RUN_ID,
+        name=constants.SHARED_COLUMNS_VCF_ID,
         field_id=5,
         field_type=types.StringType(),
         required=True,
@@ -180,7 +150,7 @@ sample_variant_partitions = partitioning.PartitionSpec(
         source_id=5,
         field_id=1000,
         transform=transforms.IdentityTransform(),
-        name=constants.SHARED_COLUMNS_RUN_ID,
+        name=constants.SHARED_COLUMNS_VCF_ID,
     ),
     partitioning.PartitionField(
         source_id=1,
@@ -233,18 +203,6 @@ annotation = schema.Schema(
         ),
         required=True,
     ),
-    types.NestedField(
-        name=constants.SHARED_COLUMNS_RUN_ID,
-        field_id=9,
-        field_type=types.StringType(),
-        required=True,
-    ),
-    types.NestedField(
-        name=constants.SHARED_COLUMNS_CHUNK_ID,
-        field_id=10,
-        field_type=types.StringType(),
-        required=True,
-    ),
 )
 
 annotation_partitions = partitioning.PartitionSpec(
@@ -279,26 +237,14 @@ vcf = schema.Schema(
         field_type=types.ListType(element_id=5, element_type=types.StringType()),
         required=True,
     ),
-    types.NestedField(
-        name=constants.SHARED_COLUMNS_RUN_ID,
-        field_id=6,
-        field_type=types.StringType(),
-        required=True,
-    ),
-    types.NestedField(
-        name=constants.SHARED_COLUMNS_CHUNK_ID,
-        field_id=7,
-        field_type=types.StringType(),
-        required=True,
-    ),
 )
 
 vcf_partitions = partitioning.PartitionSpec(
     partitioning.PartitionField(
-        source_id=6,
+        source_id=1,
         field_id=1000,
         transform=transforms.IdentityTransform(),
-        name=constants.SHARED_COLUMNS_RUN_ID,
+        name="file_name",
     ),
 )
 
@@ -367,7 +313,7 @@ sample = schema.Schema(
         name="_batch_number", field_id=14, field_type=types.IntegerType(), required=True
     ),
     types.NestedField(
-        name="_run_id", field_id=15, field_type=types.StringType(), required=True
+        name="_vcf_id", field_id=15, field_type=types.StringType(), required=True
     ),
 )
 
@@ -376,13 +322,7 @@ sample_partitions = partitioning.PartitionSpec(
         source_id=15,
         field_id=1000,
         transform=transforms.IdentityTransform(),
-        name="_run_id",
-    ),
-    partitioning.PartitionField(
-        source_id=14,
-        field_id=1001,
-        transform=transforms.BucketTransform(16),
-        name="_batch_number_16",
+        name="_vcf_id",
     ),
 )
 
@@ -400,10 +340,10 @@ class SchemaBackedDataDict:
         raise NotImplementedError("Must implement partition_spec method")
 
     def clear_table_fields(self) -> str:
-        return constants.SHARED_COLUMNS_RUN_ID
+        return constants.SHARED_COLUMNS_VCF_ID
 
     def overwrite_filter_fields(self) -> list[str]:
-        return [constants.SHARED_COLUMNS_RUN_ID, constants.SHARED_COLUMNS_CHUNK_ID]
+        return [constants.SHARED_COLUMNS_VCF_ID]
 
     def __len__(self) -> int:
         return len(self.data)
@@ -423,10 +363,10 @@ class SampleList(SchemaBackedDataDict):
         return sample_partitions
 
     def overwrite_filter_fields(self) -> list[str]:
-        return ["_run_id", "_batch_number"]
+        return ["_vcf_id", "_batch_number"]
 
     def clear_table_fields(self) -> str:
-        return "_run_id"
+        return "_vcf_id"
 
 
 class SchemaBackedDataObject:
@@ -440,10 +380,10 @@ class SchemaBackedDataObject:
         raise NotImplementedError("Must implement partition_spec method")
 
     def clear_table_fields(self) -> str:
-        return constants.SHARED_COLUMNS_RUN_ID
+        return constants.SHARED_COLUMNS_VCF_ID
 
     def overwrite_filter_fields(self) -> list[str]:
-        return [constants.SHARED_COLUMNS_RUN_ID, constants.SHARED_COLUMNS_CHUNK_ID]
+        return [constants.SHARED_COLUMNS_VCF_ID]
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         raise NotImplementedError("Must implement to_tuple method")
@@ -568,8 +508,6 @@ class AnnotationInfoList(SchemaBackedDataObject):
             self.number_long,
             self.val_type,
             self.description,
-            [vcf for _ in range(len(self.key))],
-            [range_str for _ in range(len(self.key))],
         )
 
     def add_row(self, row: tuple):
@@ -619,8 +557,6 @@ class ParsedVariantList(SchemaBackedDataObject):
             self.alleles,
             self.vrs_id,
             self.gene,
-            [vcf for _ in range(len(self.chrom))],
-            [range_str for _ in range(len(self.chrom))],
         )
 
     def add_row(self, row: tuple):
@@ -651,7 +587,7 @@ class SampleVariantList(SchemaBackedDataObject):
         return sample_variant_partitions
 
     def clear_table_fields(self) -> str:
-        return "_run_id"
+        return "_vcf_id"
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
@@ -706,8 +642,6 @@ class AnnotationList(SchemaBackedDataObject):
             self.val_nums,
             self.val_arr_strs,
             self.val_arr_nums,
-            [vcf for _ in range(len(self.vrs_ids))],
-            [range_str for _ in range(len(self.vrs_ids))],
         )
 
     def add_row(self, row: tuple):
@@ -758,8 +692,6 @@ class VCFList(SchemaBackedDataObject):
             self.date_parsed,
             self.builds,
             self.sample_ids,
-            [vcf for _ in range(len(self.file_names))],
-            [range_str for _ in range(len(self.file_names))],
         )
 
     def add_row(self, row: tuple):

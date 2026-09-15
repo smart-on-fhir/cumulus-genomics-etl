@@ -91,26 +91,6 @@ class HeaderParser(unittest.TestCase):
                 '"Allelic depths"',
                 '"Phred-scaled genotype likelihoods"',
             ],
-            [
-                vcf_name,
-                vcf_name,
-                vcf_name,
-                vcf_name,
-                vcf_name,
-                vcf_name,
-                vcf_name,
-                vcf_name,
-            ],
-            [
-                range_str,
-                range_str,
-                range_str,
-                range_str,
-                range_str,
-                range_str,
-                range_str,
-                range_str,
-            ],
         )
         expected_vcfs = (
             [f"test_data/{vcf_name}"],

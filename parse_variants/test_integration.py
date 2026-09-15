@@ -59,8 +59,6 @@ class Persistence(unittest.TestCase):
                     "ref": "A",
                     "start": 1000,
                     "gene": constants.UNKNOWN,
-                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
-                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
             ]
             self.assertEqual(expected_variants, variants)
@@ -69,13 +67,13 @@ class Persistence(unittest.TestCase):
                     "genotype": "0/1",
                     "vrs_id": "Frank",
                     "sample_ids": ["SAMPLE1"],
-                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
+                    constants.SHARED_COLUMNS_VCF_ID: "test_integration.vcf",
                 },
                 {
                     "genotype": "1/2",
                     "vrs_id": "Frank",
                     "sample_ids": ["SAMPLE2"],
-                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
+                    constants.SHARED_COLUMNS_VCF_ID: "test_integration.vcf",
                 },
             ]
             self.assertEqual(expected_sample_variants, sample_variants)
@@ -87,8 +85,6 @@ class Persistence(unittest.TestCase):
                     "val_arr_str": [],
                     "val_num": None,
                     "val_str": None,
-                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
-                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
                 {
                     "key": "IntAnn",
@@ -97,8 +93,6 @@ class Persistence(unittest.TestCase):
                     "val_arr_str": [],
                     "val_num": 42.0,
                     "val_str": None,
-                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
-                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
                 {
                     "key": "IHL_VRS",
@@ -107,8 +101,6 @@ class Persistence(unittest.TestCase):
                     "val_arr_str": [],
                     "val_num": None,
                     "val_str": "Frank",
-                    constants.SHARED_COLUMNS_RUN_ID: "test_integration.vcf",
-                    constants.SHARED_COLUMNS_CHUNK_ID: "chr1:1:9999",
                 },
             ]
             self.assertEqual(expected_annotations, annotations)
