@@ -40,14 +40,14 @@ def lambda_handler(event, context):
         logger.error("No sample queue provided.")
         return {"statusCode": 500, "message": "No sample queue provided."}
 
-    logger.info(f"Parsing VCF {vcf_file_key} in bucket {vcf_file_bucket}")
+    logger.info(f"Parsing {vcf_file_key=} in {vcf_file_bucket=}")
 
     vcf = s3_utils.create_vcf_object(index_file_key, vcf_file_bucket, vcf_file_key, s3)
 
     logger.info("Creating a temp file for VCF processing")
     tmp_dir = "/tmp/vcf_processing"
     os.makedirs(tmp_dir, exist_ok=True)
-    logger.info(f"Creating Database object for destination bucket {destination_bucket}")
+    logger.info(f"Creating Database object {destination_bucket=}")
     samples = parse_header.parse_vcf_headers(
         vcf_file_key, vcf, pq_persist.write_to_s3_pq, vcf_build
     )
@@ -65,7 +65,7 @@ def _async_dispatch_hydrate_samples(
     queue_url: str, batch_num: int, samples: list[str], build: str, vcf: str
 ):
     logger.info(
-        f"Dispatching a parsing job to queue {queue_url} for sample batch {batch_num} for vcf {vcf}..."
+        f"Dispatching a parsing job {queue_url=} for sample: {batch_num=} {vcf=}..."
     )
     body = {
         "build": build,

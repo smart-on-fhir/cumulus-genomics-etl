@@ -41,7 +41,7 @@ def _async_dispatch_parse(
 
 
 async def clear_all_tables(vcf: str, bucket: str):
-    logger.info(f"Kicking off background task to reset tables for vcf {vcf}")
+    logger.info(f"Kicking off background task to reset tables for {vcf=}")
     tables = [
         data_types.SampleList([]),
         data_types.AnnotationInfoList(),
@@ -119,7 +119,7 @@ async def run_dispatch(
     athena_data_bucket: str,
 ) -> dict[str, int | list[str]]:
     logger.info(
-        f"Starting chunking into {chunk_size_mb} MB chunks and dispatching. Key = {source_key} Bucket = {source_bucket}"
+        f"Starting chunking into {chunk_size_mb} MB chunks and dispatching. {source_key=} {source_bucket=}"
     )
     cleanup_task = asyncio.create_task(clear_all_tables(source_key, athena_data_bucket))
     logger.info("Downloading tbi...")

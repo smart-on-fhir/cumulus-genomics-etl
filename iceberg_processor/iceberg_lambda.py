@@ -35,7 +35,7 @@ def process_object(
         table_meta.table_name(), table_meta.schema(), table_meta.partition_spec()
     )
     obj = s3.get_object(Bucket=bucket, Key=key)
-    logger.info(f"Appending to table {table_name}")
+    logger.info(f"Appending to {table_name=}")
     arrow_table = pq.read_table(io.BytesIO(obj["Body"].read()))
     iceberg.append(arrow_table)
     logger.info("Done appending to table")
@@ -80,9 +80,7 @@ def lambda_handler(event: dict, context) -> dict:
     bucket_name = detail.get("bucket", {}).get("name")
     raw_key = detail.get("object", {}).get("key")
     key = urllib.parse.unquote_plus(raw_key)
-    logger.info(
-        f"Received S3 ObjectCreated event for bucket: {bucket_name}, key: {key}"
-    )
+    logger.info(f"Received S3 ObjectCreated event {bucket_name=}, {key=}")
 
     process_object(
         db=db,
