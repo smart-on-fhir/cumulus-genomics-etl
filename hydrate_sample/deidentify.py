@@ -1,7 +1,8 @@
 import logging
 
 import duckdb
-import sample_query
+
+from hydrate_sample import sample_query
 
 logger = logging.getLogger()
 logger.setLevel("INFO")

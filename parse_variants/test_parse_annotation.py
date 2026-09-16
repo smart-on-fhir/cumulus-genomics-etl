@@ -1,8 +1,7 @@
 import unittest
 from unittest import mock
 
-import parse_annotation
-
+from parse_variants import parse_annotation
 from shared import data_types
 
 

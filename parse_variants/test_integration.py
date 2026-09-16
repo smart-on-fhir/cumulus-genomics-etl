@@ -2,9 +2,8 @@ import tempfile
 import unittest
 
 import cyvcf2
-import parse_variant
-import test_parse_variants
 
+from parse_variants import parse_variant, test_parse_variants
 from shared import constants, data_types, iceberg_persist
 from vrs_src import vrs
 

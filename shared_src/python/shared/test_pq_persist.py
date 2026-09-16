@@ -187,7 +187,7 @@ def test_write_to_local_pq_round_trip(data_obj: PQData):
         to_persist = populate_test_data(data_obj)
         pq_persist.uuid_gen = lambda: "test-uuid"
         pq_persist.root = tmpdir
-        pq_persist.write_to_local_pq(to_persist, data_obj.vcf_name, data_obj.batch_id)
+        pq_persist.write_to_local_pq(to_persist, data_obj.batch_id, data_obj.vcf_name)
         table_dir = (
             pathlib.Path(tmpdir) / f"{to_persist.table_name()}_test-uuid.parquet"
         )
@@ -219,7 +219,7 @@ def test_write_to_s3_pq_round_trip(data_obj: PQData):
         to_persist = populate_test_data(data_obj)
         pq_persist.uuid_gen = lambda: "test-uuid"
 
-        pq_persist.write_to_s3_pq(to_persist, data_obj.vcf_name, data_obj.batch_id)
+        pq_persist.write_to_s3_pq(to_persist, data_obj.batch_id, data_obj.vcf_name)
 
         s3_key = (
             f"{constants.S3_STAGING_PREFIX}/{to_persist.table_name()}/test-uuid.parquet"

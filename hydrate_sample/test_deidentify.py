@@ -1,8 +1,6 @@
 import unittest
 
-from deidentify import populate_athena_codes
-
-from hydrate_sample import sample_query
+from hydrate_sample import deidentify, sample_query
 
 
 class Mapper(unittest.TestCase):
@@ -14,7 +12,7 @@ class Mapper(unittest.TestCase):
             sample_query.SampleDatum("", "", "", "", "444"),
         ]
 
-        actual = populate_athena_codes(file_path, mrn_list)
+        actual = deidentify.populate_athena_codes(file_path, mrn_list)
         expected = list(mrn_list)
         mrn_list[
             0

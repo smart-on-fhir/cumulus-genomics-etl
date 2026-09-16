@@ -3,9 +3,8 @@ import logging
 import os
 
 import boto3
-import deidentify
-import sample_query
 
+from hydrate_sample import deidentify, sample_query
 from shared import constants, pq_persist
 
 logger = logging.getLogger()

@@ -1,6 +1,6 @@
 import cyvcf2
-import parse_variant
 
+from parse_variants import parse_variant
 from shared import constants, data_types, iceberg_persist
 from vrs_src import vrs
 
