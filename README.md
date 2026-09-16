@@ -24,6 +24,52 @@ We try to accept as many different VCF formats as we possibly can. Here are our 
 
 This is designed to be deployed in AWS. See [documentation](./cloud_formation/README.md)
 
+You can also run this locally. The infrastucture is a little rough, as of 2026-09-17, but here is a quick guide:
+
+1. Install dependencies: `uv sync`
+2. Make a directory for your output parquets: `mkdir /my/path/to/future_database`
+3. Parse your variants:
+```shell
+CHUNK_SIZE_ROWS=5000 uv run python -m parse_variants.variant_cli \
+  --vcf-path /path/to/my_vcf.vcf.gz \
+  --persist-path /my/path/to/future_database \
+  --vrs-id-col IHL_VRS \
+  --vcf-build GRCh38 \
+  --gene-col IHL_GENE \
+  --chromosome chr1
+```
+- `vrs-id-col`: This is the INFO column that provides a VRS ID. If you don't have one, we have a script that
+    appends that column to your VCF. See [documentation](./preprocessing/README.md)
+- `gene-col`: Technically optional but highly recommended. If you don't have a gene annotation, you won't be
+    able to query by gene
+- `chromosome`: Completely optional. For large VCFs you will want to split runs by chromosome, or even by range.
+    A range would be something like `chr1:1-9999999`
+4. Parse your headers:
+```shell
+uv run python -m parse_headers.header_cli \
+  --vcf-path /path/to/my_vcf.vcf.gz \
+  --persist-path /my/path/to/future_database \
+  --vcf-build GRCh38 \
+  --athena-mapping-path /path/to/my/mrn_to_anon_id.csv \
+  --mrn-mapping-path /path/to/my/mrn_to_sample_id.csv
+```
+- `athena-mapping-path`: Required. This maps MRNs to the identifiers you use in cumulus. If you are using this
+outside of the cumulus ecosystem, I guess you could just map MRN -> MRN, or make your own identifiers.
+[Example](./cloud_formation/cloud_config/mrn_to_anon_id.example.csv)
+- `mrn-mapping-path`: Required. This maps sample IDs to MRNs (or any other patient identifier for that matter). 
+[Example](./cloud_formation/cloud_config/mrn_to_sample_id.example.csv)
+5. Upload to your Iceberg. Run this script for the following `$TABLE`s:
+"sample_variant", "vcf", "sample", "variant", "annotation", "annotation_info"
+```shell
+export ATHENA_GENOMICS_NAMESPACE=my-database-name;
+export ATHENA_OUTPUT_BUCKET=my-s3-bucket;
+export ATHENA_GENOMICS_WAREHOUSE=s3://$ATHENA_GENOMICS_WAREHOUSE/warehouse;
+export AWS_PROFILE=my-aws-profile-name;
+uv run python -m iceberg_processor.local_s3_convert \
+  --table $TABLE
+  --parquet-path /my/path/to/future_database/my_vcf.vcf.gz/
+```
+
 ## Queries
 
 We support running count queries against the ingested data. This is very much a work in progress, but here

@@ -41,7 +41,11 @@ def schema_from_local_iceberg(table_meta: data_types.PADataType) -> schema.Schem
     return iceberg.schema()
 
 
-def write_to_local_pq(rows: data_types.PADataType, vcf_name: str, batch_id: str):
+def write_to_local_pq(
+    rows: data_types.PADataType,
+    batch_id: str,
+    vcf_name: str,
+):
     if len(rows) == 0:
         return ""
     schema = schema_from_local_iceberg(rows).as_arrow()
@@ -56,7 +60,11 @@ def write_to_local_pq(rows: data_types.PADataType, vcf_name: str, batch_id: str)
     return path
 
 
-def write_to_s3_pq(rows: data_types.PADataType, vcf_name: str, batch_id: str):
+def write_to_s3_pq(
+    rows: data_types.PADataType,
+    batch_id: str,
+    vcf_name: str,
+):
     if len(rows) == 0:
         return ""
     schema = schema_from_s3_iceberg(rows).as_arrow()

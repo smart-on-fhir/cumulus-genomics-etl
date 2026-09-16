@@ -6,16 +6,15 @@ from pathlib import Path
 import boto3
 import moto
 import pyarrow.parquet as pq
-import sample_lambda
 from moto.moto_server import threaded_moto_server
-from sample_query import _create_sample_shell
 
+from hydrate_sample import sample_lambda, sample_query
 from shared import constants, data_types, iceberg_persist
 
 
 def test_persist_samples():
     with tempfile.TemporaryDirectory() as tmp:
-        shell = _create_sample_shell()
+        shell = sample_query._create_sample_shell()
         shell["note"] = "I am a note"
         shell["subject"]["reference"] = "0123456789abcdef"
         shell["identifier"][0]["value"] = "B8E2838B-8ECA-3E95-E053-DC90240A9212"

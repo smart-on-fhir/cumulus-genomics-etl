@@ -11,7 +11,7 @@ from shared import data_types
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
-
+athena_genomics_namespace = os.environ.get("ATHENA_GENOMICS_NAMESPACE", "default")
 PersistFn = abc.Callable[[data_types.SchemaBackedDataObject, str, str], None]
 
 
@@ -92,9 +92,9 @@ class Database:
                 uri=f"sqlite:///{catalog_db_path}",
                 warehouse=f"file://{warehouse_path}",
             )
-            self.catalog.create_namespace_if_not_exists("default")
+            self.catalog.create_namespace_if_not_exists(athena_genomics_namespace)
 
-        table_identifier = f"default.{table_name}"
+        table_identifier = f"{athena_genomics_namespace}.{table_name}"
         try:
             iceberg_table = self.catalog.load_table(table_identifier)
         except exceptions.NoSuchTableError:
@@ -124,9 +124,9 @@ class Database:
                 warehouse=s3_warehouse_path,
                 **self._glue_catalog_kwargs(),
             )
-            self.catalog.create_namespace_if_not_exists("default")
+            self.catalog.create_namespace_if_not_exists(athena_genomics_namespace)
 
-        table_identifier = f"default.{table_name}"
+        table_identifier = f"{athena_genomics_namespace}.{table_name}"
 
         try:
             iceberg_table = self.catalog.load_table(table_identifier)

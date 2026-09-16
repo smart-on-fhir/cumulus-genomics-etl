@@ -3,9 +3,9 @@ import os
 
 import boto3
 import cyvcf2
-import parse_annotation
 from biocommons import seqrepo
 
+from parse_variants import parse_annotation
 from shared import constants, data_types, iceberg_persist, parse_annotation_headers
 from vrs_src import vrs
 
@@ -43,7 +43,7 @@ def parse_variants(
 
     variant: cyvcf2.Variant
     batch = data_types.Batch()
-    for i, variant in enumerate(vcf(range_str)):
+    for i, variant in enumerate(vcf(range_str) if range_str else vcf):
         if i % 1000 == 0:
             logger.info("Row %i", i)
         if i % CHUNK_SIZE == 0:

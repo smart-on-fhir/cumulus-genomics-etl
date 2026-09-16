@@ -5,9 +5,9 @@ import os
 
 import boto3
 import cyvcf2
-import parse_variant
 from botocore import exceptions
 
+from parse_variants import parse_variant
 from shared import constants, iceberg_persist, pq_persist, s3_utils
 from vrs_src import vrs
 
