@@ -12,7 +12,7 @@ Here's a friendly architecture diagram:
 
 We try to accept as many different VCF formats as we possibly can. Here are our requirements and recommendations:
 
-- File formats: `vcf.gz` with a corrosponding `vcf.gz.tbi`
+- File formats: `vcf.gz` with a corresponding `vcf.gz.tbi`
 - Required annotations:
     - `IHL_VRS`: the VRS ID for the variant. [Official documentation](https://www.ga4gh.org/product/variation-representation/)
     - If you do not have VRS annotations present in your VCFs, we have a preprocessing script that can append them for you
