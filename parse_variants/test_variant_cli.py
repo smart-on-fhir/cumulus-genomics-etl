@@ -57,12 +57,6 @@ def test_run_vcf_parse(tmpdir):
             "vrs_id": "Frank",
         },
         {
-            "genotype": "0/0",
-            "sample_ids": ["SAMPLE1"],
-            "vcf_id": "test_data/test_integration.vcf",
-            "vrs_id": "Steve",
-        },
-        {
             "genotype": "0/1",
             "sample_ids": ["SAMPLE2"],
             "vcf_id": "test_data/test_integration.vcf",

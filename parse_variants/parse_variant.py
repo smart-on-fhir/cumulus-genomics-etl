@@ -24,6 +24,7 @@ CHUNK_SIZE = int(os.environ.get("CHUNK_SIZE_ROWS", "700"))
 SEQ_REPO_DIR = os.environ.get("SEQ_REPO_DIR", "./vrs_src/seqrepo/master/")
 CORE_COUNT: int = os.cpu_count() if os.cpu_count() is not None else 8
 PERSIST_BATCH_SEMAPHORE = asyncio.Semaphore(CORE_COUNT)
+NO_CALL_STR = "-1/-1"
 
 
 def parse_variants(
@@ -61,7 +62,9 @@ def parse_variants(
             logger.info(
                 f"Adding chunk {range_str=} {chunk_no=} to queue. {row_time=}ns"
             )
-            persist_batch(persist_fn, batch, range_str + "_" + str(chunk_no), file_name)
+            persist_batch(
+                persist_fn, batch, range_str + "_" + str(chunk_no + 1), file_name
+            )
             batch = data_types.Batch()
         vrs_id = vrs_id_fn(variant, build, sr)
         if vcf_type == "sample":
@@ -114,13 +117,22 @@ def _process_multi_sample_variant(
     # we're taking all those unique alleles, and for each, listing the samples for that allele
     genotypes: dict[str, list[str]] = {}  # genotype -> list[sample_id]
     for geno, smpl in zip(variant.genotypes, vcf.samples):
-        geno_str = format_genotype(geno[0], geno[1])
-        if not _no_coverage(geno):
-            if geno_str not in genotypes:
-                genotypes[geno_str] = [smpl]
-            else:
-                genotypes[geno_str].append(smpl)
-    # This is unlikely to happen, but you could have a row where every sample is marked as no call
+        if geno[0] == 0 and geno[1] == 0:
+            # The most common genotype for any variant by far is the wild type (0/0)
+            # This means the sample matches the reference genome in this location.
+            # By dropping these on the floor and recording ALL other genotypes (even no call)
+            # we save a ton of space, and get much smaller sample_id arrays
+            continue
+        geno_str = (
+            NO_CALL_STR
+            if _no_coverage(geno)
+            else format_genotype_from_alleles(geno[0], geno[1])
+        )
+        if geno_str not in genotypes:
+            genotypes[geno_str] = [smpl]
+        else:
+            genotypes[geno_str].append(smpl)
+    # This is unlikely to happen, but you could have a row where every sample is marked as wild type
     # we drop that entirely
     if len(genotypes) > 0:
         for geno, samples in genotypes.items():
@@ -177,18 +189,17 @@ def _process_implicit_sample_variant(
     # I think this happens more often with tumor samples, where you have less of a mutational monoculture
     # In both cases, we are throwing those calls on the floor.
     if variant.genotype is None:
-        try:
-            genotype = variant.INFO["GT"].split("/")
-            if genotype == [".", "."]:  # this is another way of indicating no coverage
-                genotype = [-1, -1]
-            genotype = [int(genotype[0]), int(genotype[1])]
-        except Exception:
-            # fallback, let's not toss the GT entirely
-            genotype = (1, 1)
+        genotype = format_genotype(variant.INFO["GT"])
     else:
-        genotype = variant.genotype
+        genotype = format_genotype_from_alleles(
+            variant.genotype[0], variant.genotype[1]
+        )
 
-    if _no_coverage(genotype):
+    if genotype == "0/0":
+        # The most common genotype for any variant by far is the wild type (0/0)
+        # This means the sample matches the reference genome in this location.
+        # By dropping these on the floor and recording ALL other genotypes (even no call)
+        # we save a ton of space, and get much smaller sample_id arrays
         return
     else:
         selected_annotations = parse_annotation.process_annotations(
@@ -203,12 +214,15 @@ def _process_implicit_sample_variant(
             vrs_id,
             gene,
         )
-        batch.sample_variants.add_row(
-            (vrs_id, format_genotype(genotype[0], genotype[1]), [sample_id])
-        )
+        batch.sample_variants.add_row((vrs_id, genotype, [sample_id]))
         batch.parsed_variants.add_row(proc_variant)
 
 
 @functools.cache
-def format_genotype(first, second) -> str:
+def format_genotype(genotype: str) -> str:
+    return genotype.replace(".", "-1")
+
+
+@functools.cache
+def format_genotype_from_alleles(first, second) -> str:
     return f"{first}/{second}"
