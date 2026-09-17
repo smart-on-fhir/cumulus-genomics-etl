@@ -17,17 +17,13 @@ def process_annotations(
     batch: data_types.Batch,
     meta: dict[str, data_types.AnnotationInfo],
     sub_meta: dict[tuple[str, int], data_types.AnnotationInfo],
-    # some annotations are relevant to other parts of the ETL, namely VRS ID and gene
-    # we return those
     annotations_to_return: list[str],
 ) -> dict[str, None | data_types.Annotation]:
     to_return: dict[str, None | data_types.Annotation] = {}
     for ann in variant.INFO:
-        annotations = extract_annotations(vrs_id, ann, meta, sub_meta)
-        for a in annotations:
-            batch.annotations.add_annotation(a)
-            if a.key in annotations_to_return:
-                to_return[a.key] = a
+        extract_annotations(
+            vrs_id, ann, meta, sub_meta, batch, annotations_to_return, to_return
+        )
     return to_return
 
 
@@ -36,7 +32,10 @@ def extract_annotations(
     ann: tuple,
     ann_meta: dict[str, data_types.AnnotationInfo],
     sub_meta: dict[tuple[str, int], data_types.AnnotationInfo],
-) -> list[data_types.Annotation]:
+    batch: data_types.Batch,
+    annotations_to_return: list[str],
+    to_return: dict[str, None | data_types.Annotation],
+) -> None:
     # Some annotations are declared as a string when they're actually a series of values
     # Since this isn't part of the VCF standard, nor any of the defacto extensions
     # We need to deal with this on a case-by-case basis
@@ -45,7 +44,6 @@ def extract_annotations(
     # - a regex to parse the INFO header
     # - a delimiter to parse the annotations
     # - the annotation key
-    rows = []
     misaligned = False
     if ann[0] in parse_annotation_headers.CUSTOM_ANNOTATIONS:
         ann_header = parse_annotation_headers.CUSTOM_ANNOTATIONS[ann[0]]
@@ -61,26 +59,26 @@ def extract_annotations(
                 )
                 misaligned = True
                 key = f"{ann[0]}__{index}"
-                val_str, val_num, val_arr_str, val_arr_num = (None, None, [], [])
+                val_arr_str, val_arr_num = ([], [])
             else:
-                val_str, val_num, val_arr_str, val_arr_num = _parse_value(
+                val_arr_str, val_arr_num = _parse_value(
                     subval, sub_ann_meta.val_type, sub_ann_meta.number
                 )
-            parsed = data_types.Annotation(
-                vrs_id, key, val_str, val_num, val_arr_str, val_arr_num
-            )
-            rows.append(parsed)
+            row = (vrs_id, key, val_arr_str, val_arr_num, val_arr_str, val_arr_num)
+            batch.annotations.add_row(row)
+            if key in annotations_to_return:
+                to_return[key] = data_types.Annotation(*row)
     else:
-        val_str, val_num, val_arr_str, val_arr_num = _parse_value(
+        info = ann_meta.get(ann[0], default)
+        val_arr_str, val_arr_num = _parse_value(
             ann[1],
-            ann_meta.get(ann[0], default).val_type,
-            ann_meta.get(ann[0], default).number,
+            info.val_type,
+            info.number,
         )
-        parsed = data_types.Annotation(
-            vrs_id, ann[0], val_str, val_num, val_arr_str, val_arr_num
-        )
-        rows.append(parsed)
-    return rows
+        row = (vrs_id, ann[0], val_arr_str, val_arr_num)
+        batch.annotations.add_row(row)
+        if ann[0] in annotations_to_return:
+            to_return[ann[0]] = data_types.Annotation(*row)
 
 
 def _safe_cast_float(val) -> float | None:
@@ -93,26 +91,19 @@ def _safe_cast_float(val) -> float | None:
         return None
 
 
-def _parse_value(
-    value, val_type: str, number: str
-) -> tuple[str | None, float | None, list[str], list[float]]:
+def _parse_value(value, val_type: str, number: str) -> tuple[list[str], list[float]]:
     # Annotations can be a string, int, or float. They can also be an array of either of those types
     # I have to break most of that out into separate values to make the schema play nicely with parquets
-    val_str: str | None = None
-    val_num: float | None = None
-    val_arr_str: list[str] | None = []
-    val_arr_num: list[float] | None = []
+    val_arr_str: list[str] = []
+    val_arr_num: list[float] = []
     unknown_type = val_type is None or number is None
     numeric = val_type == "Integer" or val_type == "Float" or val_type == "Flag"
     if unknown_type:
-        val_str = value
+        val_arr_str = value
     elif number == "1" or number == "0":  # single value
-        val_str = None if numeric else value
-        val_num = _safe_cast_float(value) if numeric else None
+        val_arr_str = [] if numeric else [value]
+        val_arr_num = [_safe_cast_float(value)] if numeric else []
     else:  # array
-        # if the row has a single allele, there may be a single value that still belongs to
-        # an annotation with an array type. In this case, we want the value to be a single element
-        # array so that it places nicely with other values
         value = (
             value
             if (hasattr(value, "__iter__") and type(value) is not str)
@@ -125,4 +116,4 @@ def _parse_value(
             else []
         )
 
-    return val_str, val_num, val_arr_str, val_arr_num
+    return val_arr_str, val_arr_num

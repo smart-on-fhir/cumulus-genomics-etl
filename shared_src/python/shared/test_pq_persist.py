@@ -112,32 +112,26 @@ test_data: list[PQData] = [
     PQData(
         empty_obj=lambda: data_types.AnnotationList(),
         starting_data_t=[
-            ("vrs-001", "AF", None, 0.05, [], []),
+            ("vrs-001", "AF", [], [0.05]),
             (
                 "vrs-002",
                 "CLNSIG",
-                "Pathogenic",
-                None,
-                ["Pathogenic", "Likely_pathogenic"],
-                [1.0, 2.0],
+                ["Pathogenic"],
+                [],
             ),
         ],
         starting_data_d=[],
         expected_data=[
             {
                 "key": "AF",
-                "val_arr_num": [],
+                "val_arr_num": [0.05000000074505806],
                 "val_arr_str": [],
-                "val_num": 0.05000000074505806,
-                "val_str": None,
                 "vrs_id": "vrs-001",
             },
             {
                 "key": "CLNSIG",
-                "val_arr_num": [1.0, 2.0],
-                "val_arr_str": ["Pathogenic", "Likely_pathogenic"],
-                "val_num": None,
-                "val_str": "Pathogenic",
+                "val_arr_num": [],
+                "val_arr_str": ["Pathogenic"],
                 "vrs_id": "vrs-002",
             },
         ],

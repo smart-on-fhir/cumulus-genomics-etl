@@ -3,8 +3,8 @@ import logging
 import os
 
 import boto3
-import parse_header
 
+from parse_headers import parse_header
 from shared import constants, pq_persist, s3_utils
 
 s3 = boto3.client("s3", use_ssl=False)

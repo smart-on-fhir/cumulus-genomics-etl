@@ -1,5 +1,8 @@
+import asyncio
+import functools
 import logging
 import os
+import time
 
 import boto3
 import cyvcf2
@@ -19,6 +22,8 @@ logger.setLevel("INFO")
 # If we encounter more monster VCFs, this might need to become configurable
 CHUNK_SIZE = int(os.environ.get("CHUNK_SIZE_ROWS", "700"))
 SEQ_REPO_DIR = os.environ.get("SEQ_REPO_DIR", "./vrs_src/seqrepo/master/")
+CORE_COUNT: int = os.cpu_count() if os.cpu_count() is not None else 8
+PERSIST_BATCH_SEMAPHORE = asyncio.Semaphore(CORE_COUNT)
 
 
 def parse_variants(
@@ -33,6 +38,7 @@ def parse_variants(
     gene_column: str,
     build: str,
 ) -> None:
+    logger.info(f"{CHUNK_SIZE=}, {CORE_COUNT=}")
     vcf_type = parse_annotation_headers.parse_vcf_type(vcf)
     logger.info("Processing VCF with %d samples...", len(vcf.samples))
 
@@ -43,17 +49,19 @@ def parse_variants(
 
     variant: cyvcf2.Variant
     batch = data_types.Batch()
+    start_time = time.time_ns()
     for i, variant in enumerate(vcf(range_str) if range_str else vcf):
-        if i % 1000 == 0:
+        if i % 10000 == 0:
             logger.info("Row %i", i)
         if i % CHUNK_SIZE == 0:
+            finish_time = time.time_ns()
+            row_time = (finish_time - start_time) / CHUNK_SIZE
+            start_time = finish_time
             chunk_no = int(i / CHUNK_SIZE)
-            _persist_batch(
-                persist_fn,
-                batch,
-                range_str + "_" + str(chunk_no),
-                file_name,
+            logger.info(
+                f"Adding chunk {range_str=} {chunk_no=} to queue. {row_time=}ns"
             )
+            persist_batch(persist_fn, batch, range_str + "_" + str(chunk_no), file_name)
             batch = data_types.Batch()
         vrs_id = vrs_id_fn(variant, build, sr)
         if vcf_type == "sample":
@@ -70,11 +78,11 @@ def parse_variants(
                 vrs_id,
                 gene_column,
             )
-    logger.info("Persisting...")
-    _persist_batch(persist_fn, batch, range_str + "_0", file_name)
+    persist_batch(persist_fn, batch, range_str + "_0", file_name)
+    logger.info("All persist tasks done! Exiting.")
 
 
-def _persist_batch(
+def persist_batch(
     persist_fn: iceberg_persist.PersistFn,
     batch: data_types.Batch,
     range_str: str,
@@ -86,7 +94,7 @@ def _persist_batch(
     persist_fn(batch.annotations, range_str, vcf)
     logger.info("Persisting sample variants")
     persist_fn(batch.sample_variants, range_str, vcf)
-    logger.info("Done persisting batch. Resetting accumulator objects")
+    logger.info(f"Done persisting batch {range_str=}")
 
 
 def _process_multi_sample_variant(
@@ -102,11 +110,11 @@ def _process_multi_sample_variant(
     # alleles are represented using their index number, with 0 being the reference allele, 1 being the first alt
     # so 0/0 means both your mom and dad have the reference base pair at this location
     # a vcf row looks like this:
-    #     chrmosome start ref alt <some boring stuff> 0/0 1/1 0/1 1/1 0/1 0/0 0/0 0/0 ...etc
+    #     chromosome start ref alt <some boring stuff> 0/0 1/1 0/1 1/1 0/1 0/0 0/0 0/0 ...etc
     # we're taking all those unique alleles, and for each, listing the samples for that allele
     genotypes: dict[str, list[str]] = {}  # genotype -> list[sample_id]
     for geno, smpl in zip(variant.genotypes, vcf.samples):
-        geno_str = format_genotype(geno)
+        geno_str = format_genotype(geno[0], geno[1])
         if not _no_coverage(geno):
             if geno_str not in genotypes:
                 genotypes[geno_str] = [smpl]
@@ -138,12 +146,9 @@ def safe_get_annotation_str(
     selected_annotations: dict[str, data_types.Annotation | None], key: str
 ) -> str:
     if key in selected_annotations and selected_annotations[key] is not None:
-        values = selected_annotations[key].val_arr_str + [
-            selected_annotations[key].val_str
-        ]
+        values = selected_annotations[key].val_arr_str
         return ", ".join([v for v in values if v is not None])
     else:
-        logger.warning("Gene annotation not found")
         return constants.UNKNOWN
 
 
@@ -198,20 +203,12 @@ def _process_implicit_sample_variant(
             vrs_id,
             gene,
         )
-        batch.sample_variants.add_row((vrs_id, format_genotype(genotype), [sample_id]))
+        batch.sample_variants.add_row(
+            (vrs_id, format_genotype(genotype[0], genotype[1]), [sample_id])
+        )
         batch.parsed_variants.add_row(proc_variant)
 
 
-def format_genotype(genotype) -> str:
-    return f"{_clean_genotype(genotype[0])}/{_clean_genotype(genotype[1])}"
-
-
-def _clean_genotype(genotype_half) -> int:
-    if type(genotype_half) is int:
-        return genotype_half
-    # I had some really wonky VCFs where the calls were reading as booleans. This is the fix
-    elif type(genotype_half) is bool:
-        return 1 if genotype_half else 0
-    else:
-        logger.error(f"Bad value for genotype: {genotype_half}")
-        return 0
+@functools.cache
+def format_genotype(first, second) -> str:
+    return f"{first}/{second}"
