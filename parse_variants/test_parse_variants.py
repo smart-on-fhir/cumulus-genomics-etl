@@ -132,9 +132,7 @@ def test_multi_sample():
     expected_annotations: data_types.AnnotationList = data_types.AnnotationList()
     expected_annotations.vrs_ids = ["A", "A", "B", "B"]
     expected_annotations.keys = ["AF_gnomAD", "IHL_VRS", "AF_gnomAD", "IHL_VRS"]
-    expected_annotations.val_strs = [None, "A", None, "B"]
-    expected_annotations.val_nums = [None, None, None, None]
-    expected_annotations.val_arr_strs = [[], [], [], []]
+    expected_annotations.val_arr_strs = [[], ["A"], [], ["B"]]
     expected_annotations.val_arr_nums = [
         [0.07999999821186066, 0.029999999329447746],
         [],
@@ -190,9 +188,7 @@ def test_no_coverage_sample():
     expected_annotations: data_types.AnnotationList = data_types.AnnotationList()
     expected_annotations.vrs_ids = ["B", "B"]
     expected_annotations.keys = ["AF_gnomAD", "IHL_VRS"]
-    expected_annotations.val_strs = [None, "B"]
-    expected_annotations.val_nums = [None, None]
-    expected_annotations.val_arr_strs = [[], []]
+    expected_annotations.val_arr_strs = [[], ["B"]]
     expected_annotations.val_arr_nums = [[0.18000000715255737], []]
     assert expected_annotations.to_tuple(vcf_name, range_str) == annotations.to_tuple(
         vcf_name, range_str
@@ -262,30 +258,30 @@ def test_no_sample():
         "DP",
         "IHL_VRS",
     ]
-    expected_annotations.val_strs = [
-        "0/1",
-        None,
-        "A",
-        "1/1",
-        None,
-        "B",
-        "0/0",
-        None,
-        "C",
+    expected_annotations.val_arr_strs = [
+        [
+            "0/1",
+        ],
+        [],
+        [
+            "A",
+        ],
+        [
+            "1/1",
+        ],
+        [],
+        [
+            "B",
+        ],
+        [
+            "0/0",
+        ],
+        [],
+        [
+            "C",
+        ],
     ]
-    expected_annotations.val_nums = [
-        None,
-        30.0,
-        None,
-        None,
-        25.0,
-        None,
-        None,
-        40.0,
-        None,
-    ]
-    expected_annotations.val_arr_strs = [[], [], [], [], [], [], [], [], []]
-    expected_annotations.val_arr_nums = [[], [], [], [], [], [], [], [], []]
+    expected_annotations.val_arr_nums = [[], [30.0], [], [], [25.0], [], [], [40.0], []]
     assert expected_annotations.to_tuple(vcf_name, range_str) == annotations.to_tuple(
         vcf_name, range_str
     )

@@ -73,51 +73,29 @@ def test_run_vcf_parse(tmpdir):
     annotation_rows = pq.read_table(parquet_files["annotation"]).to_pylist()
     assert annotation_rows == [
         {
-            "vrs_id": "Frank",
             "key": "AF_gnomAD",
-            "val_str": None,
-            "val_num": None,
-            "val_arr_str": [],
             "val_arr_num": [0.07999999821186066, 0.029999999329447746],
-        },
-        {
-            "vrs_id": "Frank",
-            "key": "IntAnn",
-            "val_str": None,
-            "val_num": 42.0,
             "val_arr_str": [],
-            "val_arr_num": [],
-        },
-        {
             "vrs_id": "Frank",
+        },
+        {"key": "IntAnn", "val_arr_num": [42.0], "val_arr_str": [], "vrs_id": "Frank"},
+        {
             "key": "IHL_VRS",
-            "val_str": "Frank",
-            "val_num": None,
-            "val_arr_str": [],
             "val_arr_num": [],
+            "val_arr_str": ["Frank"],
+            "vrs_id": "Frank",
         },
         {
-            "vrs_id": "Steve",
             "key": "AF_gnomAD",
-            "val_str": None,
-            "val_num": None,
-            "val_arr_str": [],
             "val_arr_num": [0.18000000715255737],
-        },
-        {
-            "vrs_id": "Steve",
-            "key": "IntAnn",
-            "val_str": None,
-            "val_num": 42.0,
             "val_arr_str": [],
-            "val_arr_num": [],
-        },
-        {
             "vrs_id": "Steve",
+        },
+        {"key": "IntAnn", "val_arr_num": [42.0], "val_arr_str": [], "vrs_id": "Steve"},
+        {
             "key": "IHL_VRS",
-            "val_str": "Steve",
-            "val_num": None,
-            "val_arr_str": [],
             "val_arr_num": [],
+            "val_arr_str": ["Steve"],
+            "vrs_id": "Steve",
         },
     ]

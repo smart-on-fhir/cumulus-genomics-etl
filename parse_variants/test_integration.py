@@ -82,24 +82,18 @@ class Persistence(unittest.TestCase):
                     "vrs_id": "Frank",
                     "val_arr_num": [0.07999999821186066, 0.029999999329447746],
                     "val_arr_str": [],
-                    "val_num": None,
-                    "val_str": None,
                 },
                 {
                     "key": "IntAnn",
                     "vrs_id": "Frank",
-                    "val_arr_num": [],
+                    "val_arr_num": [42.0],
                     "val_arr_str": [],
-                    "val_num": 42.0,
-                    "val_str": None,
                 },
                 {
                     "key": "IHL_VRS",
                     "vrs_id": "Frank",
                     "val_arr_num": [],
-                    "val_arr_str": [],
-                    "val_num": None,
-                    "val_str": "Frank",
+                    "val_arr_str": ["Frank"],
                 },
             ]
             self.assertEqual(expected_annotations, annotations)

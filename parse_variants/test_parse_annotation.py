@@ -20,8 +20,6 @@ class Persistence(unittest.TestCase):
         expected_annotations: data_types.AnnotationList = data_types.AnnotationList()
         expected_annotations.vrs_ids = ["1-49554-A"]
         expected_annotations.keys = ["Gene_with_variant"]
-        expected_annotations.val_strs = [None]
-        expected_annotations.val_nums = [None]
         expected_annotations.val_arr_strs = [["OR4G4P"]]
         expected_annotations.val_arr_nums = [[]]
 
@@ -39,10 +37,8 @@ class Persistence(unittest.TestCase):
         expected_annotations: data_types.AnnotationList = data_types.AnnotationList()
         expected_annotations.vrs_ids = ["1-49554-A"]
         expected_annotations.keys = ["AC"]
-        expected_annotations.val_strs = [None]
-        expected_annotations.val_nums = [123.0]
         expected_annotations.val_arr_strs = [[]]
-        expected_annotations.val_arr_nums = [[]]
+        expected_annotations.val_arr_nums = [[123.0]]
 
         self.assertEqual(
             expected_annotations.to_tuple("", ""), actual_annotations.to_tuple("", "")
@@ -58,8 +54,6 @@ class Persistence(unittest.TestCase):
         expected_annotations: data_types.AnnotationList = data_types.AnnotationList()
         expected_annotations.vrs_ids = ["1-49554-A"]
         expected_annotations.keys = ["AN"]
-        expected_annotations.val_strs = [None]
-        expected_annotations.val_nums = [None]
         expected_annotations.val_arr_strs = [[]]
         expected_annotations.val_arr_nums = [[3611]]
 

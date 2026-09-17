@@ -174,32 +174,18 @@ annotation = schema.Schema(
         name="key", field_id=2, field_type=types.StringType(), required=True
     ),
     types.NestedField(
-        name="val_str",
-        field_id=3,
-        field_type=types.StringType(),
-        required=False,
-        nullable=True,
-    ),
-    types.NestedField(
-        name="val_num",
-        field_id=4,
-        field_type=types.FloatType(),
-        required=False,
-        nullable=True,
-    ),
-    types.NestedField(
         name="val_arr_str",
-        field_id=5,
+        field_id=3,
         field_type=types.ListType(
-            element_id=6, element_type=types.StringType(), nullable=True
+            element_id=4, element_type=types.StringType(), nullable=True
         ),
         required=True,
     ),
     types.NestedField(
         name="val_arr_num",
-        field_id=7,
+        field_id=5,
         field_type=types.ListType(
-            element_id=8, element_type=types.FloatType(), nullable=True
+            element_id=6, element_type=types.FloatType(), nullable=True
         ),
         required=True,
     ),
@@ -610,8 +596,6 @@ class SampleVariantList(SchemaBackedDataObject):
 class Annotation:
     vrs_id: str
     key: str
-    val_str: str | None
-    val_num: float | None
     val_arr_str: list[str]
     val_arr_num: list[float]
 
@@ -620,8 +604,6 @@ class AnnotationList(SchemaBackedDataObject):
     def __init__(self):
         self.vrs_ids: list[str] = []
         self.keys: list[str] = []
-        self.val_strs: list[str | None] = []
-        self.val_nums: list[float | None] = []
         self.val_arr_strs: list[list[str]] = []
         self.val_arr_nums: list[list[float]] = []
 
@@ -638,8 +620,6 @@ class AnnotationList(SchemaBackedDataObject):
         return (
             self.vrs_ids,
             self.keys,
-            self.val_strs,
-            self.val_nums,
             self.val_arr_strs,
             self.val_arr_nums,
         )
@@ -647,16 +627,12 @@ class AnnotationList(SchemaBackedDataObject):
     def add_row(self, row: tuple):
         self.vrs_ids.append(row[0])
         self.keys.append(row[1])
-        self.val_strs.append(row[2])
-        self.val_nums.append(row[3])
-        self.val_arr_strs.append(row[4])
-        self.val_arr_nums.append(row[5])
+        self.val_arr_strs.append(row[2])
+        self.val_arr_nums.append(row[3])
 
     def add_annotation(self, row: Annotation):
         self.vrs_ids.append(row.vrs_id)
         self.keys.append(row.key)
-        self.val_strs.append(row.val_str)
-        self.val_nums.append(row.val_num)
         self.val_arr_strs.append(row.val_arr_str)
         self.val_arr_nums.append(row.val_arr_num)
 
