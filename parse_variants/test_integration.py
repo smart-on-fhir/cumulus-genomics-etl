@@ -65,13 +65,13 @@ class Persistence(unittest.TestCase):
                 {
                     "genotype": "0/1",
                     "vrs_id": "Frank",
-                    "sample_ids": ["SAMPLE1"],
+                    "sample_ids": [0],
                     constants.SHARED_COLUMNS_VCF_ID: "test_integration.vcf",
                 },
                 {
                     "genotype": "1/2",
                     "vrs_id": "Frank",
-                    "sample_ids": ["SAMPLE2"],
+                    "sample_ids": [1],
                     constants.SHARED_COLUMNS_VCF_ID: "test_integration.vcf",
                 },
             ]

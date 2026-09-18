@@ -7,7 +7,7 @@ import cyvcf2
 
 from hydrate_sample import deidentify, sample_query
 from parse_headers import parse_header
-from shared import pq_persist
+from shared import data_types, pq_persist
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -37,7 +37,7 @@ def run_parse_headers(
 
 
 def run_sample_hydrate(
-    sample_ids: list[str],
+    sample_ids: list[data_types.SampleIndexPair],
     athena_mapping_path: str,
     mrn_mapping_path: str,
     persist_path: str,
@@ -62,7 +62,13 @@ def run(
     persist_path = str(pathlib.Path(persist_path) / get_file_name(vcf_path))
     os.makedirs(persist_path, exist_ok=True)
     sample_ids = run_parse_headers(vcf_path, persist_path, vcf_build, vcf_tbi_path)
-    sample_ids = [sample_ids[i : i + 50] for i in range(0, len(sample_ids), 50)]
+    sample_ids = [
+        [
+            data_types.SampleIndexPair(sample_id=s, sample_index=i)
+            for s in sample_ids[i : i + 50]
+        ]
+        for i in range(0, len(sample_ids), 50)
+    ]
     for samples in sample_ids:
         run_sample_hydrate(
             samples,

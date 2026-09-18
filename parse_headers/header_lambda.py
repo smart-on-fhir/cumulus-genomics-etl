@@ -5,7 +5,7 @@ import os
 import boto3
 
 from parse_headers import parse_header
-from shared import constants, pq_persist, s3_utils
+from shared import constants, data_types, pq_persist, s3_utils
 
 s3 = boto3.client("s3", use_ssl=False)
 sqs = boto3.client("sqs")
@@ -53,24 +53,25 @@ def lambda_handler(event, context):
     )
     vcf.close()
     sample_ids = [
-        [s.sample_id for s in samples[i : i + 50]] for i in range(0, len(samples), 50)
+        [data_types.SampleIndexPair(s.sample_id, i) for s in samples[i : i + 50]]
+        for i in range(0, len(samples), 50)
     ]
     for i, batch in enumerate(sample_ids):
         _async_dispatch_hydrate_samples(
             sample_queue, i, batch, vcf_build, samples[0].vcf
         )
+    return {"statusCode": 200, "message": "Good."}
 
 
 def _async_dispatch_hydrate_samples(
-    queue_url: str, batch_num: int, samples: list[str], build: str, vcf: str
+    queue_url: str,
+    batch_num: int,
+    samples: list[data_types.SampleIndexPair],
+    build: str,
+    vcf: str,
 ):
     logger.info(
         f"Dispatching a parsing job {queue_url=} for sample: {batch_num=} {vcf=}..."
     )
-    body = {
-        "build": build,
-        "vcf": vcf,
-        "batch_num": batch_num,
-        "sample_ids": samples,
-    }
-    sqs.send_message(QueueUrl=queue_url, MessageBody=json.dumps(body))
+    body = data_types.SampleBatch(build, vcf, batch_num, samples)
+    sqs.send_message(QueueUrl=queue_url, MessageBody=body.model_dump_json())

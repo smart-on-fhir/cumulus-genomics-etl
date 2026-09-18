@@ -27,7 +27,7 @@ class Persistence(unittest.TestCase):
             "chr2-2000-G",
         ]
         rows_before.genotype = ["0/1", "1/2", "0/0", "0/1"]
-        rows_before.sample_ids = [["SAMPLE1"], ["SAMPLE2"], ["SAMPLE1"], ["SAMPLE2"]]
+        rows_before.sample_ids = [[0], [1], [0], [1]]
 
         with moto.mock_aws():
             s3 = boto3.client(
@@ -57,25 +57,25 @@ class Persistence(unittest.TestCase):
             {
                 "genotype": "0/1",
                 "vrs_id": "chr1-1000-A",
-                "sample_ids": ["SAMPLE1"],
+                "sample_ids": [0],
                 constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "1/2",
                 "vrs_id": "chr1-1000-A",
-                "sample_ids": ["SAMPLE2"],
+                "sample_ids": [1],
                 constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "0/0",
                 "vrs_id": "chr2-2000-G",
-                "sample_ids": ["SAMPLE1"],
+                "sample_ids": [0],
                 constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "0/1",
                 "vrs_id": "chr2-2000-G",
-                "sample_ids": ["SAMPLE2"],
+                "sample_ids": [1],
                 constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
         ]
@@ -90,7 +90,7 @@ class Persistence(unittest.TestCase):
             "chr2-2000-G",
         ]
         rows_before.genotype = ["0/1", "1/2", "0/0", "0/1"]
-        rows_before.sample_ids = [["SAMPLE1"], ["SAMPLE2"], ["SAMPLE1"], ["SAMPLE2"]]
+        rows_before.sample_ids = [[0], [1], [0], [1]]
         with tempfile.TemporaryDirectory() as tmpdir:
             db = iceberg_persist.Database("fake_bucket", None, tmpdir)
             db.write_to_fs_iceberg(rows_before, "chr1:1:2", "foo.vcf.gz")
@@ -103,25 +103,25 @@ class Persistence(unittest.TestCase):
             {
                 "genotype": "0/1",
                 "vrs_id": "chr1-1000-A",
-                "sample_ids": ["SAMPLE1"],
+                "sample_ids": [0],
                 constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "1/2",
                 "vrs_id": "chr1-1000-A",
-                "sample_ids": ["SAMPLE2"],
+                "sample_ids": [1],
                 constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "0/0",
                 "vrs_id": "chr2-2000-G",
-                "sample_ids": ["SAMPLE1"],
+                "sample_ids": [0],
                 constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
             {
                 "genotype": "0/1",
                 "vrs_id": "chr2-2000-G",
-                "sample_ids": ["SAMPLE2"],
+                "sample_ids": [1],
                 constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
             },
         ]

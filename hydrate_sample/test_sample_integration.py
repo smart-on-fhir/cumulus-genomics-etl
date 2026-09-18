@@ -1,5 +1,4 @@
 import io
-import json
 import tempfile
 from pathlib import Path
 
@@ -18,6 +17,7 @@ def test_persist_samples():
         shell["note"] = "I am a note"
         shell["subject"]["reference"] = "0123456789abcdef"
         shell["identifier"][0]["value"] = "B8E2838B-8ECA-3E95-E053-DC90240A9212"
+        shell["identifier"][1]["value"] = "0"
         shell["_vcf_id"] = "my_vcf"
         sample = data_types.SampleList([shell])
         db = iceberg_persist.Database("", None, tmp)
@@ -67,14 +67,19 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch):
             event = {
                 "Records": [
                     {
-                        constants.SQS_MESSAGE_BODY: json.dumps(
-                            {
-                                "build": "GRCh38",
-                                "vcf": "foo.bar.vcf.gz",
-                                "batch_num": 1,
-                                "sample_ids": ["my_sample", "your_sample"],
-                            }
-                        )
+                        constants.SQS_MESSAGE_BODY: data_types.SampleBatch(
+                            build="GRCh38",
+                            vcf="foo.bar.vcf.gz",
+                            batch_num=1,
+                            sample_ids=[
+                                data_types.SampleIndexPair(
+                                    sample_id="my_sample", sample_index=0
+                                ),
+                                data_types.SampleIndexPair(
+                                    sample_id="your_sample", sample_index=1
+                                ),
+                            ],
+                        ).model_dump_json()
                     }
                 ]
             }
@@ -105,7 +110,11 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch):
                         {
                             "system": "http://lab-info-system.org/specimens",
                             "value": "my_sample",
-                        }
+                        },
+                        {
+                            "system": "http://internal.invalid/vcf-sample-index",
+                            "value": "0",
+                        },
                     ],
                     "_batch_number": 1,
                     "_vcf_id": "foo.bar.vcf.gz",
@@ -128,7 +137,11 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch):
                         {
                             "system": "http://lab-info-system.org/specimens",
                             "value": "your_sample",
-                        }
+                        },
+                        {
+                            "system": "http://internal.invalid/vcf-sample-index",
+                            "value": "1",
+                        },
                     ],
                     "_batch_number": 1,
                     "_vcf_id": "foo.bar.vcf.gz",
