@@ -74,7 +74,7 @@ def parse_variants(
         else:
             _process_implicit_sample_variant(
                 variant,
-                os.path.basename(file_name),
+                0,
                 batch,
                 meta,
                 sub_meta,
@@ -115,8 +115,11 @@ def _process_multi_sample_variant(
     # a vcf row looks like this:
     #     chromosome start ref alt <some boring stuff> 0/0 1/1 0/1 1/1 0/1 0/0 0/0 0/0 ...etc
     # we're taking all those unique alleles, and for each, listing the samples for that allele
-    genotypes: dict[str, list[str]] = {}  # genotype -> list[sample_id]
-    for geno, smpl in zip(variant.genotypes, vcf.samples):
+    genotypes: dict[str, list[int]] = {}  # genotype -> list[sample_id]
+    # Rather than mapping to the actual ID, we map to the index within the list of sample ids
+    # Having a consistent width, numeric type helps a lot later with searching within
+    # These sample ID lists
+    for sample_id_idx, geno in enumerate(variant.genotypes):
         if geno[0] == 0 and geno[1] == 0:
             # The most common genotype for any variant by far is the wild type (0/0)
             # This means the sample matches the reference genome in this location.
@@ -129,9 +132,9 @@ def _process_multi_sample_variant(
             else format_genotype_from_alleles(geno[0], geno[1])
         )
         if geno_str not in genotypes:
-            genotypes[geno_str] = [smpl]
+            genotypes[geno_str] = [sample_id_idx]
         else:
-            genotypes[geno_str].append(smpl)
+            genotypes[geno_str].append(sample_id_idx)
     # This is unlikely to happen, but you could have a row where every sample is marked as wild type
     # we drop that entirely
     if len(genotypes) > 0:
@@ -170,7 +173,7 @@ def _no_coverage(geno) -> bool:
 
 def _process_implicit_sample_variant(
     variant: cyvcf2.Variant,
-    sample_id: str,
+    sample_id_index: int,
     batch: data_types.Batch,
     meta: dict[str, data_types.AnnotationInfo],
     sub_meta: dict[tuple[str, int], data_types.AnnotationInfo],
@@ -214,7 +217,7 @@ def _process_implicit_sample_variant(
             vrs_id,
             gene,
         )
-        batch.sample_variants.add_row((vrs_id, genotype, [sample_id]))
+        batch.sample_variants.add_row((vrs_id, genotype, [sample_id_index]))
         batch.parsed_variants.add_row(proc_variant)
 
 

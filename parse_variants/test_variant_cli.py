@@ -46,19 +46,19 @@ def test_run_vcf_parse(tmpdir):
     assert sample_variant_rows == [
         {
             "genotype": "0/1",
-            "sample_ids": ["SAMPLE1"],
+            "sample_ids": [0],
             "vcf_id": "test_data/test_integration.vcf",
             "vrs_id": "Frank",
         },
         {
             "genotype": "1/2",
-            "sample_ids": ["SAMPLE2"],
+            "sample_ids": [1],
             "vcf_id": "test_data/test_integration.vcf",
             "vrs_id": "Frank",
         },
         {
             "genotype": "0/1",
-            "sample_ids": ["SAMPLE2"],
+            "sample_ids": [1],
             "vcf_id": "test_data/test_integration.vcf",
             "vrs_id": "Steve",
         },

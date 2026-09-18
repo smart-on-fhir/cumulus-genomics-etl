@@ -119,9 +119,9 @@ def test_multi_sample():
     ]
     expected_sample_vars.genotype = ["0/1", "1/2", "0/1"]
     expected_sample_vars.sample_ids = [
-        ["SAMPLE1"],
-        ["SAMPLE2"],
-        ["SAMPLE2"],
+        [0],
+        [1],
+        [1],
     ]
 
     assert expected_sample_vars.to_tuple(
@@ -178,7 +178,7 @@ def test_no_coverage_sample():
     expected_sample_vars: data_types.SampleVariantList = data_types.SampleVariantList()
     expected_sample_vars.vrs_ids = ["A", "B"]
     expected_sample_vars.genotype = ["-1/-1", "0/-1"]
-    expected_sample_vars.sample_ids = [["SAMPLE1"], ["SAMPLE1"]]
+    expected_sample_vars.sample_ids = [[0], [0]]
     assert expected_sample_vars.to_tuple(
         vcf_name, range_str
     ) == sample_variants.to_tuple(vcf_name, range_str)
@@ -239,11 +239,7 @@ def test_no_sample():
     expected_sample_vars.vrs_ids = ["A", "B", "D"]
     expected_sample_vars.allele_1 = [0, 1, 0]
     expected_sample_vars.genotype = ["0/1", "1/1", "-1/-1"]
-    expected_sample_vars.sample_ids = [
-        ["test_no_sample.vcf.gz"],
-        ["test_no_sample.vcf.gz"],
-        ["test_no_sample.vcf.gz"],
-    ]
+    expected_sample_vars.sample_ids = [[0], [0], [0]]
     assert expected_sample_vars.to_tuple(
         vcf_name, range_str
     ) == sample_variants.to_tuple(vcf_name, range_str)

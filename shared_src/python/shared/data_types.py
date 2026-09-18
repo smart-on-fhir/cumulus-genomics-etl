@@ -2,6 +2,7 @@ import dataclasses
 import datetime
 import logging
 
+import pydantic
 from pyiceberg import partitioning, schema, transforms, types
 
 from shared import constants
@@ -134,7 +135,7 @@ sample_variant = schema.Schema(
     types.NestedField(
         name="sample_ids",
         field_id=3,
-        field_type=types.ListType(element_id=4, element_type=types.StringType()),
+        field_type=types.ListType(element_id=4, element_type=types.IntegerType()),
         required=True,
     ),
     types.NestedField(
@@ -561,7 +562,7 @@ class SampleVariantList(SchemaBackedDataObject):
     def __init__(self):
         self.vrs_ids: list[str] = []
         self.genotype: list[str] = []
-        self.sample_ids: list[list[str]] = []
+        self.sample_ids: list[list[int]] = []
 
     def table_name(self) -> str:
         return "sample_variant"
@@ -721,3 +722,15 @@ def from_table_name(table_name: str) -> PADataType:
             return SampleList([])
         case _:
             raise TableDNE(table_name)
+
+
+class SampleIndexPair(pydantic.BaseModel):
+    sample_id: str
+    sample_index: int
+
+
+class SampleBatch(pydantic.BaseModel):
+    build: str
+    vcf: str
+    batch_num: int
+    sample_ids: list[SampleIndexPair]
