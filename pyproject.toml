@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", "./api/src"]
 
 [tool.ruff.lint]
 extend-ignore = ["N999", "BLE001"]

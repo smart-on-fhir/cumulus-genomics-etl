@@ -97,7 +97,7 @@ def test_run_parse_headers(tmpdir):
                     "system": "http://lab-info-system.org/specimens",
                     "value": "SAMPLE2",
                 },
-                {"system": "http://internal.invalid/vcf-sample-index", "value": "0"},
+                {"system": "http://internal.invalid/vcf-sample-index", "value": "1"},
             ],
             "_batch_number": 1,
             "_vcf_id": vcf_path,

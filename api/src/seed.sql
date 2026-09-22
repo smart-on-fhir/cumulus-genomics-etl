@@ -1,8 +1,6 @@
 CREATE TABLE annotation (
     vrs_id VARCHAR,
     key VARCHAR,
-    val_str VARCHAR,
-    val_num REAL,
     val_arr_str VARCHAR[],
     val_arr_num REAL[],
     run_id VARCHAR,
@@ -12,8 +10,6 @@ CREATE TABLE annotation (
 INSERT INTO annotation (
     vrs_id,
     key,
-    val_str,
-    val_num,
     val_arr_str,
     val_arr_num,
     run_id,
@@ -22,19 +18,15 @@ INSERT INTO annotation (
     (
         'vrs.12345',
         'gene_symbol',
-        'BRCA1',
-        NULL,
         ARRAY['BRCA1', 'RNF53'],
-        NULL,
+        ARRAY[],
         'run_2026_09_01',
         'chunk_001'
     ),
     (
         'vrs.67890',
         'allele_frequency',
-        NULL,
-        0.0042,
-        NULL,
+        ARRAY[],
         ARRAY[0.0042, 0.0039, 0.0045],
         'run_2026_09_01',
         'chunk_002'
@@ -81,7 +73,7 @@ INSERT INTO annotation_info (
 CREATE TABLE sample_variant (
     vrs_id VARCHAR,
     genotype VARCHAR,
-    sample_ids VARCHAR[],
+    sample_ids INT[],
     run_id VARCHAR,
     chunk_id VARCHAR
 );
@@ -96,14 +88,14 @@ INSERT INTO sample_variant (
     (
         'vrs.12345',
         '0/1',
-        ['HG002_sample'],
+        [0],
         'run_2026_09_01',
         'chunk_001'
     ),
     (
         'vrs.67890',
         '1,1',
-        ['HG003_sample'],
+        [1],
         'run_2026_09_01',
         'chunk_002'
     );
@@ -183,3 +175,52 @@ INSERT INTO vcf (
         'run_2026_09_01',
         'chunk_002'
     );
+
+-- Create Table
+CREATE TABLE sample (
+    resourceType VARCHAR,
+    status VARCHAR,
+    receivedTime VARCHAR,
+    note VARCHAR,
+    subject STRUCT(
+        id VARCHAR,
+        display VARCHAR,
+        type VARCHAR,
+        reference VARCHAR
+    ),
+    identifier STRUCT(
+        system VARCHAR,
+        value VARCHAR
+    )[],
+    _batch_number INTEGER,
+    _vcf_id VARCHAR
+);
+
+-- Insert Data
+INSERT INTO sample VALUES
+(
+    'Specimen',
+    'available',
+    '2026-01-01',
+    'DNA sequencing data from sample ID SYNTH_F001 in VCF /mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz with build GRCh38',
+    {'id': NULL, 'display': NULL, 'type': NULL, 'reference': '08fc9d15-9725-4e4e-89a0-fd47f7626a99'},
+    [
+        {'system': 'http://lab-info-system.org/specimens', 'value': 'HG002_sample'},
+        {'system': 'http://internal.invalid/vcf-sample-index', 'value': '0'}
+    ],
+    1,
+    '/mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz'
+),
+(
+    'Specimen',
+    'available',
+    '2026-01-01',
+    'DNA sequencing data from sample ID SYNTH_M001 in VCF /mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz with build GRCh38',
+    {'id': NULL, 'display': NULL, 'type': NULL, 'reference': 'a8b5ff8b-0076-4ef5-ae41-b741ee3b16a4'},
+    [
+        {'system': 'http://lab-info-system.org/specimens', 'value': 'HG003_sample'},
+        {'system': 'http://internal.invalid/vcf-sample-index', 'value': '1'}
+    ],
+    1,
+    '/mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz'
+);
