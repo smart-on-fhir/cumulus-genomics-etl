@@ -64,10 +64,12 @@ def run(
     sample_ids = run_parse_headers(vcf_path, persist_path, vcf_build, vcf_tbi_path)
     sample_ids = [
         [
-            data_types.SampleIndexPair(sample_id=s, sample_index=i)
-            for s in sample_ids[i : i + 50]
+            data_types.SampleIndexPair(sample_id=s, sample_index=global_idx)
+            for global_idx, s in enumerate(
+                sample_ids[batch_start : batch_start + 50], start=batch_start
+            )
         ]
-        for i in range(0, len(sample_ids), 50)
+        for batch_start in range(0, len(sample_ids), 50)
     ]
     for samples in sample_ids:
         run_sample_hydrate(

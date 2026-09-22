@@ -156,6 +156,48 @@ Resources:
             RestApiId: !Ref VariantApi
             Path: /annotation/{annotation_key}/{vrs_id}
             Method: GET
+        PostSampleQuery:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /query/sample
+            Method: POST
+        PostVariantQuery:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /query/variant
+            Method: POST
+        PostAnnotationQuery:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /query/annotation
+            Method: POST
+        PostSampleCountQuery:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /query/sample/count
+            Method: POST
+        PostVariantCountQuery:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /query/variant/count
+            Method: POST
+        PostAnnotationCountQuery:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /query/annotation/count
+            Method: POST
+        GetQueryResults:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /query/results/{execution_id}
+            Method: GET
       Environment:
         Variables:
           ENVIRONMENT: !Ref Environment

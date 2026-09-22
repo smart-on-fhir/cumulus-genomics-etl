@@ -6,5 +6,6 @@ COPY api/src/requirements.txt requirements.txt
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
 COPY api/src/*.py ./
+COPY api/src/query ./query
 
-CMD [ "variant_api.lambda_handler" ]
+CMD [ "routing.lambda_handler" ]

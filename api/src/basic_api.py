@@ -1,10 +1,10 @@
 import dataclasses
-import json
 import logging
 from collections import abc
 from typing import Any
 
 import athena_query
+import request_utils
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -53,12 +53,12 @@ def query_sample_variant(request_params: RequestParams) -> str:
             :sample_id AS sample_id
         FROM variant v
         JOIN sample_variant sv
-        ON v.vrs_id = sv.vrs_id
-        LEFT JOIN annotation a
-        ON a.vrs_id = v.vrs_id
-        WHERE v.vrs_id = :vrs_id
-            AND contains(sv.sample_ids, :sample_id) 
-        ORDER BY v.vrs_id, a.key
+            ON v.vrs_id = sv.vrs_id
+        INNER JOIN sample
+            ON contains(sv.sample_ids, CAST(sample.identifier[2].value AS integer))
+        WHERE v.vrs_id = :vrs_id AND
+            sample.identifier[1].value = :sample_id
+        ORDER BY v.vrs_id
     """
     return athena_query.execute_athena_query(
         query,
@@ -194,27 +194,11 @@ def run_request(event: dict[str, Any]) -> tuple[str, int]:
 
 
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
-    cors_headers = {
-        "Access-Control-Allow-Headers": "Content-Type",
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "POST, GET",
-    }
-
     try:
         if event.get("httpMethod") == "OPTIONS":
-            return {"statusCode": 200, "headers": cors_headers, "body": ""}
-
+            return request_utils.format_response_body("", 200)
         result, code = run_request(event)
-        response = {
-            "statusCode": code,
-            "body": result,
-            "headers": cors_headers,
-        }
-        return response
+        return request_utils.format_response_body(result, code)
     except Exception as e:
         logger.exception("Error handling request")
-        return {
-            "statusCode": 500,
-            "body": json.dumps({"error": str(e)}),
-            "headers": cors_headers,
-        }
+        return request_utils.format_response_body({"error": str(e)}, 500)

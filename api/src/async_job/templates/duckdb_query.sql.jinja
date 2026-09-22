@@ -1,0 +1,78 @@
+WITH matching_variants AS (
+    SELECT variant.vrs_id AS vrs_id
+    FROM variant
+    {% if genotypes %}
+        INNER JOIN sample_variant AS sv ON sv.vrs_id = variant.vrs_id
+    {% endif %}
+    {% if frequency %}
+        LEFT JOIN annotation AS freq
+            ON freq.key = 'IHL_GNOMAD_AF' AND freq.vrs_id = variant.vrs_id
+    {% endif %}
+    {% if pathogenicity %}
+        LEFT JOIN annotation AS patho
+            ON patho.key = 'IHL_CLASS' AND patho.vrs_id = variant.vrs_id
+    {% endif %}
+    {% for annotation in annotations %}
+        LEFT JOIN annotation AS ann_{{ loop.index0 }}
+            ON ann_{{ loop.index0 }}.key = :annotation_{{ loop.index0 }}_key
+            AND ann_{{ loop.index0 }}.vrs_id = variant.vrs_id
+    {% endfor %}
+    WHERE TRUE
+    {% if genotypes %}
+        AND CONTAINS(:genotypes, sv.genotype)
+    {% endif %}
+    {% if vrs_ids %}
+        AND variant.vrs_id IN (SELECT x FROM unnest($vrs_ids) AS t(x))
+    {% endif %}
+    {% if regions %}
+        AND (
+        {% for region in regions %}
+            {% if not loop.first %}OR {% endif %}
+            (variant.chrom = :region_{{ loop.index0 }}_chromosome
+             AND variant.start >= :region_{{ loop.index0 }}_start
+             AND variant.start <= :region_{{ loop.index0 }}_end)
+        {% endfor %}
+        )
+    {% endif %}
+    {% if genes %}
+        AND variant.gene IN (SELECT x FROM unnest($genes) AS t(x))
+    {% endif %}
+    {% if frequency %}
+        AND freq.val_arr_num[1] {{ frequency.operator }} :frequency
+    {% endif %}
+    {% if pathogenicity %}
+        AND list_has_any(patho.val_arr_str, $pathogenicity)
+    {% endif %}
+    {% for annotation in annotations %}
+        {%- set i = loop.index0 %}
+        {%- if annotation.type == 'numeric' %}
+        {%- set op = annotation.predicate.operator %}
+        {%- if op == '=' %}
+      AND list_contains(ann_{{ i }}.val_arr_num, $annotation_{{ i }})
+        {%- elif op in ['>', '>='] %}
+      AND list_max(ann_{{ i }}.val_arr_num) {{ op }} $annotation_{{ i }}
+        {%- elif op in ['<', '<='] %}
+      AND list_min(ann_{{ i }}.val_arr_num) {{ op }} $annotation_{{ i }}
+        {%- else %}
+      {{ raise("unsupported operator: " ~ op) }}
+        {%- endif %}
+        {%- else %}
+      AND list_has_any(ann_{{ i }}.val_arr_str, $annotation_{{ i }})
+        {%- endif %}
+    {% endfor %}
+)
+{% if query_type == 'count' %}
+SELECT count(*) as count
+{% else %}
+SELECT {{ table }}.*
+{% endif %}
+FROM {{ table }}
+{% if table == 'sample' %}
+    INNER JOIN sample_variant
+        ON contains(sample_variant.sample_ids, CAST(sample.identifier[2].value AS INT))
+    INNER JOIN matching_variants
+        ON sample_variant.vrs_id = matching_variants.vrs_id
+{% else %}
+    INNER JOIN matching_variants
+        ON matching_variants.vrs_id = {{ table }}.vrs_id
+{% endif %}

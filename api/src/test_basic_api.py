@@ -1,8 +1,7 @@
+import basic_api
 import pytest
 
-from api.src import variant_api
-
-EMPTY = variant_api.VariantFilter([], [], [], [], [], {}, [], [])
+EMPTY = basic_api.VariantFilter([], [], [], [], [], {}, [], [])
 
 
 @pytest.mark.parametrize(
@@ -18,7 +17,7 @@ EMPTY = variant_api.VariantFilter([], [], [], [], [], {}, [], [])
                 "multiValueQueryStringParameters": None,
                 "pathParameters": {"sample_id": "SAMPLE-1"},
             },
-            variant_api.RequestParams(None, None, None, "SAMPLE-1", [], EMPTY, 0, 10),
+            basic_api.RequestParams(None, None, None, "SAMPLE-1", [], EMPTY, 0, 10),
             "query_sample",
         ),
         (
@@ -31,7 +30,7 @@ EMPTY = variant_api.VariantFilter([], [], [], [], [], {}, [], [])
                 "multiValueQueryStringParameters": None,
                 "pathParameters": {"sample_id": "SAMPLE-1", "vrs_id": "vrs_id_123"},
             },
-            variant_api.RequestParams(
+            basic_api.RequestParams(
                 None, None, "vrs_id_123", "SAMPLE-1", [], EMPTY, 0, 10
             ),
             "query_sample_variant",
@@ -45,7 +44,7 @@ EMPTY = variant_api.VariantFilter([], [], [], [], [], {}, [], [])
                 "multiValueQueryStringParameters": None,
                 "pathParameters": {"annotation_key": "IHL_GENE"},
             },
-            variant_api.RequestParams(None, "IHL_GENE", None, None, [], EMPTY, 0, 10),
+            basic_api.RequestParams(None, "IHL_GENE", None, None, [], EMPTY, 0, 10),
             "query_annotation_info",
         ),
         (
@@ -58,7 +57,7 @@ EMPTY = variant_api.VariantFilter([], [], [], [], [], {}, [], [])
                 "pathParameters": {"annotation_key": "IHL_GENE", "vrs_id": "vrs_id.1"},
                 "body": '{"some_filter": "value"}',
             },
-            variant_api.RequestParams(
+            basic_api.RequestParams(
                 None, "IHL_GENE", "vrs_id.1", None, [], EMPTY, 0, 10
             ),
             "query_annotation",
@@ -73,7 +72,7 @@ EMPTY = variant_api.VariantFilter([], [], [], [], [], {}, [], [])
                 "multiValueQueryStringParameters": None,
                 "pathParameters": {"vrs_id": "vrs_id_123"},
             },
-            variant_api.RequestParams(None, None, "vrs_id_123", None, [], EMPTY, 0, 10),
+            basic_api.RequestParams(None, None, "vrs_id_123", None, [], EMPTY, 0, 10),
             "query_variant",
         ),
         (
@@ -85,7 +84,7 @@ EMPTY = variant_api.VariantFilter([], [], [], [], [], {}, [], [])
                 "multiValueQueryStringParameters": None,
                 "pathParameters": {"vcf_id": "my_vcf"},
             },
-            variant_api.RequestParams("my_vcf", None, None, None, [], EMPTY, 0, 10),
+            basic_api.RequestParams("my_vcf", None, None, None, [], EMPTY, 0, 10),
             "query_vcf",
         ),
         (
@@ -97,13 +96,13 @@ EMPTY = variant_api.VariantFilter([], [], [], [], [], {}, [], [])
                 "multiValueQueryStringParameters": None,
                 "pathParameters": {},
             },
-            variant_api.RequestParams(None, None, None, None, [], EMPTY, 0, 10),
+            basic_api.RequestParams(None, None, None, None, [], EMPTY, 0, 10),
             None,
         ),
     ],
 )
 def test_route_resolution(event, expected_params, function_name):
-    request_params, fn = variant_api.parse_params(event)
+    request_params, fn = basic_api.parse_params(event)
 
     if fn is None:
         assert fn == function_name

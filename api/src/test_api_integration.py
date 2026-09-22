@@ -5,7 +5,8 @@ from pathlib import Path
 import athena_query
 import duckdb
 import pytest
-from variant_api import (
+from async_job import query_builder, query_data_types
+from basic_api import (
     RequestParams,
     query_annotation,
     query_annotation_info,
@@ -140,9 +141,7 @@ def duckdb_connection():
         ),
     ],
 )
-def test_query_sample_variant_duckdb(
-    monkeypatch, duckdb_connection, query_fn, request_params, expected
-):
+def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, expected):
     def _duckdb_execute(
         query: str,
         params=None,
@@ -159,3 +158,207 @@ def test_query_sample_variant_duckdb(
     result_json = query_fn(request_params)
     actual = json.loads(result_json)
     assert actual == expected
+
+
+@pytest.mark.parametrize(
+    "table, query_obj, expected",
+    [
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(vrs_ids={"vrs.12345"}),
+            [
+                {
+                    "alleles": ["G", "A"],
+                    "chrom": "chr17",
+                    "chunk_id": "chunk_001",
+                    "gene": "BRCA1",
+                    "ref": "G",
+                    "run_id": "run_2026_09_01",
+                    "start": 43044295,
+                    "vrs_id": "vrs.12345",
+                }
+            ],
+            id="vrs_ids",
+        ),
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(
+                regions=[
+                    query_data_types.Region(
+                        chromosome="chr17", start=43044294, end=43044296
+                    )
+                ]
+            ),
+            [
+                {
+                    "alleles": ["G", "A"],
+                    "chrom": "chr17",
+                    "chunk_id": "chunk_001",
+                    "gene": "BRCA1",
+                    "ref": "G",
+                    "run_id": "run_2026_09_01",
+                    "start": 43044295,
+                    "vrs_id": "vrs.12345",
+                }
+            ],
+            id="regions",
+        ),
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(genes={"BRCA1"}),
+            [
+                {
+                    "alleles": ["G", "A"],
+                    "chrom": "chr17",
+                    "chunk_id": "chunk_001",
+                    "gene": "BRCA1",
+                    "ref": "G",
+                    "run_id": "run_2026_09_01",
+                    "start": 43044295,
+                    "vrs_id": "vrs.12345",
+                }
+            ],
+            id="genes",
+        ),
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(
+                frequency=query_data_types.NumericPredicate(val=0.1, operator=">")
+            ),
+            [],
+            id="frequency",
+        ),
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(pathogenicity=["Pathogenic"]),
+            [],
+            id="pathogenicity",
+        ),
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(
+                annotations=[
+                    query_data_types.StringAnnotation(
+                        key="gene_symbol", value=["BRCA1"]
+                    )
+                ]
+            ),
+            [
+                {
+                    "alleles": ["G", "A"],
+                    "chrom": "chr17",
+                    "chunk_id": "chunk_001",
+                    "gene": "BRCA1",
+                    "ref": "G",
+                    "run_id": "run_2026_09_01",
+                    "start": 43044295,
+                    "vrs_id": "vrs.12345",
+                }
+            ],
+            id="string_annotation",
+        ),
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(
+                annotations=[
+                    query_data_types.NumericAnnotation(
+                        key="allele_frequency",
+                        predicate=query_data_types.NumericPredicate(
+                            val=0.004, operator=">"
+                        ),
+                    )
+                ]
+            ),
+            [
+                {
+                    "alleles": ["T", "C", "G"],
+                    "chrom": "chr13",
+                    "chunk_id": "chunk_002",
+                    "gene": "BRCA2",
+                    "ref": "T",
+                    "run_id": "run_2026_09_01",
+                    "start": 32315474,
+                    "vrs_id": "vrs.67890",
+                }
+            ],
+            id="numeric_annotation",
+        ),
+        pytest.param(
+            "sample",
+            query_data_types.VariantQuery(vrs_ids={"vrs.12345"}),
+            [
+                {
+                    "_batch_number": 1,
+                    "_vcf_id": "/mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz",
+                    "identifier": [
+                        {
+                            "system": "http://lab-info-system.org/specimens",
+                            "value": "HG002_sample",
+                        },
+                        {
+                            "system": "http://internal.invalid/vcf-sample-index",
+                            "value": "0",
+                        },
+                    ],
+                    "note": "DNA sequencing data from sample ID SYNTH_F001 in VCF /mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz with build GRCh38",
+                    "receivedTime": "2026-01-01",
+                    "resourceType": "Specimen",
+                    "status": "available",
+                    "subject": {
+                        "display": None,
+                        "id": None,
+                        "reference": "08fc9d15-9725-4e4e-89a0-fd47f7626a99",
+                        "type": None,
+                    },
+                }
+            ],
+            id="sample_table",
+        ),
+        pytest.param(
+            "annotation",
+            query_data_types.VariantQuery(vrs_ids={"vrs.12345"}),
+            [
+                {
+                    "chunk_id": "chunk_001",
+                    "key": "gene_symbol",
+                    "run_id": "run_2026_09_01",
+                    "val_arr_num": [],
+                    "val_arr_str": ["BRCA1", "RNF53"],
+                    "vrs_id": "vrs.12345",
+                }
+            ],
+            id="annotation_table",
+        ),
+    ],
+)
+def test_async_job_api_builder(
+    duckdb_connection, monkeypatch, table, query_obj, expected
+):
+    def _duckdb_execute(
+        query: str,
+        params=None | dict[str, str],
+    ):
+        duckdb_query = query.replace("default.", '"default".')
+        duckdb_query = re.sub(r":([a-z_][a-z0-9_]*)", r"$\1", duckdb_query)
+        result = duckdb_connection.execute(duckdb_query, params or {})
+        cols = [c[0] for c in result.description]
+        rows = result.fetchall()
+        result = [dict(zip(cols, row)) for row in rows]
+        return json.dumps(result, default=str)
+
+    monkeypatch.setattr(athena_query, "execute_athena_query", _duckdb_execute)
+    query, params = query_builder.build_query(query_obj, table, "objects", "duckdb")
+    result_json = athena_query.execute_athena_query(query, params)
+    actual = json.loads(result_json)
+    assert actual == expected
+
+    # Test counts too
+    query, params = query_builder.build_query(query_obj, table, "count", "duckdb")
+    result_json = athena_query.execute_athena_query(query, params)
+    actual = json.loads(result_json)
+    assert actual == [{"count": len(expected)}]
+    # I don't have a speedy way of testing trino queries, but I want to at least
+    # make sure the template renders.
+    query, params = query_builder.build_query(query_obj, table, "trino")
+    assert query
+    assert params
