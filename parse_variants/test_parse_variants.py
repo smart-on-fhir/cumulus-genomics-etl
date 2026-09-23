@@ -66,12 +66,15 @@ def test_gene_annotation():
     )
 
     expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
-    expected_variants.chrom = ["chr1"]
-    expected_variants.start = [68905]
-    expected_variants.ref = ["T"]
-    expected_variants.alleles = [["A"]]
-    expected_variants.vrs_id = ["ga4gh:VA.ogqAbjFCXe_klNzo3uDxC84g66kuWWSy"]
-    expected_variants.gene = ["OR4F5"]
+    expected_variants.chrom = ["chr1", "chr1"]
+    expected_variants.start = [68905, 68999]
+    expected_variants.ref = ["T", "T"]
+    expected_variants.alleles = [["A"], ["A"]]
+    expected_variants.vrs_id = [
+        "ga4gh:VA.ogqAbjFCXe_klNzo3uDxC84g66kuWWSy",
+        "ga4gh:VA.ogqBbjFCXe_klNzo3uDxC84g66kuWWSy",
+    ]
+    expected_variants.gene = ["OR4F5", "OR4F5"]
 
     assert expected_variants.to_tuple(vcf_name, range_str) == variants.to_tuple(
         vcf_name, range_str
