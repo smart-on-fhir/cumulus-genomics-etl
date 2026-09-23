@@ -47,8 +47,13 @@ def extract_annotations(
     misaligned = False
     if ann[0] in parse_annotation_headers.CUSTOM_ANNOTATIONS:
         ann_header = parse_annotation_headers.CUSTOM_ANNOTATIONS[ann[0]]
-        repaired_str = urllib.parse.unquote(ann[1])
-        for index, subval in enumerate(repaired_str.split(ann_header.delimiter)):
+        cells = ann[1].split(ann_header.delimiter)
+        for index, subval in enumerate(cells):
+            # People seem to use uri encoding to avoid having reserved characters in their annotation
+            # That's great, but it also makes them unreadable.
+            # I undo the encoding. Note- it's important to do this after splitting, not before
+            # To avoid adding extra delimiter characters to the annotation row
+            subval = urllib.parse.unquote(subval)
             sub_ann_meta = sub_meta.get((ann[0], index), default)
             key = sub_ann_meta.key
             # This _does_ happen. I have no way of enforcing these virtual column misalignments
@@ -57,9 +62,6 @@ def extract_annotations(
                 logger.debug(
                     f"Misaligned sub delimited annotation for VRS ID {vrs_id} ann {ann[0]}"
                 )
-                misaligned = True
-                key = f"{ann[0]}__{index}"
-                val_arr_str, val_arr_num = ([], [])
             else:
                 val_arr_str, val_arr_num = _parse_value(
                     subval, sub_ann_meta.val_type, sub_ann_meta.number
