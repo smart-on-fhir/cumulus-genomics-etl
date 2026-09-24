@@ -44,7 +44,6 @@ def extract_annotations(
     # - a regex to parse the INFO header
     # - a delimiter to parse the annotations
     # - the annotation key
-    misaligned = False
     if ann[0] in parse_annotation_headers.CUSTOM_ANNOTATIONS:
         ann_header = parse_annotation_headers.CUSTOM_ANNOTATIONS[ann[0]]
         cells = ann[1].split(ann_header.delimiter)
@@ -58,7 +57,7 @@ def extract_annotations(
             key = sub_ann_meta.key
             # This _does_ happen. I have no way of enforcing these virtual column misalignments
             # So the best I can do is just fabricate a key and report it
-            if sub_ann_meta.key == default.key and not misaligned:
+            if sub_ann_meta.key == default.key:
                 logger.debug(
                     f"Misaligned sub delimited annotation for VRS ID {vrs_id} ann {ann[0]}"
                 )

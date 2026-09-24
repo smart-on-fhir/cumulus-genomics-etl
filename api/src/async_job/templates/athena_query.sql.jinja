@@ -65,15 +65,19 @@ WITH matching_variants AS (
 {% if query_type == 'count' %}
 SELECT count(*) as count
 {% else %}
-SELECT {{ table }}.*
+SELECT target_table.*
 {% endif %}
-FROM {{ table }}
-{% if table == 'sample' %}
-    INNER JOIN sample_variant
-        ON contains(sample_variant.sample_ids, CAST(sample.identifier[2].value AS INT))
-    INNER JOIN matching_variants
-        ON sample_variant.vrs_id = matching_variants.vrs_id
-{% else %}
-    INNER JOIN matching_variants
-        ON matching_variants.vrs_id = {{ table }}.vrs_id
-{% endif %}
+FROM {{ table }} AS target_table
+WHERE EXISTS (
+    SELECT 1
+    FROM matching_variants mv
+    {% if table == 'sample' %}
+    INNER JOIN sample_variant sv ON sv.vrs_id = mv.vrs_id
+    WHERE contains(sv.sample_ids, CAST(target_table.identifier[2].value AS INT))
+    {% if genotypes %}
+        AND CONTAINS(:genotypes, sv.genotype)
+    {% endif %}
+    {% else %}
+    WHERE mv.vrs_id = target_table.vrs_id
+    {% endif %}
+);
