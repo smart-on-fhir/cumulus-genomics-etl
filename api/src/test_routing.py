@@ -23,7 +23,7 @@ def test_handle_result_request(monkeypatch, status: str, expected_code: int):
 
 
 def test_lambda_handler_bad_query(monkeypatch):
-    target_method = "/query/sample"
+    target_method = "/{cohort_id}/query/sample"
 
     class ExplodingEx(Exception):
         pass
@@ -36,6 +36,7 @@ def test_lambda_handler_bad_query(monkeypatch):
     event = {
         "resource": target_method,
         "body": "{}",
+        "pathParameters": {"cohort_id": "my_cohort"},
     }
 
     actual = routing.lambda_handler(event, None)
@@ -48,12 +49,13 @@ def test_lambda_handler_bad_query(monkeypatch):
 
 
 def test_lambda_handler_query(monkeypatch):
-    target_method = "/query/sample"
+    target_method = "/{cohort_id}/query/sample"
     mock_handlers = {target_method: lambda _: "{}"}
     monkeypatch.setattr(routing, "QUERY_HANDLERS", mock_handlers)
     event = {
         "resource": target_method,
         "body": "{}",
+        "pathParameters": {"cohort_id": "my_cohort"},
     }
 
     actual = routing.lambda_handler(event, None)
@@ -69,6 +71,7 @@ def test_lambda_handler_no_query():
     event = {
         "resource": "/query/snample",
         "body": "{}",
+        "pathParameters": {"cohort_id": "my_cohort"},
     }
 
     actual = routing.lambda_handler(event, None)
@@ -82,14 +85,31 @@ def test_lambda_handler_no_query():
 
 def test_lambda_handler_bad_json():
     event = {
-        "resource": "/query/sample",
+        "resource": "/{cohort_id}/query/sample",
         "body": ":)",
+        "pathParameters": {"cohort_id": "my_cohort"},
     }
 
     actual = routing.lambda_handler(event, None)
     expected = {
         "statusCode": 400,
-        "body": '{"error": "1 validation error for VariantQuery\\n  Invalid JSON: expected value at line 1 column 1 [type=json_invalid, input_value=\':)\', input_type=str]\\n    For further information visit https://errors.pydantic.dev/2.13/v/json_invalid"}',
+        "body": '{"error": "Expecting value: line 1 column 1 (char 0)"}',
+        "headers": request_utils.CORS_HEADERS,
+    }
+    assert actual == expected
+
+
+def test_lambda_handler_no_cohort():
+    event = {
+        "resource": "/query/sample",
+        "body": "{}",
+        "pathParameters": {},
+    }
+
+    actual = routing.lambda_handler(event, None)
+    expected = {
+        "statusCode": 400,
+        "body": '{"error": "No cohort :("}',
         "headers": request_utils.CORS_HEADERS,
     }
     assert actual == expected

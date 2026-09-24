@@ -9,7 +9,6 @@ import awswrangler as wr
 import boto3
 from botocore import exceptions
 
-database = os.environ.get("GLUE_DATABASE")
 output_s3_location = os.environ.get("OUTPUT_S3_LOCATION")
 workgroup = os.environ.get("WORKGROUP")
 region = os.environ.get("AWS_REGION", "us-east-1")
@@ -56,6 +55,7 @@ def get_query_status(query_execution_id: str) -> query_status:
 
 
 def post_athena_query(
+    cohort_id: str,
     query: str,
     params: dict[str, str] | None = None,
 ) -> str:
@@ -64,22 +64,24 @@ def post_athena_query(
     verify_env()
     return wr.athena.start_query_execution(
         sql=query,
+        workgroup=workgroup,
         params=params,
-        database=database,
+        database=cohort_id,
         s3_output=output_s3_location,
         wait=False,
     )
 
 
 def execute_athena_query(
+    cohort_id: str,
     query: str,
     params: dict[str, str] | None = None,
 ) -> str:
     verify_env()
-    logger.info(f"{output_s3_location=} {workgroup=} {database=}")
+    logger.info(f"{output_s3_location=} {workgroup=} {cohort_id=}")
     df = wr.athena.read_sql_query(
         sql=query,
-        database=database,
+        database=cohort_id,
         s3_output=output_s3_location,
         workgroup=workgroup,
         params=params,
@@ -92,8 +94,6 @@ def execute_athena_query(
 
 
 def verify_env():
-    if not database:
-        raise EnvironmentVariableError("GLUE_DATABASE environment variable is not set")
     if not output_s3_location:
         raise EnvironmentVariableError(
             "OUTPUT_S3_LOCATION environment variable is not set"

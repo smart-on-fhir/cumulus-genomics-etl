@@ -13,3 +13,15 @@ resolve_image_repos = true
 
 [dev.global.parameters]
 region = "us-east-1"
+
+[sim.deploy.parameters]
+stack_name = "genomics-sim"
+resolve_s3 = true
+s3_prefix = "genomics-sim"
+capabilities = "CAPABILITY_IAM"
+disable_rollback = true
+parameter_overrides = "ProjectName=\"cumulus\" Environment=\"sim\" Workgroup=\"cumulus\" AthenaOutputBucket=\"cumulus-athena-933137588087-us-east-1\" GenomicDataBucket=\"cumulus-etl-output-933137588087-us-east-1\""
+image_repositories = ["VariantApiLambda=933137588087.dkr.ecr.us-east-1.amazonaws.com/genomicssime5d47e18/variantapilambdad9334f27repo"]
+
+[sim.global.parameters]
+region = "us-east-1"

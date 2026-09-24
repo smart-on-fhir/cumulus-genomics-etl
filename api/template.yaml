@@ -13,20 +13,19 @@ Parameters:
     Type: String
     Default: dev
     Description: Environment name (dev, staging, prod)
-    AllowedValues:
-      - dev
-      - staging
-      - prod
-
-  Database:
-    Type: String
-    Default: default
-    Description: Athena database used by the API
 
   Workgroup:
     Type: String
     Default: primary
     Description: Athena workgroup used by the API
+    
+  AthenaOutputBucket:
+    Type: String
+    Description: The name of the athena bucket to write results to
+
+  GenomicDataBucket:
+    Type: String
+    Description: The name of the bucket where the genomic data is housed
 
 Resources:
   VariantApi:
@@ -60,7 +59,16 @@ Resources:
                 - s3:ListBucket
                 - s3:GetBucketLocation
               Resource:
-                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
+                - !Sub 'arn:aws:s3:::${GenomicDataBucket}'
+                - !Sub 'arn:aws:s3:::${AthenaOutputBucket}'
+            - Effect: Allow
+              Action:
+                - kms:Decrypt
+                - kms:GenerateDataKey
+                - kms:Encrypt
+                - kms:DescribeKey
+              Resource:
+                - !Sub 'arn:aws:kms:${AWS::Region}:${AWS::AccountId}:key/*'
             - Effect: Allow
               Action:
                 - s3:GetObject
@@ -68,7 +76,8 @@ Resources:
                 - s3:DeleteObject
                 - s3:AbortMultipartUpload
               Resource:
-                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}/*'
+                - !Sub 'arn:aws:s3:::${GenomicDataBucket}/*'
+                - !Sub 'arn:aws:s3:::${AthenaOutputBucket}/*'
             - Effect: Allow
               # Catalog-level actions required by the Glue Iceberg REST endpoint
               # (used internally by DuckDB's ATTACH ... TYPE ICEBERG, ENDPOINT_TYPE glue).
@@ -95,8 +104,8 @@ Resources:
                 - glue:DeletePartition
               Resource:
                 - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/${Database}'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/${Database}/*'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/cumulus_*'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/cumulus_*/*'
             - Effect: Allow
               # Lets the Lambda run/monitor queries against the Athena workgroup.
               # Adjust the workgroup name below if you're not using "primary".
@@ -108,106 +117,94 @@ Resources:
                 - athena:GetWorkGroup
               Resource:
                 - !Sub 'arn:aws:athena:${AWS::Region}:${AWS::AccountId}:workgroup/${Workgroup}'
-            - Effect: Allow
-              # Athena needs to read/write query results (CSV/metadata) to an S3 location.
-              # Reusing the existing genomics bucket's /athena-results prefix here -
-              # update to match your workgroup's actual output location if different.
-              Action:
-                - s3:GetObject
-                - s3:PutObject
-                - s3:ListBucket
-              Resource:
-                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
-                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}/athena-results/*'
       Events:
         GetVariantByVrsId:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /variant/{vrs_id}
+            Path: /{cohort_id}/variant/{vrs_id}
             Method: GET
         GetVariantByVrsIdAndSample:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /variant/{vrs_id}/{sample_id}
+            Path: /{cohort_id}/variant/{vrs_id}/{sample_id}
             Method: GET
         GetSample:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /sample/{sample_id}
+            Path: /{cohort_id}/sample/{sample_id}
             Method: GET
         GetVcf:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /vcf/{vcf_id}
+            Path: /{cohort_id}/vcf/{vcf_id}
             Method: GET
         GetAnnotationInfo:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /annotation/{annotation_key}
+            Path: /{cohort_id}/annotation/{annotation_key}
             Method: GET
         GetAnnotationByKey:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /annotation/{annotation_key}/{vrs_id}
+            Path: /{cohort_id}/annotation/{annotation_key}/{vrs_id}
             Method: GET
         PostSampleQuery:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /query/sample
+            Path: /{cohort_id}/query/sample
             Method: POST
         PostVariantQuery:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /query/variant
+            Path: /{cohort_id}/query/variant
             Method: POST
         PostAnnotationQuery:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /query/annotation
+            Path: /{cohort_id}/query/annotation
             Method: POST
         PostSampleCountQuery:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /query/sample/count
+            Path: /{cohort_id}/query/sample/count
             Method: POST
         PostVariantCountQuery:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /query/variant/count
+            Path: /{cohort_id}/query/variant/count
             Method: POST
         PostAnnotationCountQuery:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /query/annotation/count
+            Path: /{cohort_id}/query/annotation/count
             Method: POST
         GetQueryResults:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /query/results/{execution_id}
+            Path: /{cohort_id}/query/results/{execution_id}
             Method: GET
       Environment:
         Variables:
           ENVIRONMENT: !Ref Environment
           WORKGROUP: !Ref Workgroup
-          GLUE_DATABASE: !Ref Database
           GLUE_ACCOUNT_ID: !Ref AWS::AccountId
           GLUE_CATALOG_NAME: glue_catalog
-          OUTPUT_S3_LOCATION: !Sub 's3://${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}/athena-results/'
+          OUTPUT_S3_LOCATION: !Sub 's3://${AthenaOutputBucket}/genomics-athena-results/'
           HOME: "/tmp"
-          ATHENA_OUTPUT_BUCKET: !Sub '${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
+          ATHENA_OUTPUT_BUCKET: !Ref AthenaOutputBucket
 
 Outputs:
   VariantApiUrl:

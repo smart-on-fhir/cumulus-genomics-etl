@@ -23,6 +23,12 @@ def build_query(
     context["query_type"] = query_type
 
     params = query_object.model_dump(exclude_defaults=True)
+    if query_type == "count":
+        params.pop("offset", None)
+        params.pop("limit", None)
+    else:
+        params["offset"] = query_object.offset
+        params["limit"] = query_object.limit
     if query_object.regions:
         del params["regions"]
         for i, r in enumerate(query_object.regions):

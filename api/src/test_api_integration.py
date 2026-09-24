@@ -5,6 +5,7 @@ from pathlib import Path
 import athena_query
 import duckdb
 import pytest
+import sqlglot
 from async_job import query_builder, query_data_types
 from basic_api import (
     RequestParams,
@@ -33,6 +34,7 @@ def duckdb_connection():
         (
             query_sample_variant,
             RequestParams(
+                cohort_id="default",
                 vcf_id=None,
                 annotation_key=None,
                 vrs_id="vrs.12345",
@@ -57,6 +59,7 @@ def duckdb_connection():
         (
             query_variant,
             RequestParams(
+                cohort_id="default",
                 vcf_id=None,
                 annotation_key=None,
                 vrs_id="vrs.12345",
@@ -79,6 +82,7 @@ def duckdb_connection():
         (
             query_vcf,
             RequestParams(
+                cohort_id="default",
                 vcf_id="cohort_2026_01.vcf.gz",
                 annotation_key=None,
                 vrs_id=None,
@@ -100,6 +104,7 @@ def duckdb_connection():
         (
             query_annotation,
             RequestParams(
+                cohort_id="default",
                 vcf_id=None,
                 annotation_key="gene_symbol",
                 vrs_id="vrs.12345",
@@ -114,12 +119,14 @@ def duckdb_connection():
                     "vrs_id": "vrs.12345",
                     "key": "gene_symbol",
                     "val_arr_str": ["BRCA1", "RNF53"],
+                    "val_arr_num": [],
                 }
             ],
         ),
         (
             query_annotation_info,
             RequestParams(
+                cohort_id="default",
                 vcf_id=None,
                 annotation_key="AF",
                 vrs_id=None,
@@ -143,6 +150,7 @@ def duckdb_connection():
 )
 def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, expected):
     def _duckdb_execute(
+        cohort_id: str,
         query: str,
         params=None,
     ):
@@ -161,8 +169,46 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
 
 
 @pytest.mark.parametrize(
-    "table, query_obj, expected",
+    "table, query_obj, expected, count",
     [
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(vrs_ids=["vrs.12345", "vrs.67890"], limit=1),
+            [
+                {
+                    "alleles": ["G", "A"],
+                    "chrom": "chr17",
+                    "chunk_id": "chunk_001",
+                    "gene": "BRCA1",
+                    "ref": "G",
+                    "run_id": "run_2026_09_01",
+                    "start": 43044295,
+                    "vrs_id": "vrs.12345",
+                }
+            ],
+            2,
+            id="vrs_ids",
+        ),
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(
+                vrs_ids=["vrs.12345", "vrs.67890"], limit=1, offset=1
+            ),
+            [
+                {
+                    "alleles": ["T", "C", "G"],
+                    "chrom": "chr13",
+                    "chunk_id": "chunk_002",
+                    "gene": "BRCA2",
+                    "ref": "T",
+                    "run_id": "run_2026_09_01",
+                    "start": 32315474,
+                    "vrs_id": "vrs.67890",
+                }
+            ],
+            2,
+            id="vrs_ids",
+        ),
         pytest.param(
             "variant",
             query_data_types.VariantQuery(vrs_ids=["vrs.12345"]),
@@ -178,6 +224,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                     "vrs_id": "vrs.12345",
                 }
             ],
+            1,
             id="vrs_ids",
         ),
         pytest.param(
@@ -201,6 +248,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                     "vrs_id": "vrs.12345",
                 }
             ],
+            1,
             id="regions",
         ),
         pytest.param(
@@ -218,6 +266,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                     "vrs_id": "vrs.12345",
                 }
             ],
+            1,
             id="genes",
         ),
         pytest.param(
@@ -226,12 +275,14 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                 frequency=query_data_types.NumericPredicate(val=0.1, operator=">")
             ),
             [],
+            0,
             id="frequency",
         ),
         pytest.param(
             "variant",
             query_data_types.VariantQuery(pathogenicity=["Pathogenic"]),
             [],
+            0,
             id="pathogenicity",
         ),
         pytest.param(
@@ -255,6 +306,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                     "vrs_id": "vrs.12345",
                 }
             ],
+            1,
             id="string_annotation",
         ),
         pytest.param(
@@ -281,6 +333,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                     "vrs_id": "vrs.67890",
                 }
             ],
+            1,
             id="numeric_annotation",
         ),
         pytest.param(
@@ -312,6 +365,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                     },
                 }
             ],
+            1,
             id="sample_table",
         ),
         pytest.param(
@@ -327,6 +381,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                     "vrs_id": "vrs.12345",
                 }
             ],
+            1,
             id="annotation_table",
         ),
         pytest.param(
@@ -363,6 +418,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                     },
                 }
             ],
+            1,
             id="sample_table",
         ),
         # genotype queries are a bit odd because they're associated with individual samples, not variants
@@ -373,12 +429,13 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
             "variant",
             query_data_types.VariantQuery(vrs_ids=["vrs.12345"], genotypes=["-1/-1"]),
             [],
+            0,
             id="vrs_ids",
         ),
     ],
 )
 def test_async_job_api_builder(
-    duckdb_connection, monkeypatch, table, query_obj, expected
+    duckdb_connection, monkeypatch, table, query_obj, expected, count
 ):
     def _duckdb_execute(
         query: str,
@@ -402,9 +459,19 @@ def test_async_job_api_builder(
     query, params = query_builder.build_query(query_obj, table, "count", "duckdb")
     result_json = athena_query.execute_athena_query(query, params)
     actual = json.loads(result_json)
-    assert actual == [{"count": len(expected)}]
+    assert actual == [{"count": count}]
     # I don't have a speedy way of testing trino queries, but I want to at least
     # make sure the template renders.
     query, params = query_builder.build_query(query_obj, table, "trino")
+    assert_valid_trino(query)
     assert query
     assert params
+
+
+def assert_valid_trino(query: str) -> None:
+    """Fail if `query` is not parseable as Trino SQL."""
+    try:
+        statements = sqlglot.parse(query, read="trino")
+    except sqlglot.ParseError as e:
+        pytest.fail(f"Invalid Trino query: {e}\n\n{query}")
+    assert statements and all(s is not None for s in statements), "Empty query"
