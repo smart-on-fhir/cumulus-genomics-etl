@@ -39,6 +39,7 @@ class RequestParams:
     variant_filter: VariantFilter | None
     offset: int
     limit: int
+    cohort_id: str
 
 
 def query_sample_variant(request_params: RequestParams) -> str:
@@ -61,6 +62,7 @@ def query_sample_variant(request_params: RequestParams) -> str:
         ORDER BY v.vrs_id
     """
     return athena_query.execute_athena_query(
+        request_params.cohort_id,
         query,
         {"vrs_id": request_params.vrs_id, "sample_id": request_params.sample_id},
     )
@@ -78,7 +80,7 @@ def query_sample(request_params: RequestParams) -> str:
         WHERE s.identifier[1].value = :sample_id
     """
     return athena_query.execute_athena_query(
-        query, {"sample_id": request_params.sample_id}
+        request_params.cohort_id, query, {"sample_id": request_params.sample_id}
     )
 
 
@@ -93,7 +95,9 @@ def query_variant(request_params: RequestParams) -> str:
         FROM variant v
         WHERE v.vrs_id = :vrs_id
     """
-    return athena_query.execute_athena_query(query, {"vrs_id": request_params.vrs_id})
+    return athena_query.execute_athena_query(
+        request_params.cohort_id, query, {"vrs_id": request_params.vrs_id}
+    )
 
 
 def query_vcf(request_params: RequestParams) -> str:
@@ -108,7 +112,9 @@ def query_vcf(request_params: RequestParams) -> str:
         FROM vcf vcf
         WHERE vcf.file_name = :vcf_id
     """
-    return athena_query.execute_athena_query(query, {"vcf_id": request_params.vcf_id})
+    return athena_query.execute_athena_query(
+        request_params.cohort_id, query, {"vcf_id": request_params.vcf_id}
+    )
 
 
 def query_annotation_info(request_params: RequestParams) -> str:
@@ -123,7 +129,9 @@ def query_annotation_info(request_params: RequestParams) -> str:
         WHERE a.key = :annotation_key
     """
     return athena_query.execute_athena_query(
-        query, {"annotation_key": request_params.annotation_key}
+        request_params.cohort_id,
+        query,
+        {"annotation_key": request_params.annotation_key},
     )
 
 
@@ -132,11 +140,13 @@ def query_annotation(request_params: RequestParams) -> str:
         SELECT
             a.vrs_id,
             a.key,
-            a.val_arr_str
+            a.val_arr_str,
+            a.val_arr_num
         FROM annotation a
         WHERE a.vrs_id = :vrs_id AND a.key = :annotation_key
     """
     return athena_query.execute_athena_query(
+        request_params.cohort_id,
         query,
         {
             "vrs_id": request_params.vrs_id,
@@ -158,6 +168,7 @@ def parse_params(event: dict[str, Any]) -> tuple[RequestParams, QueryFn | None]:
     vcf_id = path_params.get("vcf_id", None)
     sample_id = path_params.get("sample_id", None)
     annotations = multi_params.get("annotations") or []
+    cohort_id = path_params["cohort_id"]
     variant_filter = VariantFilter([], [], [], [], [], {}, [], [])
     params = RequestParams(
         vcf_id,
@@ -168,19 +179,20 @@ def parse_params(event: dict[str, Any]) -> tuple[RequestParams, QueryFn | None]:
         variant_filter,
         offset,
         limit,
+        cohort_id,
     )
     match event.get("resource"):
-        case "/sample/{sample_id}":
+        case "/{cohort_id}/sample/{sample_id}":
             return params, query_sample
-        case "/vcf/{vcf_id}":
+        case "/{cohort_id}/vcf/{vcf_id}":
             return params, query_vcf
-        case "/variant/{vrs_id}/{sample_id}":
+        case "/{cohort_id}/variant/{vrs_id}/{sample_id}":
             return params, query_sample_variant
-        case "/variant/{vrs_id}":
+        case "/{cohort_id}/variant/{vrs_id}":
             return params, query_variant
-        case "/annotation/{annotation_key}":
+        case "/{cohort_id}/annotation/{annotation_key}":
             return params, query_annotation_info
-        case "/annotation/{annotation_key}/{vrs_id}":
+        case "/{cohort_id}/annotation/{annotation_key}/{vrs_id}":
             return params, query_annotation
         case _:
             return params, None

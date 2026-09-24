@@ -10,23 +10,26 @@ from pydantic import ValidationError
 QueryHandler = Callable[[query_data_types.VariantQuery], str]
 
 QUERY_HANDLERS: dict[str, QueryHandler] = {
-    "/query/sample": async_job_api.post_sample_query,
-    "/query/variant": async_job_api.post_variant_query,
-    "/query/annotation": async_job_api.post_annotation_query,
-    "/query/sample/count": async_job_api.post_sample_count_query,
-    "/query/variant/count": async_job_api.post_variant_count_query,
-    "/query/annotation/count": async_job_api.post_annotation_count_query,
+    "/{cohort_id}/query/sample": async_job_api.post_sample_query,
+    "/{cohort_id}/query/variant": async_job_api.post_variant_query,
+    "/{cohort_id}/query/annotation": async_job_api.post_annotation_query,
+    "/{cohort_id}/query/sample/count": async_job_api.post_sample_count_query,
+    "/{cohort_id}/query/variant/count": async_job_api.post_variant_count_query,
+    "/{cohort_id}/query/annotation/count": async_job_api.post_annotation_count_query,
 }
 
 
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
-    if event.get("resource", "").startswith("/query/"):
-        return handle_query_request(event)
+    cohort_id = event.get("pathParameters", {}).get("cohort_id", "")
+    if not cohort_id:
+        return request_utils.format_response_body({"error": "No cohort :("}, 400)
+    if event.get("resource", "").startswith("/{cohort_id}/query/"):
+        return handle_query_request(event, cohort_id)
     return basic_api.lambda_handler(event, context)
 
 
-def handle_query_request(event: dict[str, Any]) -> dict[str, Any]:
-    if event.get("resource", "") == "/query/results/{execution_id}":
+def handle_query_request(event: dict[str, Any], cohort_id: str) -> dict[str, Any]:
+    if event.get("resource", "") == "/{cohort_id}/query/results/{execution_id}":
         return handle_result_request(event)
     handler = QUERY_HANDLERS.get(event.get("resource", ""))
     if handler is None:
@@ -35,7 +38,12 @@ def handle_query_request(event: dict[str, Any]) -> dict[str, Any]:
         )
     try:
         body = event.get("body") or "{}"
-        query = query_data_types.VariantQuery.model_validate_json(body)
+        body = json.loads(body)
+        query_params = event.get("queryStringParameters", {})
+        query_params = query_params if query_params else {}
+        body = query_params | body
+        query = query_data_types.VariantQuery.model_validate(body)
+        query.cohort_id = cohort_id
         return request_utils.format_response_body(handler(query), 200)
     except (json.JSONDecodeError, ValidationError) as error:
         return request_utils.format_response_body({"error": str(error)}, 400)

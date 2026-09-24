@@ -59,3 +59,6 @@ class VariantQuery(BaseModel):
     mrns: list[str] = Field(default_factory=list)
     sample_ids: list[int] = Field(default_factory=list)
     genotypes: list[str] = Field(default=[])
+    cohort_id: str = Field(default="")
+    offset: int = Field(default=0)
+    limit: int = Field(default=20)

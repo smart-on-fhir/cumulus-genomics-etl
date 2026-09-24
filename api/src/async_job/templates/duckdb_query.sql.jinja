@@ -79,4 +79,9 @@ WHERE EXISTS (
     {% else %}
     WHERE mv.vrs_id = target_table.vrs_id
     {% endif %}
-);
+)
+{% if query_type != 'count' %}
+LIMIT :limit
+OFFSET :offset
+{% endif %}
+;
