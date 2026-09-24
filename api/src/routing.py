@@ -30,15 +30,17 @@ def handle_query_request(event: dict[str, Any]) -> dict[str, Any]:
         return handle_result_request(event)
     handler = QUERY_HANDLERS.get(event.get("resource", ""))
     if handler is None:
-        request_utils.format_response_body({"message": "Invalid request params"}, 400)
+        return request_utils.format_response_body(
+            {"message": "Invalid request params"}, 400
+        )
     try:
         body = event.get("body") or "{}"
         query = query_data_types.VariantQuery.model_validate_json(body)
-        request_utils.format_response_body(handler(query), 200)
+        return request_utils.format_response_body(handler(query), 200)
     except (json.JSONDecodeError, ValidationError) as error:
-        request_utils.format_response_body({"error": str(error)}, 400)
+        return request_utils.format_response_body({"error": str(error)}, 400)
     except Exception as error:
-        request_utils.format_response_body({"error": str(error)}, 500)
+        return request_utils.format_response_body({"error": str(error)}, 500)
 
 
 def handle_result_request(

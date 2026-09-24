@@ -165,7 +165,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
     [
         pytest.param(
             "variant",
-            query_data_types.VariantQuery(vrs_ids={"vrs.12345"}),
+            query_data_types.VariantQuery(vrs_ids=["vrs.12345"]),
             [
                 {
                     "alleles": ["G", "A"],
@@ -205,7 +205,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
         ),
         pytest.param(
             "variant",
-            query_data_types.VariantQuery(genes={"BRCA1"}),
+            query_data_types.VariantQuery(genes=["BRCA1"]),
             [
                 {
                     "alleles": ["G", "A"],
@@ -285,7 +285,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
         ),
         pytest.param(
             "sample",
-            query_data_types.VariantQuery(vrs_ids={"vrs.12345"}),
+            query_data_types.VariantQuery(vrs_ids=["vrs.12345"]),
             [
                 {
                     "_batch_number": 1,
@@ -316,7 +316,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
         ),
         pytest.param(
             "annotation",
-            query_data_types.VariantQuery(vrs_ids={"vrs.12345"}),
+            query_data_types.VariantQuery(vrs_ids=["vrs.12345"]),
             [
                 {
                     "chunk_id": "chunk_001",
@@ -328,6 +328,52 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                 }
             ],
             id="annotation_table",
+        ),
+        pytest.param(
+            "sample",
+            # we're verifying that a query that matches 1 sample multiple times doesn't result in
+            # duplicate rows.
+            # This query matches to two sample_variants, but both for the same sample
+            query_data_types.VariantQuery(
+                vrs_ids=["vrs.12345", "vrs.67890"], genotypes=["0/1"]
+            ),
+            [
+                {
+                    "_batch_number": 1,
+                    "_vcf_id": "/mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz",
+                    "identifier": [
+                        {
+                            "system": "http://lab-info-system.org/specimens",
+                            "value": "HG002_sample",
+                        },
+                        {
+                            "system": "http://internal.invalid/vcf-sample-index",
+                            "value": "0",
+                        },
+                    ],
+                    "note": "DNA sequencing data from sample ID SYNTH_F001 in VCF /mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz with build GRCh38",
+                    "receivedTime": "2026-01-01",
+                    "resourceType": "Specimen",
+                    "status": "available",
+                    "subject": {
+                        "display": None,
+                        "id": None,
+                        "reference": "08fc9d15-9725-4e4e-89a0-fd47f7626a99",
+                        "type": None,
+                    },
+                }
+            ],
+            id="sample_table",
+        ),
+        # genotype queries are a bit odd because they're associated with individual samples, not variants
+        # I want to test that we're filtering properly by querying for a variant that does exist,
+        # but for a genotype that has no samples for that variant. This should result in 0 variants
+        # returned.
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(vrs_ids=["vrs.12345"], genotypes=["-1/-1"]),
+            [],
+            id="vrs_ids",
         ),
     ],
 )
