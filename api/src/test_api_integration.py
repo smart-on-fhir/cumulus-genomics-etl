@@ -83,7 +83,7 @@ def duckdb_connection():
             query_vcf,
             RequestParams(
                 cohort_id="default",
-                vcf_id="cohort_2026_01.vcf.gz",
+                vcf_id="SYNTH_COHORT_10_JOINT.annotated.vcf.gz",
                 annotation_key=None,
                 vrs_id=None,
                 sample_id=None,
@@ -96,7 +96,7 @@ def duckdb_connection():
                 {
                     "build": "GRCh38",
                     "date_parsed": "2026-09-01",
-                    "file_name": "cohort_2026_01.vcf.gz",
+                    "file_name": "SYNTH_COHORT_10_JOINT.annotated.vcf.gz",
                     "sample_ids": ["HG002_sample", "HG003_sample"],
                 }
             ],
@@ -178,10 +178,8 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                 {
                     "alleles": ["G", "A"],
                     "chrom": "chr17",
-                    "chunk_id": "chunk_001",
                     "gene": "BRCA1",
                     "ref": "G",
-                    "run_id": "run_2026_09_01",
                     "start": 43044295,
                     "vrs_id": "vrs.12345",
                 }
@@ -198,10 +196,8 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                 {
                     "alleles": ["T", "C", "G"],
                     "chrom": "chr13",
-                    "chunk_id": "chunk_002",
                     "gene": "BRCA2",
                     "ref": "T",
-                    "run_id": "run_2026_09_01",
                     "start": 32315474,
                     "vrs_id": "vrs.67890",
                 }
@@ -216,10 +212,8 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                 {
                     "alleles": ["G", "A"],
                     "chrom": "chr17",
-                    "chunk_id": "chunk_001",
                     "gene": "BRCA1",
                     "ref": "G",
-                    "run_id": "run_2026_09_01",
                     "start": 43044295,
                     "vrs_id": "vrs.12345",
                 }
@@ -240,10 +234,8 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                 {
                     "alleles": ["G", "A"],
                     "chrom": "chr17",
-                    "chunk_id": "chunk_001",
                     "gene": "BRCA1",
                     "ref": "G",
-                    "run_id": "run_2026_09_01",
                     "start": 43044295,
                     "vrs_id": "vrs.12345",
                 }
@@ -258,10 +250,8 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                 {
                     "alleles": ["G", "A"],
                     "chrom": "chr17",
-                    "chunk_id": "chunk_001",
                     "gene": "BRCA1",
                     "ref": "G",
-                    "run_id": "run_2026_09_01",
                     "start": 43044295,
                     "vrs_id": "vrs.12345",
                 }
@@ -298,10 +288,8 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                 {
                     "alleles": ["G", "A"],
                     "chrom": "chr17",
-                    "chunk_id": "chunk_001",
                     "gene": "BRCA1",
                     "ref": "G",
-                    "run_id": "run_2026_09_01",
                     "start": 43044295,
                     "vrs_id": "vrs.12345",
                 }
@@ -325,10 +313,8 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
                 {
                     "alleles": ["T", "C", "G"],
                     "chrom": "chr13",
-                    "chunk_id": "chunk_002",
                     "gene": "BRCA2",
                     "ref": "T",
-                    "run_id": "run_2026_09_01",
                     "start": 32315474,
                     "vrs_id": "vrs.67890",
                 }
@@ -342,7 +328,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
             [
                 {
                     "_batch_number": 1,
-                    "_vcf_id": "/mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz",
+                    "_vcf_id": "SYNTH_COHORT_10_JOINT.annotated.vcf.gz",
                     "identifier": [
                         {
                             "system": "http://lab-info-system.org/specimens",
@@ -373,9 +359,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
             query_data_types.VariantQuery(vrs_ids=["vrs.12345"]),
             [
                 {
-                    "chunk_id": "chunk_001",
                     "key": "gene_symbol",
-                    "run_id": "run_2026_09_01",
                     "val_arr_num": [],
                     "val_arr_str": ["BRCA1", "RNF53"],
                     "vrs_id": "vrs.12345",
@@ -395,7 +379,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
             [
                 {
                     "_batch_number": 1,
-                    "_vcf_id": "/mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz",
+                    "_vcf_id": "SYNTH_COHORT_10_JOINT.annotated.vcf.gz",
                     "identifier": [
                         {
                             "system": "http://lab-info-system.org/specimens",
@@ -431,6 +415,87 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
             [],
             0,
             id="vrs_ids",
+        ),
+        pytest.param(
+            "sample",
+            # we're verifying that a query that matches 1 sample multiple times doesn't result in
+            # duplicate rows.
+            # This query matches to two sample_variants, but both for the same sample
+            query_data_types.VariantQuery(
+                sample_ids=["HG002_sample"],
+            ),
+            [
+                {
+                    "_batch_number": 1,
+                    "_vcf_id": "SYNTH_COHORT_10_JOINT.annotated.vcf.gz",
+                    "identifier": [
+                        {
+                            "system": "http://lab-info-system.org/specimens",
+                            "value": "HG002_sample",
+                        },
+                        {
+                            "system": "http://internal.invalid/vcf-sample-index",
+                            "value": "0",
+                        },
+                    ],
+                    "note": "DNA sequencing data from sample ID SYNTH_F001 in VCF /mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz with build GRCh38",
+                    "receivedTime": "2026-01-01",
+                    "resourceType": "Specimen",
+                    "status": "available",
+                    "subject": {
+                        "display": None,
+                        "id": None,
+                        "reference": "08fc9d15-9725-4e4e-89a0-fd47f7626a99",
+                        "type": None,
+                    },
+                }
+            ],
+            1,
+            id="sample_ids",
+        ),
+        pytest.param(
+            "variant",
+            # we're verifying that a query that matches 1 sample multiple times doesn't result in
+            # duplicate rows.
+            # This query matches to two sample_variants, but both for the same sample
+            query_data_types.VariantQuery(
+                sample_ids=["HG003_sample"],
+            ),
+            [
+                {
+                    "alleles": ["T", "C", "G"],
+                    "chrom": "chr13",
+                    "gene": "BRCA2",
+                    "ref": "T",
+                    "start": 32315474,
+                    "vrs_id": "vrs.67890",
+                }
+            ],
+            1,
+            id="sample_ids_variant",
+        ),
+        pytest.param(
+            "annotation",
+            # we're verifying that a query that matches 1 sample multiple times doesn't result in
+            # duplicate rows.
+            # This query matches to two sample_variants, but both for the same sample
+            query_data_types.VariantQuery(
+                sample_ids=["HG003_sample"],
+            ),
+            [
+                {
+                    "key": "allele_frequency",
+                    "val_arr_num": [
+                        0.00419999985024333,
+                        0.0038999998942017555,
+                        0.0044999998062849045,
+                    ],
+                    "val_arr_str": [],
+                    "vrs_id": "vrs.67890",
+                }
+            ],
+            1,
+            id="sample_ids_annotation",
         ),
     ],
 )

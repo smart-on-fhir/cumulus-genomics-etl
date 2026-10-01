@@ -104,8 +104,8 @@ Resources:
                 - glue:DeletePartition
               Resource:
                 - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/cumulus_*'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/cumulus_*/*'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/cumulus_genomics_*'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/cumulus_genomics_*/*'
             - Effect: Allow
               # Lets the Lambda run/monitor queries against the Athena workgroup.
               # Adjust the workgroup name below if you're not using "primary".

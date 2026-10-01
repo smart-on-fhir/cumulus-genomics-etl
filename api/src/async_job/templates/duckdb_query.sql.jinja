@@ -61,6 +61,28 @@ WITH matching_variants AS (
         {%- endif %}
     {% endfor %}
 )
+{% if sample_ids %}
+, q AS (
+    SELECT unnest(:sample_ids) AS query_sample_id
+),
+sample_index AS (
+    SELECT
+        q.query_sample_id,
+        v.file_name AS vcf_id,
+        list_position(v.sample_ids, q.query_sample_id) - 1 AS idx
+    FROM q
+    LEFT JOIN vcf v
+        ON list_contains(v.sample_ids, q.query_sample_id)
+    ORDER BY idx, v.file_name
+),
+active_variant_samples AS (
+    SELECT si.idx AS sample_id, sv.vrs_id
+    FROM sample_variant sv
+    INNER JOIN matching_variants mv ON sv.vrs_id = mv.vrs_id
+    INNER JOIN sample_index si ON sv.vcf_id = si.vcf_id
+    WHERE list_contains(sv.sample_ids, si.idx)
+)
+{% endif %}
 {% if query_type == 'count' %}
 SELECT count(*) as count
 {% else %}
@@ -69,15 +91,24 @@ SELECT target_table.*
 FROM {{ table }} AS target_table
 WHERE EXISTS (
     SELECT 1
+    {% if sample_ids %}
+    FROM active_variant_samples avs
+    {% if table == 'sample' %}
+    WHERE avs.sample_id = CAST(target_table.identifier[2].value AS INT)
+    {% else %}
+    WHERE target_table.vrs_id = avs.vrs_id
+    {% endif %}
+    {% else %}
     FROM matching_variants mv
     {% if table == 'sample' %}
     INNER JOIN sample_variant sv ON sv.vrs_id = mv.vrs_id
     WHERE contains(sv.sample_ids, CAST(target_table.identifier[2].value AS INT))
-    {% if genotypes %}
+        {% if genotypes %}
         AND CONTAINS(:genotypes, sv.genotype)
-    {% endif %}
+        {% endif %}
     {% else %}
     WHERE mv.vrs_id = target_table.vrs_id
+    {% endif %}
     {% endif %}
 )
 {% if query_type != 'count' %}

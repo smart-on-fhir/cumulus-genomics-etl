@@ -57,7 +57,7 @@ class VariantQuery(BaseModel):
     pathogenicity: list[Pathogenicity] = Field(default_factory=list)
     annotations: list[Annotation] = Field(default_factory=list)
     mrns: list[str] = Field(default_factory=list)
-    sample_ids: list[int] = Field(default_factory=list)
+    sample_ids: list[str] = Field(default_factory=list)
     genotypes: list[str] = Field(default=[])
     cohort_id: str = Field(default="")
     offset: int = Field(default=0)
