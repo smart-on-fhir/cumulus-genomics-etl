@@ -59,8 +59,6 @@ def post_athena_query(
     query: str,
     params: dict[str, str] | None = None,
 ) -> str:
-    print(query)
-    print(params)
     verify_env()
     return wr.athena.start_query_execution(
         sql=query,
