@@ -418,9 +418,6 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
         ),
         pytest.param(
             "sample",
-            # we're verifying that a query that matches 1 sample multiple times doesn't result in
-            # duplicate rows.
-            # This query matches to two sample_variants, but both for the same sample
             query_data_types.VariantQuery(
                 sample_ids=["HG002_sample"],
             ),
@@ -455,9 +452,6 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
         ),
         pytest.param(
             "variant",
-            # we're verifying that a query that matches 1 sample multiple times doesn't result in
-            # duplicate rows.
-            # This query matches to two sample_variants, but both for the same sample
             query_data_types.VariantQuery(
                 sample_ids=["HG003_sample"],
             ),
@@ -476,9 +470,6 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
         ),
         pytest.param(
             "annotation",
-            # we're verifying that a query that matches 1 sample multiple times doesn't result in
-            # duplicate rows.
-            # This query matches to two sample_variants, but both for the same sample
             query_data_types.VariantQuery(
                 sample_ids=["HG003_sample"],
             ),
@@ -496,6 +487,97 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
             ],
             1,
             id="sample_ids_annotation",
+        ),
+        pytest.param(
+            "sample",
+            query_data_types.VariantQuery(
+                patient_refs=["08fc9d15-9725-4e4e-89a0-fd47f7626a99"],
+            ),
+            [
+                {
+                    "_batch_number": 1,
+                    "_vcf_id": "SYNTH_COHORT_10_JOINT.annotated.vcf.gz",
+                    "identifier": [
+                        {
+                            "system": "http://lab-info-system.org/specimens",
+                            "value": "HG002_sample",
+                        },
+                        {
+                            "system": "http://internal.invalid/vcf-sample-index",
+                            "value": "0",
+                        },
+                    ],
+                    "note": "DNA sequencing data from sample ID SYNTH_F001 in VCF /mnt/crdc/SYNTH_COHORT_10_JOINT.annotated.vcf.gz with build GRCh38",
+                    "receivedTime": "2026-01-01",
+                    "resourceType": "Specimen",
+                    "status": "available",
+                    "subject": {
+                        "display": None,
+                        "id": None,
+                        "reference": "08fc9d15-9725-4e4e-89a0-fd47f7626a99",
+                        "type": None,
+                    },
+                }
+            ],
+            1,
+            id="patient_refs",
+        ),
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(
+                patient_refs=["a8b5ff8b-0076-4ef5-ae41-b741ee3b16a4"],
+            ),
+            [
+                {
+                    "alleles": ["T", "C", "G"],
+                    "chrom": "chr13",
+                    "gene": "BRCA2",
+                    "ref": "T",
+                    "start": 32315474,
+                    "vrs_id": "vrs.67890",
+                }
+            ],
+            1,
+            id="patient_ref_variant",
+        ),
+        pytest.param(
+            "annotation",
+            query_data_types.VariantQuery(
+                patient_refs=["a8b5ff8b-0076-4ef5-ae41-b741ee3b16a4"],
+            ),
+            [
+                {
+                    "key": "allele_frequency",
+                    "val_arr_num": [
+                        0.00419999985024333,
+                        0.0038999998942017555,
+                        0.0044999998062849045,
+                    ],
+                    "val_arr_str": [],
+                    "vrs_id": "vrs.67890",
+                }
+            ],
+            1,
+            id="patient_ref_annotation",
+        ),
+        pytest.param(
+            "variant",
+            query_data_types.VariantQuery(
+                patient_refs=["a8b5ff8b-0076-4ef5-ae41-b741ee3b16a4"],
+                sample_ids=["HG003_sample"],
+            ),
+            [
+                {
+                    "alleles": ["T", "C", "G"],
+                    "chrom": "chr13",
+                    "gene": "BRCA2",
+                    "ref": "T",
+                    "start": 32315474,
+                    "vrs_id": "vrs.67890",
+                }
+            ],
+            1,
+            id="patient_ref_and_sample",
         ),
     ],
 )

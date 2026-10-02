@@ -1,3 +1,5 @@
+{% macro matching_variants() %}
+{% if match_to_variant %}
 WITH matching_variants AS (
     SELECT variant.vrs_id AS vrs_id
     FROM variant
@@ -62,59 +64,30 @@ WITH matching_variants AS (
         {%- endif %}
     {% endfor %}
 )
-{% if sample_ids %}
-, q AS (
-    SELECT query_sample_id
-    FROM UNNEST(:sample_ids) AS t(query_sample_id)
-),
-sample_index AS (
+{% endif %}
+{% endmacro %}
+
+{% macro matching_samples() %}
+{% if match_to_sample %}
+    {% if match_to_variant %}
+    ,
+    {% else %}
+    WITH
+    {% endif %}
+    matching_samples AS (
     SELECT
-        q.query_sample_id,
-        v.file_name AS vcf_id,
-        array_position(v.sample_ids, q.query_sample_id) - 1 AS idx
-    FROM q
-    LEFT JOIN vcf v
-        ON contains(v.sample_ids, q.query_sample_id)
-    ORDER BY idx, v.file_name
-),
-active_variant_samples AS (
-    SELECT si.idx AS sample_id, sv.vrs_id
-    FROM sample_variant sv
-    INNER JOIN matching_variants mv ON sv.vrs_id = mv.vrs_id
-    INNER JOIN sample_index si ON sv.vcf_id = si.vcf_id
-    WHERE contains(sv.sample_ids, si.idx)
-)
-{% endif %}
-{% if query_type == 'count' %}
-SELECT count(*) as count
-{% else %}
-SELECT target_table.*
-{% endif %}
-FROM {{ table }} AS target_table
-WHERE EXISTS (
-    SELECT 1
-    {% if sample_ids %}
-    FROM active_variant_samples avs
-    {% if table == 'sample' %}
-    WHERE avs.sample_id = CAST(target_table.identifier[2].value AS INT)
-    {% else %}
-    WHERE target_table.vrs_id = avs.vrs_id
-    {% endif %}
-    {% else %}
-    FROM matching_variants mv
-    {% if table == 'sample' %}
-    INNER JOIN sample_variant sv ON sv.vrs_id = mv.vrs_id
-    WHERE contains(sv.sample_ids, CAST(target_table.identifier[2].value AS INT))
-        {% if genotypes %}
-        AND contains(:genotypes, sv.genotype)
+        CAST(sample.identifier[2].value AS INTEGER) as sample_id,
+        _vcf_id AS vcf_id
+    FROM
+        sample
+    WHERE
+        TRUE
+        {% if sample_ids %}
+        AND CONTAINS(:sample_ids, sample.identifier[1].value)
         {% endif %}
-    {% else %}
-    WHERE mv.vrs_id = target_table.vrs_id
-    {% endif %}
-    {% endif %}
-)
-{% if query_type != 'count' %}
-OFFSET :offset
-LIMIT :limit
+        {% if patient_refs %}
+        AND CONTAINS(:patient_refs, sample.subject.reference)
+        {% endif %}
+    )
 {% endif %}
-;
+{% endmacro %}
