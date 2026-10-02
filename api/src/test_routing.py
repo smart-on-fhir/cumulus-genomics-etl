@@ -33,6 +33,7 @@ def test_lambda_handler_bad_query(monkeypatch):
 
     mock_handlers = {target_method: exploding_query}
     monkeypatch.setattr(routing, "QUERY_HANDLERS", mock_handlers)
+    monkeypatch.setattr(routing, "ALLOWED_COHORTS", ["my_cohort"])
     event = {
         "resource": target_method,
         "body": "{}",
@@ -51,6 +52,7 @@ def test_lambda_handler_bad_query(monkeypatch):
 def test_lambda_handler_query(monkeypatch):
     target_method = "/{cohort_id}/query/sample"
     mock_handlers = {target_method: lambda _: "{}"}
+    monkeypatch.setattr(routing, "ALLOWED_COHORTS", ["my_cohort"])
     monkeypatch.setattr(routing, "QUERY_HANDLERS", mock_handlers)
     event = {
         "resource": target_method,
@@ -67,12 +69,13 @@ def test_lambda_handler_query(monkeypatch):
     assert actual == expected
 
 
-def test_lambda_handler_no_query():
+def test_lambda_handler_no_query(monkeypatch):
     event = {
         "resource": "/query/snample",
         "body": "{}",
         "pathParameters": {"cohort_id": "my_cohort"},
     }
+    monkeypatch.setattr(routing, "ALLOWED_COHORTS", ["my_cohort"])
 
     actual = routing.lambda_handler(event, None)
     expected = {
@@ -83,12 +86,13 @@ def test_lambda_handler_no_query():
     assert actual == expected
 
 
-def test_lambda_handler_bad_json():
+def test_lambda_handler_bad_json(monkeypatch):
     event = {
         "resource": "/{cohort_id}/query/sample",
         "body": ":)",
         "pathParameters": {"cohort_id": "my_cohort"},
     }
+    monkeypatch.setattr(routing, "ALLOWED_COHORTS", ["my_cohort"])
 
     actual = routing.lambda_handler(event, None)
     expected = {
@@ -110,6 +114,23 @@ def test_lambda_handler_no_cohort():
     expected = {
         "statusCode": 400,
         "body": '{"error": "No cohort :("}',
+        "headers": request_utils.CORS_HEADERS,
+    }
+    assert actual == expected
+
+
+def test_lambda_handler_invalid_cohort(monkeypatch):
+    event = {
+        "resource": "/{cohort_id}/query/sample",
+        "body": "{}",
+        "pathParameters": {"cohort_id": "my_cohort"},
+    }
+    monkeypatch.setattr(routing, "ALLOWED_COHORTS", ["some_other_cohort"])
+
+    actual = routing.lambda_handler(event, None)
+    expected = {
+        "statusCode": 403,
+        "body": '{"error": "Cohort not permitted"}',
         "headers": request_utils.CORS_HEADERS,
     }
     assert actual == expected

@@ -26,6 +26,10 @@ Parameters:
   GenomicDataBucket:
     Type: String
     Description: The name of the bucket where the genomic data is housed
+  
+  AllowedCohorts:
+    Type: String
+    Description: Comma delimited list of allowed cohorts. If empty, API will not function
 
 Resources:
   VariantApi:
@@ -77,7 +81,7 @@ Resources:
                 - s3:AbortMultipartUpload
               Resource:
                 - !Sub 'arn:aws:s3:::${GenomicDataBucket}/*'
-                - !Sub 'arn:aws:s3:::${AthenaOutputBucket}/*'
+                - !Sub 'arn:aws:s3:::${AthenaOutputBucket}/genomics-athena-results/*'
             - Effect: Allow
               # Catalog-level actions required by the Glue Iceberg REST endpoint
               # (used internally by DuckDB's ATTACH ... TYPE ICEBERG, ENDPOINT_TYPE glue).
@@ -104,8 +108,8 @@ Resources:
                 - glue:DeletePartition
               Resource:
                 - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/cumulus_genomics_*'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/cumulus_genomics_*/*'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/cumulus_sim_*'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/cumulus_sim_*/*'
             - Effect: Allow
               # Lets the Lambda run/monitor queries against the Athena workgroup.
               # Adjust the workgroup name below if you're not using "primary".
@@ -205,6 +209,7 @@ Resources:
           OUTPUT_S3_LOCATION: !Sub 's3://${AthenaOutputBucket}/genomics-athena-results/'
           HOME: "/tmp"
           ATHENA_OUTPUT_BUCKET: !Ref AthenaOutputBucket
+          ALLOWED_COHORTS: !Ref AllowedCohorts
 
 Outputs:
   VariantApiUrl:

@@ -1,4 +1,5 @@
 import json
+import os
 from collections.abc import Callable
 from typing import Any
 
@@ -7,6 +8,7 @@ import request_utils
 from async_job import async_job_api, query_data_types
 from pydantic import ValidationError
 
+ALLOWED_COHORTS = os.environ.get("ALLOWED_COHORTS", "").split(",")
 QueryHandler = Callable[[query_data_types.VariantQuery], str]
 
 QUERY_HANDLERS: dict[str, QueryHandler] = {
@@ -23,6 +25,10 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     cohort_id = event.get("pathParameters", {}).get("cohort_id", "")
     if not cohort_id:
         return request_utils.format_response_body({"error": "No cohort :("}, 400)
+    if cohort_id not in ALLOWED_COHORTS:
+        return request_utils.format_response_body(
+            {"error": "Cohort not permitted"}, 403
+        )
     if event.get("resource", "").startswith("/{cohort_id}/query/"):
         return handle_query_request(event, cohort_id)
     return basic_api.lambda_handler(event, context)
