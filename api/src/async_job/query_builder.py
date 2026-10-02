@@ -18,9 +18,12 @@ def build_query(
     dialect: str = "trino",
 ) -> tuple[str, dict[str, str]]:
     context = query_object.model_dump()
-    context["dialect"] = dialect
-    context["table"] = table
     context["query_type"] = query_type
+    context["match_to_both"] = match_to_variant(query_object) and match_to_sample(
+        query_object
+    )
+    context["match_to_variant"] = match_to_variant(query_object)
+    context["match_to_sample"] = match_to_sample(query_object)
 
     params = query_object.model_dump(exclude_defaults=True)
     if query_type == "count":
@@ -50,10 +53,29 @@ def build_query(
         params["frequency"] = query_object.frequency.val
 
     template = (
-        "duckdb_query.sql.jinja" if dialect == "duckdb" else "athena_query.sql.jinja"
+        f"duckdb_query_{table}.sql.jinja"
+        if dialect == "duckdb"
+        else f"athena_query_{table}.sql.jinja"
     )
     query = _TEMPLATE_ENVIRONMENT.get_template(template).render(**context)
     return query.strip(), params
+
+
+def match_to_variant(query: query_data_types.VariantQuery) -> bool:
+    return (
+        bool(query.genotypes)
+        or bool(query.annotations)
+        or bool(query.frequency)
+        or bool(query.pathogenicity)
+        or bool(query.annotations)
+        or bool(query.vrs_ids)
+        or bool(query.regions)
+        or bool(query.genes)
+    )
+
+
+def match_to_sample(query: query_data_types.VariantQuery) -> bool:
+    return bool(query.sample_ids) or bool(query.patient_refs)
 
 
 def region_to_template_vars(i: int, r: query_data_types.Region) -> dict[str, str]:

@@ -1,0 +1,39 @@
+{% import 'athena_macros.sql.jinja' as macros with context %}
+{{ macros.matching_variants() }}
+{{ macros.matching_samples() }}
+{% if match_to_both %}
+, matching_filtered_samples AS (
+    SELECT matching_samples.*
+    FROM matching_samples
+        INNER JOIN sample_variant sv ON vcf_id = matching_samples.vcf_id
+        INNER JOIN matching_variants mv ON sv.vrs_id = mv.vrs_id
+    WHERE CONTAINS(sv.sample_ids, matching_samples.sample_id)
+    {% if genotypes %}
+        AND CONTAINS(:genotypes, sv.genotype)
+    {% endif %}
+)
+{% elif match_to_variant %}
+, matching_filtered_samples AS (
+    SELECT DISTINCT unnested_sample.sample_id
+    FROM sample_variant sv
+        INNER JOIN matching_variants mv ON sv.vrs_id = mv.vrs_id
+        CROSS JOIN UNNEST(sv.sample_ids) AS unnested_sample(sample_id)
+    {% if genotypes %}
+    WHERE CONTAINS(:genotypes, sv.genotype)
+    {% endif %}
+)
+{% else %}
+, matching_filtered_samples AS (SELECT * FROM matching_samples)
+{% endif %}
+{% if query_type == 'count' %}
+SELECT count(*) as count
+{% else %}
+SELECT sample.*
+{% endif %}
+FROM sample
+    INNER JOIN matching_filtered_samples mfs ON mfs.sample_id = CAST(sample.identifier[2].value AS INT)
+{% if query_type != 'count' %}
+LIMIT :limit
+OFFSET :offset
+{% endif %}
+;

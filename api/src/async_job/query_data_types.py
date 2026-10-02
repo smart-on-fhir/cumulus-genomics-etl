@@ -56,7 +56,7 @@ class VariantQuery(BaseModel):
     frequency: NumericPredicate | None = Field(default=None)
     pathogenicity: list[Pathogenicity] = Field(default_factory=list)
     annotations: list[Annotation] = Field(default_factory=list)
-    mrns: list[str] = Field(default_factory=list)
+    patient_refs: list[str] = Field(default_factory=list)
     sample_ids: list[str] = Field(default_factory=list)
     genotypes: list[str] = Field(default=[])
     cohort_id: str = Field(default="")

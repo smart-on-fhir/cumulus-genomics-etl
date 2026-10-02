@@ -1,0 +1,37 @@
+{% import 'athena_macros.sql.jinja' as macros with context %}
+{{ macros.matching_variants() }}
+{{ macros.matching_samples() }}
+{% if match_to_both %}
+, matching_filtered_vrs AS (
+    SELECT mv.*
+    FROM matching_variants mv
+    WHERE EXISTS (
+        SELECT 1
+        FROM sample_variant sv
+            INNER JOIN matching_samples ms ON ms.vcf_id = sv.vcf_id
+        WHERE sv.vrs_id = mv.vrs_id
+            AND CONTAINS(sv.sample_ids, ms.sample_id)
+    )
+)
+{% elif match_to_variant %}
+, matching_filtered_vrs AS (SELECT * FROM matching_variants)
+{% else %}
+, matching_filtered_vrs AS (
+    SELECT sv.vrs_id
+    FROM sample_variant sv
+        INNER JOIN matching_samples ms ON ms.vcf_id = sv.vcf_id
+    WHERE CONTAINS(sv.sample_ids, ms.sample_id)
+)
+{% endif %}
+{% if query_type == 'count' %}
+SELECT count(*) as count
+{% else %}
+SELECT variant.*
+{% endif %}
+FROM variant
+INNER JOIN matching_filtered_vrs mfv ON mfv.vrs_id = variant.vrs_id
+{% if query_type != 'count' %}
+LIMIT :limit
+OFFSET :offset
+{% endif %}
+;
