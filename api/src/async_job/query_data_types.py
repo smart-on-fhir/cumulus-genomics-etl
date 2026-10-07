@@ -4,18 +4,9 @@ from pydantic import BaseModel, Field, model_validator
 
 QueryTables = Literal["sample", "variant", "annotation"]
 
-Pathogenicity = Literal[
-    "Benign",
-    "Likely_benign",
-    "VUS",
-    "Likely_pathogenic",
-    "Pathogenic",
-    "NA",
-]
-
 
 class NumericPredicate(BaseModel):
-    val: float
+    value: float
     operator: Literal[">", "<", "=", "<=", ">="]
 
 
@@ -37,14 +28,18 @@ class StringAnnotation(BaseModel):
     value: list[str]
 
 
-class NumericAnnotation(BaseModel):
+class NumericAnnotation(NumericPredicate):
     type: Literal["numeric"] = "numeric"
     key: str
-    predicate: NumericPredicate
+
+
+class KeyAnnotation(BaseModel):
+    type: Literal["key"] = "key"
+    key: str
 
 
 Annotation = Annotated[
-    StringAnnotation | NumericAnnotation,
+    StringAnnotation | NumericAnnotation | KeyAnnotation,
     Field(discriminator="type"),
 ]
 
@@ -54,7 +49,7 @@ class VariantQuery(BaseModel):
     regions: list[Region] = Field(default_factory=list)
     genes: list[str] = Field(default_factory=list)
     frequency: NumericPredicate | None = Field(default=None)
-    pathogenicity: list[Pathogenicity] = Field(default_factory=list)
+    pathogenicity: list[str] = Field(default_factory=list)
     annotations: list[Annotation] = Field(default_factory=list)
     patient_refs: list[str] = Field(default_factory=list)
     sample_ids: list[str] = Field(default_factory=list)

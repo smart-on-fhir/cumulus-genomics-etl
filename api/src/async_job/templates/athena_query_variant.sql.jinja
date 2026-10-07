@@ -31,7 +31,7 @@ SELECT variant.*
 FROM variant
 INNER JOIN matching_filtered_vrs mfv ON mfv.vrs_id = variant.vrs_id
 {% if query_type != 'count' %}
-LIMIT :limit
 OFFSET :offset
+LIMIT :limit
 {% endif %}
 ;

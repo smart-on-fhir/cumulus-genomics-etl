@@ -48,7 +48,7 @@ WITH matching_variants AS (
     {% for annotation in annotations %}
         {%- set i = loop.index0 %}
         {%- if annotation.type == 'numeric' %}
-        {%- set op = annotation.predicate.operator %}
+        {%- set op = annotation.operator %}
         {%- if op == '=' %}
       AND CONTAINS(ann_{{ i }}.val_arr_num, :annotation_{{ i }})
         {%- elif op in ['>', '>='] %}
@@ -58,7 +58,7 @@ WITH matching_variants AS (
         {%- else %}
       {{ raise("unsupported operator: " ~ op) }}
         {%- endif %}
-        {%- else %}
+        {%- elif annotation.type == 'string' %}
       AND list_has_any(ann_{{ i }}.val_arr_str, :annotation_{{ i }})
         {%- endif %}
     {% endfor %}
