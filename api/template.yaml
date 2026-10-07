@@ -126,37 +126,55 @@ Resources:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /{cohort_id}/variant/{vrs_id}
+            Path: /{cohort_id}/vcf/variant/{vrs_id}
             Method: GET
         GetVariantByVrsIdAndSample:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /{cohort_id}/variant/{vrs_id}/{sample_id}
+            Path: /{cohort_id}/vcf/variant/{vrs_id}/{sample_id}
             Method: GET
         GetSample:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /{cohort_id}/sample/{sample_id}
+            Path: /{cohort_id}/vcf/sample/{sample_id}
             Method: GET
         GetVcf:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /{cohort_id}/vcf/{vcf_id}
+            Path: /{cohort_id}/vcf/vcf/{vcf_id}
             Method: GET
         GetAnnotationInfo:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /{cohort_id}/annotation/{annotation_key}
+            Path: /{cohort_id}/vcf/annotation/{annotation_key}
             Method: GET
         GetAnnotationByKey:
           Type: Api
           Properties:
             RestApiId: !Ref VariantApi
-            Path: /{cohort_id}/annotation/{annotation_key}/{vrs_id}
+            Path: /{cohort_id}/vcf/annotation/{annotation_key}/{vrs_id}
+            Method: GET
+        GetSampleIdentifiers:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /{cohort_id}/identifier/sample
+            Method: GET
+        GetVariantIdentifiers:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /{cohort_id}/identifier/variant
+            Method: GET
+        GetAnnotationIdentifiers:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VariantApi
+            Path: /{cohort_id}/identifier/annotation
             Method: GET
         PostSampleQuery:
           Type: Api

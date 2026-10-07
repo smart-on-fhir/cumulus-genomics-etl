@@ -182,17 +182,17 @@ def parse_params(event: dict[str, Any]) -> tuple[RequestParams, QueryFn | None]:
         cohort_id,
     )
     match event.get("resource"):
-        case "/{cohort_id}/sample/{sample_id}":
+        case "/{cohort_id}/vcf/sample/{sample_id}":
             return params, query_sample
-        case "/{cohort_id}/vcf/{vcf_id}":
+        case "/{cohort_id}/vcf/vcf/{vcf_id}":
             return params, query_vcf
-        case "/{cohort_id}/variant/{vrs_id}/{sample_id}":
+        case "/{cohort_id}/vcf/variant/{vrs_id}/{sample_id}":
             return params, query_sample_variant
-        case "/{cohort_id}/variant/{vrs_id}":
+        case "/{cohort_id}/vcf/variant/{vrs_id}":
             return params, query_variant
-        case "/{cohort_id}/annotation/{annotation_key}":
+        case "/{cohort_id}/vcf/annotation/{annotation_key}":
             return params, query_annotation_info
-        case "/{cohort_id}/annotation/{annotation_key}/{vrs_id}":
+        case "/{cohort_id}/vcf/annotation/{annotation_key}/{vrs_id}":
             return params, query_annotation
         case _:
             return params, None

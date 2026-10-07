@@ -41,16 +41,18 @@ def build_query(
         for i, a in enumerate(query_object.annotations):
             if a.type == "numeric":
                 params = params | {
-                    f"annotation_{i}": a.predicate.val,
+                    f"annotation_{i}": a.value,
                     f"annotation_{i}_key": a.key,
                 }
+            elif a.type == "key":
+                params[f"annotation_{i}_key"] = a.key
             else:
                 params = params | {
                     f"annotation_{i}": a.value,
                     f"annotation_{i}_key": a.key,
                 }
     if query_object.frequency:
-        params["frequency"] = query_object.frequency.val
+        params["frequency"] = query_object.frequency.value
 
     template = (
         f"duckdb_query_{table}.sql.jinja"
@@ -62,16 +64,18 @@ def build_query(
 
 
 def match_to_variant(query: query_data_types.VariantQuery) -> bool:
-    return any([
-        bool(query.genotypes)
-        or bool(query.annotations)
-        or bool(query.frequency)
-        or bool(query.pathogenicity)
-        or bool(query.annotations)
-        or bool(query.vrs_ids)
-        or bool(query.regions)
-        or bool(query.genes)
-    ])
+    return any(
+        [
+            bool(query.genotypes)
+            or bool(query.annotations)
+            or bool(query.frequency)
+            or bool(query.pathogenicity)
+            or bool(query.annotations)
+            or bool(query.vrs_ids)
+            or bool(query.regions)
+            or bool(query.genes)
+        ]
+    )
 
 
 def match_to_sample(query: query_data_types.VariantQuery) -> bool:

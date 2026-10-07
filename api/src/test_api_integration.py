@@ -7,7 +7,7 @@ import duckdb
 import pytest
 import sqlglot
 from async_job import query_builder, query_data_types
-from basic_api import (
+from vcf_api import (
     RequestParams,
     query_annotation,
     query_annotation_info,
@@ -148,7 +148,7 @@ def duckdb_connection():
         ),
     ],
 )
-def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, expected):
+def test_vcf_api(monkeypatch, duckdb_connection, query_fn, request_params, expected):
     def _duckdb_execute(
         cohort_id: str,
         query: str,
@@ -262,7 +262,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
         pytest.param(
             "variant",
             query_data_types.VariantQuery(
-                frequency=query_data_types.NumericPredicate(val=0.1, operator=">")
+                frequency=query_data_types.NumericPredicate(value=0.1, operator=">")
             ),
             [],
             0,
@@ -302,10 +302,7 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
             query_data_types.VariantQuery(
                 annotations=[
                     query_data_types.NumericAnnotation(
-                        key="allele_frequency",
-                        predicate=query_data_types.NumericPredicate(
-                            val=0.004, operator=">"
-                        ),
+                        key="allele_frequency", value=0.004, operator=">"
                     )
                 ]
             ),
@@ -578,6 +575,28 @@ def test_basic_api(monkeypatch, duckdb_connection, query_fn, request_params, exp
             ],
             1,
             id="patient_ref_and_sample",
+        ),
+        pytest.param(
+            "annotation",
+            query_data_types.VariantQuery(
+                annotations=[query_data_types.KeyAnnotation(key="gene_symbol")],
+            ),
+            [
+                {
+                    "key": "gene_symbol",
+                    "val_arr_num": [],
+                    "val_arr_str": ["BRCA1", "RNF53"],
+                    "vrs_id": "vrs.12345",
+                },
+                {
+                    "key": "gene_symbol",
+                    "val_arr_num": [],
+                    "val_arr_str": ["ERBB2"],
+                    "vrs_id": "vrs.00000",
+                },
+            ],
+            2,
+            id="annotation_key_only",
         ),
     ],
 )

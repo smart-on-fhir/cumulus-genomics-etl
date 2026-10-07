@@ -22,6 +22,12 @@ INSERT INTO annotation (
         'allele_frequency',
         ARRAY[],
         ARRAY[0.0042, 0.0039, 0.0045]
+    ),
+    (
+        'vrs.00000',
+        'gene_symbol',
+        ARRAY['ERBB2'],
+        ARRAY[]
     );
 
 CREATE TABLE annotation_info (
@@ -118,6 +124,14 @@ INSERT INTO variant (
         ARRAY['T', 'C', 'G'],
         'vrs.67890',
         'BRCA2'
+    ),
+    (
+        'chr1',
+        32315474,
+        'T',
+        ARRAY['C'],
+        'vrs.00000',
+        'ERBB2'
     );
 
 CREATE TABLE vcf (

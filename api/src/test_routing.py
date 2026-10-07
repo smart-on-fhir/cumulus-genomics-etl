@@ -71,7 +71,7 @@ def test_lambda_handler_query(monkeypatch):
 
 def test_lambda_handler_no_query(monkeypatch):
     event = {
-        "resource": "/query/snample",
+        "resource": "/{cohort_id}/query/snample",
         "body": "{}",
         "pathParameters": {"cohort_id": "my_cohort"},
     }
@@ -81,6 +81,23 @@ def test_lambda_handler_no_query(monkeypatch):
     expected = {
         "statusCode": 400,
         "body": '{"message": "Invalid request params"}',
+        "headers": request_utils.CORS_HEADERS,
+    }
+    assert actual == expected
+
+
+def test_lambda_handler_not_query_or_vcf(monkeypatch):
+    event = {
+        "resource": "/{cohort_id}/complicated/",
+        "body": "{}",
+        "pathParameters": {"cohort_id": "my_cohort"},
+    }
+    monkeypatch.setattr(routing, "ALLOWED_COHORTS", ["my_cohort"])
+
+    actual = routing.lambda_handler(event, None)
+    expected = {
+        "statusCode": 404,
+        "body": '{"error": "Weird route: /{cohort_id}/complicated/"}',
         "headers": request_utils.CORS_HEADERS,
     }
     assert actual == expected

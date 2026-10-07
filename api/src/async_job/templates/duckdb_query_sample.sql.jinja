@@ -32,7 +32,7 @@ SELECT sample.*
 FROM sample
     INNER JOIN matching_filtered_samples mfs ON mfs.sample_id = CAST(sample.identifier[2].value AS INT)
 {% if query_type != 'count' %}
-LIMIT :limit
 OFFSET :offset
+LIMIT :limit
 {% endif %}
 ;

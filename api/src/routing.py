@@ -3,8 +3,9 @@ import os
 from collections.abc import Callable
 from typing import Any
 
-import basic_api
+import identifier_api
 import request_utils
+import vcf_api
 from async_job import async_job_api, query_data_types
 from pydantic import ValidationError
 
@@ -29,9 +30,16 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         return request_utils.format_response_body(
             {"error": "Cohort not permitted"}, 403
         )
-    if event.get("resource", "").startswith("/{cohort_id}/query/"):
+    resource = event.get("resource", "")
+    if resource.startswith("/{cohort_id}/query/"):
         return handle_query_request(event, cohort_id)
-    return basic_api.lambda_handler(event, context)
+    if resource.startswith("/{cohort_id}/vcf/"):
+        return vcf_api.lambda_handler(event, context)
+    if resource.startswith("/{cohort_id}/identifier/"):
+        return identifier_api.handle_identifier_query(cohort_id, resource)
+    return request_utils.format_response_body(
+        {"error": f"Weird route: {resource}"}, 404
+    )
 
 
 def handle_query_request(event: dict[str, Any], cohort_id: str) -> dict[str, Any]:

@@ -30,8 +30,15 @@ SELECT annotation.*
 {% endif %}
 FROM annotation
 INNER JOIN matching_filtered_vrs mfv ON mfv.vrs_id = annotation.vrs_id
+{% if annotations %}
+WHERE
+{% for annotation in annotations %}
+    annotation.key = :annotation_{{ loop.index0 }}_key OR
+{% endfor %}
+FALSE
+{% endif %}
 {% if query_type != 'count' %}
-LIMIT :limit
 OFFSET :offset
+LIMIT :limit
 {% endif %}
 ;
