@@ -2,7 +2,7 @@ import pathlib
 
 import pyarrow.parquet as pq
 
-from parse_variants import variant_cli
+from cli import variant_cli
 from shared import constants
 
 

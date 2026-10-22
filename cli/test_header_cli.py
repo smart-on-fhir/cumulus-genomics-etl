@@ -2,7 +2,7 @@ import pathlib
 
 import pyarrow.parquet as pq
 
-from parse_headers import header_cli
+from cli import header_cli
 
 
 def test_run_parse_headers(tmpdir):

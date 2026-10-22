@@ -116,10 +116,10 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main():
+def main(argv: list[str] | None = None):
     logging.basicConfig(level=logging.INFO)
     parser = build_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     return run(
         vcf_path=args.vcf_path,

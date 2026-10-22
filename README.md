@@ -30,7 +30,7 @@ You can also run this locally. The infrastucture is a little rough, as of 2026-0
 2. Make a directory for your output parquets: `mkdir /my/path/to/future_database`
 3. Parse your variants:
 ```shell
-CHUNK_SIZE_ROWS=5000 uv run python -m parse_variants.variant_cli \
+CHUNK_SIZE_ROWS=5000 uv run python -m cli variants \
   --vcf-path /path/to/my_vcf.vcf.gz \
   --persist-path /my/path/to/future_database \
   --vrs-id-col IHL_VRS \
@@ -46,7 +46,7 @@ CHUNK_SIZE_ROWS=5000 uv run python -m parse_variants.variant_cli \
     A range would be something like `chr1:1-9999999`
 4. Parse your headers:
 ```shell
-uv run python -m parse_headers.header_cli \
+uv run python -m cli headers \
   --vcf-path /path/to/my_vcf.vcf.gz \
   --persist-path /my/path/to/future_database \
   --vcf-build GRCh38 \
@@ -69,6 +69,28 @@ uv run python -m iceberg_processor.local_s3_convert \
   --table $TABLE
   --parquet-path /my/path/to/future_database/my_vcf.vcf.gz/
 ```
+
+### Local CLI with Docker
+
+Build from the repository root (the local `vrs_src/seqrepo` data must be present):
+
+```shell
+docker build -f cli/Dockerfile -t cumulus-genomics-cli .
+docker run --rm cumulus-genomics-cli --help
+docker run --rm -v /path/to/input:/input:ro -v /path/to/output:/output \
+  cumulus-genomics-cli variants \
+  --vcf-path /input/my_vcf.vcf.gz \
+  --persist-path /output \
+  --vrs-id-col IHL_VRS \
+  --vcf-build GRCh38 \
+  --gene-col IHL_GENE
+```
+
+Use `headers` with the header flags above to parse headers and hydrate samples;
+mount the mapping files as well and use their container paths. Run
+`python -m cli headers --help` or `python -m cli variants --help` for command flags.
+Set `CHUNK_SIZE_ROWS` in the container with `docker run -e CHUNK_SIZE_ROWS=5000 ...`
+when processing large files.
 
 ## Queries
 
