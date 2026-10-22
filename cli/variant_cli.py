@@ -90,10 +90,10 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main():
+def main(argv: list[str] | None = None):
     logging.basicConfig(level=logging.INFO)
     parser = build_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     persist_path = str(pathlib.Path(args.persist_path) / get_file_name(args.vcf_path))
     os.makedirs(persist_path, exist_ok=True)
     run_vcf_parse(
