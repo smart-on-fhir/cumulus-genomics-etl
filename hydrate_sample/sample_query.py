@@ -4,7 +4,7 @@ import logging
 import boto3
 import duckdb
 
-from shared import data_types
+from shared import data_types, rich_cli
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -63,9 +63,9 @@ def pull_sample_data(
             FROM (SELECT unnest(?, recursive := true)) AS input_list
             LEFT JOIN 'sample_data' s ON input_list.sample_id = s.sample_id
         """
-        logger.info("Executing sample data query...")
+        rich_cli.debug("Executing sample data query...")
         results = con.execute(query, [[s.model_dump() for s in sample_ids]]).fetchall()
-        logger.info("Returning mapping results")
+        rich_cli.debug("Returning mapping results")
         return [
             SampleDatum(
                 sample_index=r[1],

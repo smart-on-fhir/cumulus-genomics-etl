@@ -15,7 +15,7 @@ def test_dispatch(command, module):
     args = ["--vcf-path", "input.vcf.gz", "--persist-path", "output"]
     with mock.patch.object(handler, "main") as run:
         assert __main__.main([command, *args]) == run.return_value
-    run.assert_called_once_with(args)
+    run.assert_called_once_with(["--log-level", "INFO", *args])
 
 
 @pytest.mark.parametrize(
@@ -25,7 +25,7 @@ def test_command_help_is_forwarded(command, module):
     handler = {"header_cli": header_cli, "variant_cli": variant_cli}[module]
     with mock.patch.object(handler, "main") as run:
         __main__.main([command, "--help"])
-    run.assert_called_once_with(["--help"])
+    run.assert_called_once_with(["--log-level", "INFO", "--help"])
 
 
 @pytest.mark.parametrize("args", [[], ["unknown"]])

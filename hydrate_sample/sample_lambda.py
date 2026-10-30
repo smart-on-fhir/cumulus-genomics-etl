@@ -4,7 +4,7 @@ import os
 import boto3
 
 from hydrate_sample import deidentify, sample_query
-from shared import constants, data_types, pq_persist
+from shared import constants, data_types, pq_persist, rich_cli
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -28,38 +28,38 @@ def lambda_handler(event, context):
         logger.warning("One or more required environment variables not set, exiting")
         return
     else:
-        logger.info(f"{destination_bucket=}")
-        logger.info(
+        rich_cli.info(f"{destination_bucket=}")
+        rich_cli.info(
             f"Using CSV at s3://{mapping_bucket}/{athena_mapping_key} to deidentify MRNs"
         )
-        logger.info(f"Using CSV at s3://{mapping_bucket}/{mrn_mapping_key} find MRNs")
+        rich_cli.info(f"Using CSV at s3://{mapping_bucket}/{mrn_mapping_key} find MRNs")
 
     records = event.get("Records", [])
-    logger.info(f"Processing {len(records)} records")
+    rich_cli.info(f"Processing {len(records)} records")
     batch = data_types.SampleBatch.model_validate_json(
         event.get("Records", [])[0][constants.SQS_MESSAGE_BODY]
     )
 
-    logger.info(f"Downloading athena mapping CSV {athena_mapping_key}")
+    rich_cli.info(f"Downloading athena mapping CSV {athena_mapping_key}")
     local_athena_mapping = pull_mapping_file(athena_mapping_key, mapping_bucket)
-    logger.info(f"Downloading sample info CSV {mrn_mapping_key}")
+    rich_cli.info(f"Downloading sample info CSV {mrn_mapping_key}")
     local_sample_info = pull_mapping_file(mrn_mapping_key, mapping_bucket)
     sample_data: list[sample_query.SampleDatum] = sample_query.pull_sample_data(
         batch.sample_ids, batch.build, batch.vcf, local_sample_info
     )
-    logger.info(f"Pulled data for {len(sample_data)} samples")
-    logger.info("Pulling athena IDs")
+    rich_cli.info(f"Pulled data for {len(sample_data)} samples")
+    rich_cli.info("Pulling athena IDs")
     sample_data = deidentify.populate_athena_codes(local_athena_mapping, sample_data)
     if None in [s.mrn for s in sample_data]:
         # let's not put MRNs in logs
         logger.warning(
             f"One or more MRNs DNE in mapping for {batch.vcf=} and {batch.batch_num=}"
         )
-    logger.info(f"Parsed {len(batch.sample_ids)} sample/vcf pairs to hydrate")
-    logger.info("Hydrating sample data")
+    rich_cli.info(f"Parsed {len(batch.sample_ids)} sample/vcf pairs to hydrate")
+    rich_cli.info("Hydrating sample data")
     full_samples = sample_query.hydrate_samples(sample_data, batch.batch_num)
     pq_persist.write_to_s3_pq(full_samples, batch.vcf, "sample")
-    logger.info("Writing samples to local parquet")
+    rich_cli.info("Writing samples to local parquet")
 
 
 def pull_mapping_file(s3_path: str, bucket: str) -> str:

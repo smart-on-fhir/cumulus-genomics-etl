@@ -3,14 +3,19 @@ import functools
 import logging
 import os
 import time
+from urllib import parse
 
 import boto3
 import cyvcf2
-from biocommons import seqrepo
 
 from parse_variants import parse_annotation
-from shared import constants, data_types, iceberg_persist, parse_annotation_headers
-from vrs_src import vrs
+from shared import (
+    constants,
+    data_types,
+    iceberg_persist,
+    parse_annotation_headers,
+    rich_cli,
+)
 
 s3 = boto3.client("s3")
 logger = logging.getLogger()
@@ -35,38 +40,44 @@ def parse_variants(
     # VRS ID is a universal identifier for a variant.
     # You can read about it here: https://www.ga4gh.org/product/variation-representation/
     # tl;dr: it's a hash of the coordinates and reference genome
-    vrs_id_fn: vrs.VrsCalcFn,
+    vrs_id_column: str,
     gene_column: str,
-    build: str,
+    total_variants: int,
 ) -> None:
-    logger.info(f"{CHUNK_SIZE=}, {CORE_COUNT=}")
+    rich_cli.debug(f"{CHUNK_SIZE=}, {CORE_COUNT=}")
     vcf_type = parse_annotation_headers.parse_vcf_type(vcf)
-    logger.info("Processing VCF with %d samples...", len(vcf.samples))
+    rich_cli.debug(f"Processing VCF with {len(vcf.samples)} samples...")
+    variants_progress = rich_cli.init_progress(f"Parsing {range_str}", total_variants)
+    variants_task_id = next(
+        task.id
+        for task in variants_progress.tasks
+        if task.description == f"Parsing {range_str}"
+    )
 
     headers = parse_annotation_headers.parse_annotation_headers(vcf)
     meta = parse_annotation_headers.create_annotation_meta_map(headers)
     sub_meta = parse_annotation_headers.create_sub_annotation_meta_map(headers)
-    sr = seqrepo.SeqRepo(SEQ_REPO_DIR)
 
     variant: cyvcf2.Variant
     batch = data_types.Batch()
     start_time = time.time_ns()
     for i, variant in enumerate(vcf(range_str) if range_str else vcf):
-        if i % 10000 == 0:
-            logger.info("Row %i", i)
         if i % CHUNK_SIZE == 0:
+            variants_progress.advance(variants_task_id, advance=CHUNK_SIZE)
+            if variants_progress.finished:
+                variants_progress.stop()
             finish_time = time.time_ns()
             row_time = (finish_time - start_time) / CHUNK_SIZE
             start_time = finish_time
             chunk_no = int(i / CHUNK_SIZE)
-            logger.info(
+            rich_cli.debug(
                 f"Adding chunk {range_str=} {chunk_no=} to queue. {row_time=}ns"
             )
             persist_batch(
                 persist_fn, batch, range_str + "_" + str(chunk_no + 1), file_name
             )
             batch = data_types.Batch()
-        vrs_id = vrs_id_fn(variant, build, sr)
+        vrs_id = get_vrs_id(variant, vrs_id_column)
         if vcf_type == "sample":
             _process_multi_sample_variant(
                 variant, vcf, batch, meta, sub_meta, vrs_id, gene_column
@@ -82,7 +93,15 @@ def parse_variants(
                 gene_column,
             )
     persist_batch(persist_fn, batch, range_str + "_0", file_name)
-    logger.info("All persist tasks done! Exiting.")
+    rich_cli.debug("All persist tasks done! Exiting.")
+
+
+def get_vrs_id(variant: cyvcf2.Variant, key: str) -> str:
+    vrs_id = variant.INFO.get(key)
+    if vrs_id is None:
+        logger.warning(f"VRS ID not found for variant {variant.CHROM}:{variant.POS}")
+        return "NOT FOUND"
+    return parse.unquote(vrs_id)
 
 
 def persist_batch(
@@ -91,13 +110,13 @@ def persist_batch(
     range_str: str,
     vcf: str,
 ):
-    logger.info("Persisting variants")
+    rich_cli.debug("Persisting variants")
     persist_fn(batch.parsed_variants, range_str, vcf)
-    logger.info("Persisting annotations")
+    rich_cli.debug("Persisting annotations")
     persist_fn(batch.annotations, range_str, vcf)
-    logger.info("Persisting sample variants")
+    rich_cli.debug("Persisting sample variants")
     persist_fn(batch.sample_variants, range_str, vcf)
-    logger.info(f"Done persisting batch {range_str=}")
+    rich_cli.debug(f"Done persisting batch {range_str=}")
 
 
 def _process_multi_sample_variant(

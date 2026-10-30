@@ -3,7 +3,7 @@ import urllib.parse
 
 import cyvcf2
 
-from shared import data_types, parse_annotation_headers
+from shared import data_types, parse_annotation_headers, rich_cli
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -58,7 +58,7 @@ def extract_annotations(
             # This _does_ happen. I have no way of enforcing these virtual column misalignments
             # So the best I can do is just fabricate a key and report it
             if sub_ann_meta.key == default.key:
-                logger.debug(
+                rich_cli.debug(
                     f"Misaligned sub delimited annotation for VRS ID {vrs_id} ann {ann[0]}"
                 )
             else:

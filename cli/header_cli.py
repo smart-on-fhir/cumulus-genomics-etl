@@ -7,10 +7,7 @@ import cyvcf2
 
 from hydrate_sample import deidentify, sample_query
 from parse_headers import parse_header
-from shared import data_types, pq_persist
-
-logger = logging.getLogger()
-logger.setLevel("INFO")
+from shared import data_types, pq_persist, rich_cli
 
 
 def get_file_name(file_path: str) -> str:
@@ -25,10 +22,9 @@ def run_parse_headers(
 ) -> list[str]:
     vcf = cyvcf2.VCF(vcf_path)
     if vcf_tbi_path is None:
-        logger.info("TBI not specified. Assuming same path as VCF.")
+        rich_cli.info("TBI not specified. Assuming same path as VCF.")
     else:
         vcf.set_index(vcf_tbi_path)
-    logger.info(f"Parquets will be persisted to {persist_path}")
     pq_persist.root = persist_path
     samples = parse_header.parse_vcf_headers(
         vcf_path, vcf, pq_persist.write_to_local_pq, vcf_build
@@ -62,6 +58,10 @@ def run(
     persist_path = str(pathlib.Path(persist_path) / get_file_name(vcf_path))
     os.makedirs(persist_path, exist_ok=True)
     sample_ids = run_parse_headers(vcf_path, persist_path, vcf_build, vcf_tbi_path)
+    samples_progress = rich_cli.init_progress("Samples", len(sample_ids))
+    samples_task_id = next(
+        task.id for task in samples_progress.tasks if task.description == "Samples"
+    )
     sample_ids = [
         [
             data_types.SampleIndexPair(sample_id=s, sample_index=global_idx)
@@ -71,6 +71,7 @@ def run(
         ]
         for batch_start in range(0, len(sample_ids), 50)
     ]
+
     for samples in sample_ids:
         run_sample_hydrate(
             samples,
@@ -80,6 +81,9 @@ def run(
             vcf_build,
             vcf_path,
         )
+        samples_progress.advance(samples_task_id, advance=len(samples))
+        if samples_progress.finished:
+            samples_progress.stop()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -112,6 +116,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--vcf-tbi-path",
         help="Optional path to the VCF index (.tbi). Defaults to matching the VCF path.",
     )
+    parser.add_argument(
+        "--log-level",
+        choices=rich_cli.LOG_LEVELS,
+        default="WARN",
+        help="Rich CLI log level (default: WARN).",
+    )
 
     return parser
 
@@ -120,6 +130,17 @@ def main(argv: list[str] | None = None):
     logging.basicConfig(level=logging.INFO)
     parser = build_parser()
     args = parser.parse_args(argv)
+    rich_cli.set_log_level(args.log_level)
+
+    rich_cli.print_panel(
+        f"""VCF path: {args.vcf_path}
+TBI path: {args.vcf_tbi_path}
+Output path: {args.persist_path}
+VCF build: {args.vcf_build}
+Athena mapping path: {args.athena_mapping_path}
+MRN mapping path: {args.mrn_mapping_path}""",
+        title="VCF Parsing",
+    )
 
     return run(
         vcf_path=args.vcf_path,

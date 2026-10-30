@@ -5,7 +5,7 @@ import os
 import boto3
 
 from parse_headers import parse_header
-from shared import constants, data_types, pq_persist, s3_utils
+from shared import constants, data_types, pq_persist, rich_cli, s3_utils
 
 s3 = boto3.client("s3", use_ssl=False)
 sqs = boto3.client("sqs")
@@ -40,14 +40,14 @@ def lambda_handler(event, context):
         logger.error("No sample queue provided.")
         return {"statusCode": 500, "message": "No sample queue provided."}
 
-    logger.info(f"Parsing {vcf_file_key=} in {vcf_file_bucket=}")
+    rich_cli.info(f"Parsing {vcf_file_key=} in {vcf_file_bucket=}")
 
     vcf = s3_utils.create_vcf_object(index_file_key, vcf_file_bucket, vcf_file_key, s3)
 
-    logger.info("Creating a temp file for VCF processing")
+    rich_cli.info("Creating a temp file for VCF processing")
     tmp_dir = "/tmp/vcf_processing"
     os.makedirs(tmp_dir, exist_ok=True)
-    logger.info(f"Creating Database object {destination_bucket=}")
+    rich_cli.info(f"Creating Database object {destination_bucket=}")
     samples = parse_header.parse_vcf_headers(
         vcf_file_key, vcf, pq_persist.write_to_s3_pq, vcf_build
     )
@@ -70,7 +70,7 @@ def _async_dispatch_hydrate_samples(
     build: str,
     vcf: str,
 ):
-    logger.info(
+    rich_cli.info(
         f"Dispatching a parsing job {queue_url=} for sample: {batch_num=} {vcf=}..."
     )
     body = data_types.SampleBatch(build, vcf, batch_num, samples)

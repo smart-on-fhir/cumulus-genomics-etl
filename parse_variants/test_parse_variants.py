@@ -2,7 +2,6 @@ import cyvcf2
 
 from parse_variants import parse_variant
 from shared import constants, data_types, iceberg_persist
-from vrs_src import vrs
 
 
 def get_nth_variant(vcf: cyvcf2.VCF, index: int) -> cyvcf2.Variant | None:
@@ -54,15 +53,14 @@ def test_gene_annotation():
     vcf = cyvcf2.VCF("test_data/snapper_headers.vcf.gz")
 
     parse_variant.SEQ_REPO_DIR = "test_data/seqrepo_test_db"
-    vrs_id_fn = lambda variant, _, __: vrs.get_vrs_id(variant, "IHL_VRS")
     parse_variant.parse_variants(
         file_name="test_multi_sample.vcf",
         persist_fn=persist_fn,
         vcf=vcf,
         range_str="",
-        vrs_id_fn=vrs_id_fn,
+        vrs_id_column="IHL_VRS",
         gene_column="IHL_GENE",
-        build="GRCh38",
+        total_variants=2,
     )
 
     expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
@@ -99,9 +97,9 @@ def test_multi_sample():
         persist_fn=persist_fn,
         vcf=vcf,
         range_str="",
-        vrs_id_fn=lambda v, _, __: vrs.get_vrs_id(v, "IHL_VRS"),
+        vrs_id_column="IHL_VRS",
         gene_column="IHL_GENE",
-        build="GRCh38",
+        total_variants=2,
     )
     expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
     expected_variants.chrom = ["chr1", "chr2"]
@@ -163,9 +161,9 @@ def test_no_coverage_sample():
         persist_fn=persist_fn,
         vcf=vcf,
         range_str=range_str,
-        vrs_id_fn=lambda v, _, __: vrs.get_vrs_id(v, "IHL_VRS"),
+        vrs_id_column="IHL_VRS",
         gene_column="IHL_GENE",
-        build="GRCh38",
+        total_variants=2,
     )
     expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
     expected_variants.chrom = ["chr1", "chr2"]
@@ -219,9 +217,9 @@ def test_no_sample():
         persist_fn=persist_fn,
         vcf=vcf,
         range_str=range_str,
-        vrs_id_fn=lambda v, _, __: vrs.get_vrs_id(v, "IHL_VRS"),
+        vrs_id_column="IHL_VRS",
         gene_column="IHL_GENE",
-        build="GRCh38",
+        total_variants=3,
     )
     expected_variants: data_types.ParsedVariantList = data_types.ParsedVariantList()
     expected_variants.chrom = ["chr1", "chr1", "chr1"]
