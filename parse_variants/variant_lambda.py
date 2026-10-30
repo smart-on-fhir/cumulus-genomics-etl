@@ -8,8 +8,8 @@ import cyvcf2
 from botocore import exceptions
 
 from parse_variants import parse_variant
-from shared import constants, iceberg_persist, pq_persist, s3_utils
-from vrs_src import vrs
+from preprocessing import vrs
+from shared import constants, iceberg_persist, pq_persist, rich_cli, s3_utils
 
 s3 = boto3.client("s3", use_ssl=False)
 sqs = boto3.client("sqs")
@@ -55,24 +55,24 @@ def lambda_handler(event, context):
         destination_bucket, f"variant/{vcf_file_key}_{range_str}_0.parquet"
     )
     if already_processed and not force_overwrite:
-        logger.info("Duplicate call detected (fresh parquets). Short circuiting")
+        rich_cli.info("Duplicate call detected (fresh parquets). Short circuiting")
         return {"statusCode": 200, constants.SQS_MESSAGE_BODY: "Previously parsed"}
     else:
-        logger.info(
+        rich_cli.info(
             f"variant/{vcf_file_key}_{range_str}_1.parquet DNE, kicking off parsing"
         )
-    logger.info(f"Parsing {vcf_file_key=} {vcf_file_bucket=}")
+    rich_cli.info(f"Parsing {vcf_file_key=} {vcf_file_bucket=}")
 
     if not vcf_file_key or not vcf_file_bucket or not index_file_key or not range_str:
-        logger.info("vcf_file_key or vcf_file_bucket not set")
+        rich_cli.info("vcf_file_key or vcf_file_bucket not set")
         return []
 
     vcf = s3_utils.create_vcf_object(index_file_key, vcf_file_bucket, vcf_file_key, s3)
 
-    logger.info("Creating a temp file for VCF processing")
+    rich_cli.info("Creating a temp file for VCF processing")
     tmp_dir = "/tmp/vcf_processing"
     os.makedirs(tmp_dir, exist_ok=True)
-    logger.info(f"Creating iceberg_persist.Database object {destination_bucket=}")
+    rich_cli.info(f"Creating iceberg_persist.Database object {destination_bucket=}")
     process_from_dir(
         vcf_file_key,
         vcf,
@@ -97,16 +97,16 @@ def process_from_dir(
     gene_column: str,
     build: str,
 ) -> None:
-    logger.info("Processing VCF")
+    rich_cli.info("Processing VCF")
     vrs_fn = vrs.pick_vrs_id_function(vcf, vrs_id_column)
     parse_variant.parse_variants(
         key, vcf, range_str, persist_fn, vrs_fn, gene_column, build
     )
-    logger.info("Done parsing VCF")
+    rich_cli.info("Done parsing VCF")
 
 
 def s3_object_uploaded_within_last_hour(bucket: str, key: str) -> bool:
-    logger.info(f"Checking to see if file {key} exists in bucket {bucket}")
+    rich_cli.info(f"Checking to see if file {key} exists in bucket {bucket}")
     try:
         response = s3.head_object(Bucket=bucket, Key=key)
     except exceptions.ClientError as e:

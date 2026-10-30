@@ -7,22 +7,23 @@ from shared import constants
 
 
 def test_run_vcf_parse(tmpdir):
-    vcf_path = "test_data/test_integration.vcf"
+    vcf_path = "test_data/test_integration.vcf.gz"
     persist_path = pathlib.Path(tmpdir) / "test_integration"
 
     variant_cli.run_vcf_parse(
         vcf_path=vcf_path,
         persist_path=str(persist_path),
-        vcf_build="GRCh38",
         vrs_id_col="IHL_VRS",
     )
 
-    parquet_files = {
-        table_name: next(persist_path.glob(f"{table_name}_*.parquet"))
-        for table_name in ("variant", "sample_variant", "annotation")
-    }
+    def read_rows(table_name):
+        return [
+            row
+            for path in persist_path.glob(f"{table_name}_*.parquet")
+            for row in pq.read_table(path).to_pylist()
+        ]
 
-    variant_rows = pq.read_table(parquet_files["variant"]).to_pylist()
+    variant_rows = sorted(read_rows("variant"), key=lambda row: row["vrs_id"])
     assert variant_rows == [
         {
             "chrom": "chr1",
@@ -41,30 +42,38 @@ def test_run_vcf_parse(tmpdir):
             "gene": constants.UNKNOWN,
         },
     ]
-
-    sample_variant_rows = pq.read_table(parquet_files["sample_variant"]).to_pylist()
+    sample_variant_rows = sorted(
+        read_rows("sample_variant"),
+        key=lambda row: (row["vrs_id"], row["genotype"]),
+    )
     assert sample_variant_rows == [
         {
             "genotype": "0/1",
             "sample_ids": [0],
-            "vcf_id": "test_data/test_integration.vcf",
+            "vcf_id": "test_integration.vcf",
             "vrs_id": "Frank",
         },
         {
             "genotype": "1/2",
             "sample_ids": [1],
-            "vcf_id": "test_data/test_integration.vcf",
+            "vcf_id": "test_integration.vcf",
             "vrs_id": "Frank",
         },
         {
             "genotype": "0/1",
             "sample_ids": [1],
-            "vcf_id": "test_data/test_integration.vcf",
+            "vcf_id": "test_integration.vcf",
             "vrs_id": "Steve",
         },
     ]
 
-    annotation_rows = pq.read_table(parquet_files["annotation"]).to_pylist()
+    annotation_rows = sorted(
+        read_rows("annotation"),
+        key=lambda row: (
+            row["vrs_id"],
+            {"AF_gnomAD": 0, "IntAnn": 1, "IHL_VRS": 2}[row["key"]],
+        ),
+    )
     assert annotation_rows == [
         {
             "key": "AF_gnomAD",

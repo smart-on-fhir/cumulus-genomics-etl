@@ -3,7 +3,7 @@ import argparse
 import pysam
 from biocommons.seqrepo import SeqRepo
 
-from vrs_src import vrs
+from preprocessing import vrs
 
 
 def add_info_tag(

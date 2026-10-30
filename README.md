@@ -36,8 +36,11 @@ CHUNK_SIZE_ROWS=5000 uv run python -m cli variants \
   --vrs-id-col IHL_VRS \
   --vcf-build GRCh38 \
   --gene-col IHL_GENE \
+  --log-level WARN \
   --chromosome chr1
 ```
+- `log-level`: Optional Rich CLI output level for either command: `DEBUG`, `INFO`, `WARN`, or `ERROR`.
+    Defaults to `WARN`.
 - `vrs-id-col`: This is the INFO column that provides a VRS ID. If you don't have one, we have a script that
     appends that column to your VCF. See [documentation](./preprocessing/README.md)
 - `gene-col`: Technically optional but highly recommended. If you don't have a gene annotation, you won't be

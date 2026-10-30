@@ -5,7 +5,6 @@ import cyvcf2
 
 from parse_variants import parse_variant, test_parse_variants
 from shared import constants, data_types, iceberg_persist
-from vrs_src import vrs
 
 
 class Persistence(unittest.TestCase):
@@ -23,9 +22,9 @@ class Persistence(unittest.TestCase):
             persist_fn=persist_fn,
             range_str="chr1:1-9999",
             vcf=vcf,
-            vrs_id_fn=vrs.pick_vrs_id_function(vcf, "IHL_VRS"),
+            vrs_id_column="IHL_VRS",
             gene_column=constants.UNKNOWN,
-            build="GRCh38",
+            total_variants=2,
         )
         with tempfile.TemporaryDirectory() as tmpdir:
             db = iceberg_persist.Database("fake_bucket", None, tmpdir)
