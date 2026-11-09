@@ -2,18 +2,23 @@
 
 import argparse
 
-from cli import header_cli, variant_cli
+from cli import etl_cli, header_cli, variant_cli
 from shared import rich_cli
 
 
 def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description="Run local genomics ETL.")
     commands = parser.add_subparsers(dest="command", required=True)
+    etl = commands.add_parser(
+        "etl",
+        add_help=False,
+        help="Parse headers, hydrate samples, and parse variants.",
+    )
     headers = commands.add_parser(
         "headers", add_help=False, help="Parse headers and hydrate samples."
     )
     variants = commands.add_parser("variants", add_help=False, help="Parse variants.")
-    for command in (headers, variants):
+    for command in (etl, headers, variants):
         command.add_argument(
             "--log-level",
             choices=rich_cli.LOG_LEVELS,
@@ -24,12 +29,15 @@ def main(argv: list[str] | None = None):
     rich_cli.set_log_level(args.log_level)
     command_args = ["--log-level", args.log_level, *command_args]
 
-    if args.command == "headers":
-        return header_cli.main(command_args)
-    elif args.command == "variants":
-        return variant_cli.main(command_args)
-    else:
-        rich_cli.error(f"Unknown command: {args.command}")
+    match args.command:
+        case "headers":
+            return header_cli.main(command_args)
+        case "variants":
+            return variant_cli.main(command_args)
+        case "etl":
+            return etl_cli.main(command_args)
+        case _:
+            rich_cli.error(f"Unknown command: {args.command}")
 
 
 if __name__ == "__main__":

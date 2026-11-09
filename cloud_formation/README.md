@@ -18,12 +18,7 @@ This repository now uses a single SAM template that combines the former infrastr
 
 ### Step 1: Initiate SeqRepo
 
-If your VCFs do not come with VRS_ID precalculated, you need to initiate a seqrepo database to calculate them. This script can take upwards of an hour to complete
-
-```bash
-  ./vrs_src/init_local_seqrepo.sh
-  # choose all builds your VCFs use. Ex: GRCh38
-```
+If your VCFs do not come with VRS_ID precalculated, you need to initiate a seqrepo database to calculate them. Reference the [preprocessing](../preprocessing/README.md) readme for more details.
 
 ### Step 2: Deploy the Single SAM Template
 
