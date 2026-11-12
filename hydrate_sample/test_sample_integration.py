@@ -24,7 +24,7 @@ def test_persist_samples():
         db.write_to_fs_iceberg(sample, "", "my_vcf")
         if db.catalog is None:
             assert False, "Catalog is None, cannot load table"
-        table = db.catalog.load_table("default.sample")
+        table = db.catalog.load_table(f"default.{constants.GENOMICS_DB_PREFIX}sample")
         after = table.scan().to_arrow().to_pylist()[0]
         assert shell == after
 
@@ -86,7 +86,10 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch):
             sample_lambda.lambda_handler(event, None)
             sample_pq = s3.get_object(
                 Bucket=athena_bucket,
-                Key=f"{constants.S3_STAGING_PREFIX}/sample/test-uuid.parquet",
+                Key=(
+                    f"{constants.S3_STAGING_PREFIX}/"
+                    f"{constants.GENOMICS_DB_PREFIX}sample/test-uuid.parquet"
+                ),
             )
             parquet_bytes = sample_pq["Body"].read()
 

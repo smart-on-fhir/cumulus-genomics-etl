@@ -3,6 +3,7 @@ import pathlib
 import pyarrow.parquet as pq
 
 from cli import header_cli
+from shared import constants
 
 
 def test_run_parse_headers(tmpdir):
@@ -19,18 +20,26 @@ def test_run_parse_headers(tmpdir):
 
     output_path = persist_path / "test_integration"
     parquet_files = {
-        path.name.split("_", 1)[0]: path for path in output_path.glob("*.parquet")
+        path.stem.rsplit("_", 1)[0]: path for path in output_path.glob("*.parquet")
     }
 
-    assert set(parquet_files) == {"vcf", "annotation", "sample"}
+    assert set(parquet_files) == {
+        f"{constants.GENOMICS_DB_PREFIX}vcf",
+        f"{constants.GENOMICS_DB_PREFIX}annotation_info",
+        f"{constants.GENOMICS_DB_PREFIX}sample",
+    }
 
-    vcf_rows = pq.read_table(parquet_files["vcf"]).to_pylist()
+    vcf_rows = pq.read_table(
+        parquet_files[f"{constants.GENOMICS_DB_PREFIX}vcf"]
+    ).to_pylist()
     assert len(vcf_rows) == 1
     assert vcf_rows[0]["file_name"] == vcf_path
     assert vcf_rows[0]["build"] == "GRCh38"
     assert vcf_rows[0]["sample_ids"] == ["SAMPLE1", "SAMPLE2"]
 
-    annotation_rows = pq.read_table(parquet_files["annotation"]).to_pylist()
+    annotation_rows = pq.read_table(
+        parquet_files[f"{constants.GENOMICS_DB_PREFIX}annotation_info"]
+    ).to_pylist()
     assert [row["key"] for row in annotation_rows] == [
         "AF_gnomAD",
         "IntAnn",
@@ -52,7 +61,9 @@ def test_run_parse_headers(tmpdir):
         "G",
     ]
 
-    sample_rows = pq.read_table(parquet_files["sample"]).to_pylist()
+    sample_rows = pq.read_table(
+        parquet_files[f"{constants.GENOMICS_DB_PREFIX}sample"]
+    ).to_pylist()
     assert sample_rows == [
         {
             "resourceType": "Specimen",

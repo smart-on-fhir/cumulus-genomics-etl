@@ -10,7 +10,7 @@ import boto3
 from botocore import exceptions
 
 output_s3_location = os.environ.get("OUTPUT_S3_LOCATION")
-workgroup = os.environ.get("WORKGROUP")
+workgroup = os.environ.get("WORKGROUP", "")
 region = os.environ.get("AWS_REGION", "us-east-1")
 
 logger = logging.getLogger()
@@ -73,7 +73,7 @@ def post_athena_query(
 def execute_athena_query(
     cohort_id: str,
     query: str,
-    params: dict[str, str] | None = None,
+    params: dict[str, str | None] | None = None,
 ) -> str:
     verify_env()
     logger.info(f"{output_s3_location=} {workgroup=} {cohort_id=}")

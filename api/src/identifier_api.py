@@ -10,7 +10,7 @@ logger.setLevel("INFO")
 def get_sample_ids(cohort_id: str) -> str:
     query = """
         SELECT identifier[1].value AS sample_id
-        FROM sample
+        FROM genomics__sample
     """
     return athena_query.execute_athena_query(cohort_id, query)
 
@@ -18,7 +18,7 @@ def get_sample_ids(cohort_id: str) -> str:
 def get_vcf_ids(cohort_id: str) -> str:
     query = """
         SELECT file_name AS vcf_id
-        FROM vcf
+        FROM genomics__vcf
     """
     return athena_query.execute_athena_query(cohort_id, query)
 
@@ -26,7 +26,7 @@ def get_vcf_ids(cohort_id: str) -> str:
 def get_annotation_ids(cohort_id: str) -> str:
     query = """
         SELECT key AS key
-        FROM annotation_info
+        FROM genomics__annotation_info
     """
     return athena_query.execute_athena_query(cohort_id, query)
 

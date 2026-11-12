@@ -4,7 +4,7 @@ from typing import cast
 import cyvcf2
 
 from parse_headers import parse_header
-from shared import data_types, iceberg_persist
+from shared import constants, data_types, iceberg_persist
 
 
 def create_persist_fn(
@@ -16,15 +16,15 @@ def create_persist_fn(
     def persist_fn(add_from: data_types.SchemaBackedDataObject, _: str, __: str):
         table_to_extend: data_types.SchemaBackedDataObject
         table = add_from.table_name()
-        if table == "annotation_info":
+        if table == f"{constants.GENOMICS_DB_PREFIX}annotation_info":
             table_to_extend = annotation_infos
-        elif table == "vcf":
+        elif table == f"{constants.GENOMICS_DB_PREFIX}vcf":
             table_to_extend = vcf
         else:
             return
         for i in range(len(add_from)):
             # This is odd, and I'm sorry.
-            if table == "annotation_info":
+            if table == f"{constants.GENOMICS_DB_PREFIX}annotation_info":
                 annotation_info = cast(data_types.AnnotationInfoList, add_from)
                 tup = (
                     annotation_info.key,

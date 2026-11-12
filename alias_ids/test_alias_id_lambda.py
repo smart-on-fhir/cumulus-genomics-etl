@@ -61,7 +61,9 @@ def test_does_not_overwrite():
         result_a = alias_id_lambda.lambda_handler(event_a, None)
         result_b = alias_id_lambda.lambda_handler(event_b, None)
 
-        table = db.catalog.load_table("default.sample_alias")
+        table = db.catalog.load_table(
+            f"default.{constants.GENOMICS_DB_PREFIX}sample_alias"
+        )
         actual_rows = table.scan().to_arrow().to_pylist()
     assert result_a == {"statusCode": 200, "sample_aliases": 1, "mrn_aliases": 0}
     assert result_b == {"statusCode": 200, "sample_aliases": 1, "mrn_aliases": 0}

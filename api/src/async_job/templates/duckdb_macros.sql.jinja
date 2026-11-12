@@ -1,43 +1,43 @@
 {% macro matching_variants() %}
 {% if match_to_variant %}
 WITH matching_variants AS (
-    SELECT variant.vrs_id AS vrs_id
-    FROM variant
+    SELECT genomics__variant.vrs_id AS vrs_id
+    FROM genomics__variant
     {% if genotypes %}
-        INNER JOIN sample_variant AS sv ON sv.vrs_id = variant.vrs_id
+        INNER JOIN genomics__sample_variant AS sv ON sv.vrs_id = genomics__variant.vrs_id
     {% endif %}
     {% if frequency %}
-        LEFT JOIN annotation AS freq
-            ON freq.key = 'IHL_GNOMAD_AF' AND freq.vrs_id = variant.vrs_id
+        LEFT JOIN genomics__annotation AS freq
+            ON freq.key = 'IHL_GNOMAD_AF' AND freq.vrs_id = genomics__variant.vrs_id
     {% endif %}
     {% if pathogenicity %}
-        LEFT JOIN annotation AS patho
-            ON patho.key = 'IHL_CLASS' AND patho.vrs_id = variant.vrs_id
+        LEFT JOIN genomics__annotation AS patho
+            ON patho.key = 'IHL_CLASS' AND patho.vrs_id = genomics__variant.vrs_id
     {% endif %}
     {% for annotation in annotations %}
-        LEFT JOIN annotation AS ann_{{ loop.index0 }}
+        LEFT JOIN genomics__annotation AS ann_{{ loop.index0 }}
             ON ann_{{ loop.index0 }}.key = :annotation_{{ loop.index0 }}_key
-            AND ann_{{ loop.index0 }}.vrs_id = variant.vrs_id
+            AND ann_{{ loop.index0 }}.vrs_id = genomics__variant.vrs_id
     {% endfor %}
     WHERE TRUE
     {% if genotypes %}
         AND CONTAINS(:genotypes, sv.genotype)
     {% endif %}
     {% if vrs_ids %}
-        AND variant.vrs_id IN (SELECT x FROM unnest(:vrs_ids) AS t(x))
+        AND genomics__variant.vrs_id IN (SELECT x FROM unnest(:vrs_ids) AS t(x))
     {% endif %}
     {% if regions %}
         AND (
         {% for region in regions %}
             {% if not loop.first %}OR {% endif %}
-            (variant.chrom = :region_{{ loop.index0 }}_chromosome
-             AND variant.start >= :region_{{ loop.index0 }}_start
-             AND variant.start <= :region_{{ loop.index0 }}_end)
+            (genomics__variant.chrom = :region_{{ loop.index0 }}_chromosome
+             AND genomics__variant.start >= :region_{{ loop.index0 }}_start
+             AND genomics__variant.start <= :region_{{ loop.index0 }}_end)
         {% endfor %}
         )
     {% endif %}
     {% if genes %}
-        AND variant.gene IN (SELECT x FROM unnest(:genes) AS t(x))
+        AND genomics__variant.gene IN (SELECT x FROM unnest(:genes) AS t(x))
     {% endif %}
     {% if frequency %}
         AND freq.val_arr_num[1] {{ frequency.operator }} :frequency
@@ -75,17 +75,17 @@ WITH matching_variants AS (
     {% endif %}
     matching_samples AS (
     SELECT
-        CAST(sample.identifier[2].value AS INTEGER) as sample_id,
+        CAST(genomics__sample.identifier[2].value AS INTEGER) as sample_id,
         _vcf_id AS vcf_id
     FROM
-        sample
+        genomics__sample
     WHERE
         TRUE
         {% if sample_ids %}
-        AND CONTAINS(:sample_ids, sample.identifier[1].value)
+        AND CONTAINS(:sample_ids, genomics__sample.identifier[1].value)
         {% endif %}
         {% if patient_refs %}
-        AND CONTAINS(:patient_refs, sample.subject.reference)
+        AND CONTAINS(:patient_refs, genomics__sample.subject.reference)
         {% endif %}
     )
 {% endif %}
