@@ -341,7 +341,7 @@ class SampleList(SchemaBackedDataDict):
         self.data = data
 
     def table_name(self) -> str:
-        return "sample"
+        return f"{constants.GENOMICS_DB_PREFIX}sample"
 
     def schema(self) -> schema.Schema:
         return sample
@@ -391,7 +391,7 @@ class SampleAliasList(SchemaBackedDataObject):
         self.alias: list[str] = []
 
     def table_name(self) -> str:
-        return "sample_alias"
+        return f"{constants.GENOMICS_DB_PREFIX}sample_alias"
 
     def schema(self) -> schema.Schema:
         return sample_alias
@@ -419,7 +419,7 @@ class MrnAliasList(SchemaBackedDataObject):
         self.alias: list[str] = []
 
     def table_name(self) -> str:
-        return "mrn_alias"
+        return f"{constants.GENOMICS_DB_PREFIX}mrn_alias"
 
     def schema(self) -> schema.Schema:
         return mrn_alias
@@ -480,7 +480,7 @@ class AnnotationInfoList(SchemaBackedDataObject):
         self.subindex: list[int | None] = []
 
     def table_name(self) -> str:
-        return "annotation_info"
+        return f"{constants.GENOMICS_DB_PREFIX}annotation_info"
 
     def schema(self) -> schema.Schema:
         return annotation_info
@@ -528,7 +528,7 @@ class ParsedVariantList(SchemaBackedDataObject):
         self.gene: list[str] = []
 
     def table_name(self) -> str:
-        return "variant"
+        return f"{constants.GENOMICS_DB_PREFIX}variant"
 
     def schema(self) -> schema.Schema:
         return parsed_variant
@@ -565,7 +565,7 @@ class SampleVariantList(SchemaBackedDataObject):
         self.sample_ids: list[list[int]] = []
 
     def table_name(self) -> str:
-        return "sample_variant"
+        return f"{constants.GENOMICS_DB_PREFIX}sample_variant"
 
     def schema(self) -> schema.Schema:
         return sample_variant
@@ -609,7 +609,7 @@ class AnnotationList(SchemaBackedDataObject):
         self.val_arr_nums: list[list[float]] = []
 
     def table_name(self) -> str:
-        return "annotation"
+        return f"{constants.GENOMICS_DB_PREFIX}annotation"
 
     def schema(self) -> schema.Schema:
         return annotation
@@ -655,7 +655,7 @@ class VCFList(SchemaBackedDataObject):
         self.sample_ids: list[list[str]] = sample_ids
 
     def table_name(self) -> str:
-        return "vcf"
+        return f"{constants.GENOMICS_DB_PREFIX}vcf"
 
     def schema(self) -> schema.Schema:
         return vcf

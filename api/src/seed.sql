@@ -1,11 +1,11 @@
-CREATE TABLE annotation (
+CREATE TABLE genomics__annotation (
     vrs_id VARCHAR,
     key VARCHAR,
     val_arr_str VARCHAR[],
     val_arr_num REAL[]
 );
 
-INSERT INTO annotation (
+INSERT INTO genomics__annotation (
     vrs_id,
     key,
     val_arr_str,
@@ -30,7 +30,7 @@ INSERT INTO annotation (
         ARRAY[]
     );
 
-CREATE TABLE annotation_info (
+CREATE TABLE genomics__annotation_info (
     key VARCHAR,
     number VARCHAR,
     number_long VARCHAR,
@@ -38,7 +38,7 @@ CREATE TABLE annotation_info (
     description VARCHAR
 );
 
-INSERT INTO annotation_info (
+INSERT INTO genomics__annotation_info (
     key,
     number,
     number_long,
@@ -60,14 +60,14 @@ INSERT INTO annotation_info (
         'Clinical significance for this single nucleotide variant'
     );
 
-CREATE TABLE sample_variant (
+CREATE TABLE genomics__sample_variant (
     vrs_id VARCHAR,
     genotype VARCHAR,
     sample_ids INT[],
     vcf_id VARCHAR
 );
 
-INSERT INTO sample_variant (
+INSERT INTO genomics__sample_variant (
     vrs_id,
     genotype,
     sample_ids,
@@ -92,7 +92,7 @@ INSERT INTO sample_variant (
         'SYNTH_COHORT_10_JOINT.annotated.vcf.gz'
     );
 
-CREATE TABLE variant (
+CREATE TABLE genomics__variant (
     chrom VARCHAR,
     start INTEGER,
     ref VARCHAR,
@@ -101,7 +101,7 @@ CREATE TABLE variant (
     gene VARCHAR
 );
 
-INSERT INTO variant (
+INSERT INTO genomics__variant (
     chrom,
     start,
     ref,
@@ -134,7 +134,7 @@ INSERT INTO variant (
         'ERBB2'
     );
 
-CREATE TABLE vcf (
+CREATE TABLE genomics__vcf (
     file_name VARCHAR,
     date_parsed DATE,
     build VARCHAR,
@@ -143,7 +143,7 @@ CREATE TABLE vcf (
     chunk_id VARCHAR
 );
 
-INSERT INTO vcf (
+INSERT INTO genomics__vcf (
     file_name,
     date_parsed,
     build,
@@ -163,7 +163,7 @@ INSERT INTO vcf (
     );
 
 -- Create Table
-CREATE TABLE sample (
+CREATE TABLE genomics__sample (
     resourceType VARCHAR,
     status VARCHAR,
     receivedTime VARCHAR,
@@ -183,7 +183,7 @@ CREATE TABLE sample (
 );
 
 -- Insert Data
-INSERT INTO sample VALUES
+INSERT INTO genomics__sample VALUES
 (
     'Specimen',
     'available',

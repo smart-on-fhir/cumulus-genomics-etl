@@ -50,7 +50,9 @@ class Persistence(unittest.TestCase):
             db.catalog.create_namespace_if_not_exists("default")
 
             db.write_to_s3_iceberg(rows_before, "chr1:1:2", "foo.vcf.gz")
-            table = db.catalog.load_table("default.sample_variant")
+            table = db.catalog.load_table(
+                f"default.{constants.GENOMICS_DB_PREFIX}sample_variant"
+            )
             rows_after = table.scan().to_arrow().to_pylist()
 
         expected_after = [
@@ -96,7 +98,9 @@ class Persistence(unittest.TestCase):
             db.write_to_fs_iceberg(rows_before, "chr1:1:2", "foo.vcf.gz")
             if db.catalog is None:
                 self.fail("Catalog is None, cannot load table")
-            table = db.catalog.load_table("default.sample_variant")
+            table = db.catalog.load_table(
+                f"default.{constants.GENOMICS_DB_PREFIX}sample_variant"
+            )
             rows_after = table.scan().to_arrow().to_pylist()
 
         expected_after = [
@@ -133,7 +137,7 @@ class Persistence(unittest.TestCase):
             db = iceberg_persist.Database("fake_bucket", None, tmpdir)
             db.write_to_fs_iceberg(rows_before, "foo.vcf.gz", "chr1:1:2")
             db_files = os.listdir(
-                f"{tmpdir}/sample_variant/warehouse/default/sample_variant/"
+                f"{tmpdir}/{constants.GENOMICS_DB_PREFIX}sample_variant/warehouse/default/{constants.GENOMICS_DB_PREFIX}sample_variant/"
             )
             # we still want metadata, but no actual parquets
             self.assertEqual(["metadata"], db_files)

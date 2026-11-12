@@ -22,11 +22,11 @@ def create_persist_fn(
         table_to_extend: data_types.SchemaBackedDataObject
         table = add_from.table_name()
 
-        if table == "variant":
+        if table == f"{constants.GENOMICS_DB_PREFIX}variant":
             table_to_extend = variants
-        elif table == "sample_variant":
+        elif table == f"{constants.GENOMICS_DB_PREFIX}sample_variant":
             table_to_extend = sample_variants
-        elif table == "annotation":
+        elif table == f"{constants.GENOMICS_DB_PREFIX}annotation":
             table_to_extend = annotations
         else:
             return

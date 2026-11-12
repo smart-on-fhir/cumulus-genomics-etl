@@ -7,7 +7,7 @@
     FROM matching_variants mv
     WHERE EXISTS (
         SELECT 1
-        FROM sample_variant sv
+        FROM genomics__sample_variant sv
             INNER JOIN matching_samples ms ON ms.vcf_id = sv.vcf_id
         WHERE sv.vrs_id = mv.vrs_id
             AND CONTAINS(sv.sample_ids, ms.sample_id)
@@ -18,7 +18,7 @@
 {% else %}
 , matching_filtered_vrs AS (
     SELECT sv.vrs_id
-    FROM sample_variant sv
+    FROM genomics__sample_variant sv
         INNER JOIN matching_samples ms ON ms.vcf_id = sv.vcf_id
     WHERE CONTAINS(sv.sample_ids, ms.sample_id)
 )
@@ -26,14 +26,14 @@
 {% if query_type == 'count' %}
 SELECT count(*) as count
 {% else %}
-SELECT annotation.*
+SELECT genomics__annotation.*
 {% endif %}
-FROM annotation
-INNER JOIN matching_filtered_vrs mfv ON mfv.vrs_id = annotation.vrs_id
+FROM genomics__annotation
+INNER JOIN matching_filtered_vrs mfv ON mfv.vrs_id = genomics__annotation.vrs_id
 {% if annotations %}
 WHERE
 {% for annotation in annotations %}
-    annotation.key = :annotation_{{ loop.index0 }}_key OR
+    genomics__annotation.key = :annotation_{{ loop.index0 }}_key OR
 {% endfor %}
 FALSE
 {% endif %}

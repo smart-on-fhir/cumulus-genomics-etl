@@ -37,16 +37,24 @@ class Persistence(unittest.TestCase):
             assert catalog is not None
 
             variants = (
-                catalog.load_table("default.variant").scan().to_arrow().to_pylist()
+                catalog.load_table(f"default.{constants.GENOMICS_DB_PREFIX}variant")
+                .scan()
+                .to_arrow()
+                .to_pylist()
             )
             sample_variants = (
-                catalog.load_table("default.sample_variant")
+                catalog.load_table(
+                    f"default.{constants.GENOMICS_DB_PREFIX}sample_variant"
+                )
                 .scan()
                 .to_arrow()
                 .to_pylist()
             )
             annotations = (
-                catalog.load_table("default.annotation").scan().to_arrow().to_pylist()
+                catalog.load_table(f"default.{constants.GENOMICS_DB_PREFIX}annotation")
+                .scan()
+                .to_arrow()
+                .to_pylist()
             )
 
             expected_variants = [
