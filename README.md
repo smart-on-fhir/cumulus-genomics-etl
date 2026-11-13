@@ -8,6 +8,8 @@ Here's a friendly architecture diagram:
 
 ![architecture.png](architecture.png)
 
+Here's a ERD of the resulting database: [ERD](docs/erd.md)
+
 ## Data Requirements
 
 We try to accept as many different VCF formats as we possibly can. Here are our requirements and recommendations:
