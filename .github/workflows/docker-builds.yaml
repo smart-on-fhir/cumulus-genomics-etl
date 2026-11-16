@@ -1,0 +1,27 @@
+name: Docker Builds
+
+on:
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    name: Build CLI image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build CLI image
+        run: docker build -f cli/Dockerfile -t cumulus-genomics-cli .
+
+  api:
+    name: Build API image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build API image
+        run: docker build -f api/Dockerfile -t cumulus-genomics-api .

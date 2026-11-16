@@ -15,8 +15,6 @@ COPY shared_src/python/shared/*.py ./shared/
 COPY parse_headers/*.py ./parse_headers/
 COPY parse_variants/*.py ./parse_variants/
 COPY hydrate_sample/*.py ./hydrate_sample/
-COPY preprocessing/*.py ./preprocessing/
-COPY preprocessing/seqrepo ./preprocessing/seqrepo
 COPY cli/*.py ./cli/
 
 ENV PYTHONPATH=/app
