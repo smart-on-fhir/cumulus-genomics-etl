@@ -11,7 +11,7 @@ import cyvcf2
 from cli import utilities
 from iceberg_processor import local_s3_convert
 from parse_variants import parse_variant
-from shared import constants, data_types, pq_persist, rich_cli
+from shared import constants, data_types, delta_persist, rich_cli
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -83,15 +83,8 @@ def run_vcf_parse(
         if vcf_tbi_path is None:
             rich_cli.info("TBI not specified. Assuming same path as VCF.")
         rich_cli.debug(f"Parquets will be persisted to {persist_path}")
-        pq_persist.root = persist_path
-        rich_cli.info("Initializing database...")
-        for rows in [
-            data_types.ParsedVariantList(),
-            data_types.AnnotationList(),
-            data_types.SampleVariantList(),
-        ]:
-            rich_cli.debug(f"Initializing table {rows.table_name()}")
-            pq_persist.schema_from_local_iceberg(rows).as_arrow()
+        delta_persist.root = persist_path
+
 
         chromosome_counts = calculate_chromosome_counts(vcf_path, vcf_tbi_path)
         if _has_vcf_index(vcf_path, vcf_tbi_path):
@@ -111,7 +104,7 @@ def run_vcf_parse(
                     vcf_id,
                     vcf,
                     chrom,
-                    pq_persist.write_to_local_pq,
+                    delta_persist.write_to_local_delta,
                     vrs_id_col,
                     gene_col,
                     chromosome_counts[chrom],
@@ -160,7 +153,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=rich_cli.LOG_LEVELS,
         default="WARN",
         help="Rich CLI log level (default: WARN).",
-    )    
+    )
     parser.add_argument(
         "--load-to-iceberg",
         action="store_true",

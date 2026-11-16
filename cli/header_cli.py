@@ -8,7 +8,7 @@ from cli import utilities
 from hydrate_sample import deidentify, sample_query
 from iceberg_processor import local_s3_convert
 from parse_headers import parse_header
-from shared import data_types, pq_persist, rich_cli
+from shared import data_types, delta_persist, rich_cli
 
 
 def run_parse_headers(
@@ -23,9 +23,9 @@ def run_parse_headers(
         rich_cli.info("TBI not specified. Assuming same path as VCF.")
     else:
         vcf.set_index(vcf_tbi_path)
-    pq_persist.root = persist_path
+    delta_persist.root = persist_path
     samples = parse_header.parse_vcf_headers(
-        vcf_id or vcf_path, vcf, pq_persist.write_to_local_pq, vcf_build
+        vcf_id or vcf_path, vcf, delta_persist.write_to_local_delta, vcf_build
     )
     return [s.sample_id for s in samples]
 
@@ -41,8 +41,8 @@ def run_sample_hydrate(
     samples = sample_query.pull_sample_data(sample_ids, build, vcf, mrn_mapping_path)
     samples = deidentify.populate_athena_codes(athena_mapping_path, samples)
     samples = sample_query.hydrate_samples(samples, 1)
-    pq_persist.root = persist_path
-    pq_persist.write_to_local_pq(samples, "sample", build)
+    delta_persist.root = persist_path
+    delta_persist.write_to_local_delta(samples, "sample", build)
 
 
 def run(
