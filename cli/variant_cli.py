@@ -3,7 +3,6 @@ import concurrent.futures
 import logging
 import os
 import pathlib
-import sys
 import warnings
 
 import boto3
@@ -149,15 +148,9 @@ def main(argv: list[str] | None = None):
     rich_cli.set_log_level(args.log_level)
     persist_path = shared.get_persist_path(args.persist_path, args.vcf_path)
 
-    athena_genomics_warehouse = os.environ.get("ATHENA_GENOMICS_WAREHOUSE")
-    athena_genomics_namespace = os.environ.get("ATHENA_GENOMICS_NAMESPACE")
-    bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
-    shared.validate_athena_configuration(
-        args.load_to_iceberg,
-        athena_genomics_warehouse,
-        athena_genomics_namespace,
-        bucket,
-    )
+    config = shared.get_genomics_configuration()
+    if args.load_to_iceberg:
+        config.validate_required_iceberg_settings()
 
     rich_cli.print_panel(
         f"[bold cyan]Parsing VCF {args.vcf_path}[/bold cyan]\n"
@@ -181,9 +174,9 @@ def main(argv: list[str] | None = None):
             s3_client,
             local_s3_convert.VARIANT_TABLES,
             persist_path,
-            athena_genomics_warehouse,
-            athena_genomics_namespace,
-            bucket,
+            config.warehouse,
+            config.namespace,
+            config.output_bucket,
         )
 
 

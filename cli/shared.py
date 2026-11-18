@@ -7,7 +7,44 @@ import sys
 import tempfile
 import urllib.parse
 
+import pydantic
+
 from shared import rich_cli
+
+
+class GenomicsConfiguration(pydantic.BaseModel):
+    output_bucket: str | None = pydantic.Field(None, alias="ATHENA_OUTPUT_BUCKET")
+    warehouse: str | None = pydantic.Field(None, alias="ATHENA_GENOMICS_WAREHOUSE")
+    namespace: str | None = pydantic.Field(None, alias="ATHENA_GENOMICS_NAMESPACE")
+    mapping_bucket: str | None = pydantic.Field(None, alias="MAPPING_BUCKET")
+    athena_mapping_path: str | None = pydantic.Field(
+        None, alias="ATHENA_MAPPING_CSV_PATH"
+    )
+    mrn_mapping_path: str | None = pydantic.Field(None, alias="MRN_MAPPING_CSV_PATH")
+    default_vcf_build: str | None = pydantic.Field(None, alias="DEFAULT_VCF_BUILD")
+    default_persist_path: str | None = pydantic.Field(
+        None, alias="DEFAULT_PERSIST_PATH"
+    )
+
+    def validate_required_iceberg_settings(self) -> None:
+        msg = ""
+        if not self.output_bucket:
+            msg += "Missing Athena output bucket env var (ATHENA_OUTPUT_BUCKET). \n"
+        if not self.warehouse:
+            msg += "Missing Athena warehouse env var (ATHENA_GENOMICS_WAREHOUSE). \n"
+        if not self.namespace:
+            msg += "Missing Athena namespace env var (ATHENA_GENOMICS_NAMESPACE). \n"
+        if msg:
+            sys.exit(
+                f"--load-to-iceberg requires environment variables, but some are not available.\n {msg}"
+            )
+
+
+def get_genomics_configuration() -> GenomicsConfiguration:
+    try:
+        return GenomicsConfiguration.model_validate(os.environ)
+    except pydantic.ValidationError as e:
+        sys.exit(f"Could not retrieve expected environment variables due to {e}")
 
 
 @contextlib.contextmanager
@@ -161,14 +198,6 @@ def download_input_files_from_s3(
         )
     return athena_mapping_path, mrn_mapping_path, vcf_path, vcf_tbi_path
 
-
-def validate_athena_configuration(load_to_iceberg, athena_genomics_warehouse, athena_genomics_namespace, bucket):
-    if load_to_iceberg and (
-        not bucket or not athena_genomics_warehouse or not athena_genomics_namespace
-    ):
-        sys.exit(
-            "ATHENA_OUTPUT_BUCKET, ATHENA_GENOMICS_WAREHOUSE, and ATHENA_GENOMICS_NAMESPACE environment variables must be set."
-        )
 
 def create_common_parser_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--vcf-path", required=True, help="Path to the VCF file.")

@@ -1,6 +1,5 @@
 import argparse
 import logging
-import os
 
 import boto3
 import cyvcf2
@@ -55,12 +54,12 @@ def run(
     athena_mapping_path: str,
     mrn_mapping_path: str,
     vcf_tbi_path: str | None = None,
+    mapping_bucket: str | None = None,
     should_download_files: bool = True,
     download_path: str | None = None,
 ):
     persist_path = shared.get_persist_path(persist_path, vcf_path)
 
-    mapping_bucket = os.environ.get("MAPPING_BUCKET")
     with shared.download_dir(download_path) as input_dir:
         (
             local_athena_mapping_path,
@@ -135,6 +134,10 @@ def main(argv: list[str] | None = None):
     args = parser.parse_args(argv)
     rich_cli.set_log_level(args.log_level)
 
+    config = shared.get_genomics_configuration()
+    if args.load_to_iceberg:
+        config.validate_required_iceberg_settings()
+
     rich_cli.print_panel(
         f"""VCF path: {args.vcf_path}
 TBI path: {args.vcf_tbi_path}
@@ -145,33 +148,24 @@ MRN mapping path: {args.mrn_mapping_path}""",
         title="VCF Parsing",
     )
 
-    athena_genomics_warehouse = os.environ.get("ATHENA_GENOMICS_WAREHOUSE")
-    athena_genomics_namespace = os.environ.get("ATHENA_GENOMICS_NAMESPACE")
-    bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
-    shared.validate_athena_configuration(
-        args.load_to_iceberg,
-        athena_genomics_warehouse,
-        athena_genomics_namespace,
-        bucket,
-    )
-
     run(
         vcf_path=args.vcf_path,
         persist_path=args.persist_path,
         vcf_build=args.vcf_build,
+        mapping_path=config.mapping_path,
         athena_mapping_path=args.athena_mapping_path,
         mrn_mapping_path=args.mrn_mapping_path,
         vcf_tbi_path=args.vcf_tbi_path,
     )
-    
+
     if args.load_to_iceberg:
         local_s3_convert.convert_all_tables_to_iceberg(
             s3_client,
             local_s3_convert.VARIANT_TABLES,
             args.persist_path,
-            athena_genomics_warehouse,
-            athena_genomics_namespace,
-            bucket,
+            config.warehouse,
+            config.namespace,
+            config.output_bucket,
         )
 
 

@@ -1,7 +1,5 @@
 import argparse
 import logging
-import os
-import sys
 
 import boto3
 
@@ -74,36 +72,25 @@ def main(argv: list[str] | None = None):
     args = parser.parse_args(argv)
     rich_cli.set_log_level(args.log_level)
 
+    config = shared.get_genomics_configuration()
+    if args.load_to_iceberg:
+        config.validate_required_iceberg_settings()
+
+    vcf_build = args.vcf_build or config.default_vcf_build
+    athena_mapping_path = args.athena_mapping_path or config.athena_mapping_path
+    mrn_mapping_path = args.mrn_mapping_path or config.mrn_mapping_path
+
     is_s3_persist_path = shared.is_file_in_s3(args.persist_path)
     base_persist_path = (
-        args.persist_path
-        if not is_s3_persist_path
-        else os.environ.get("DEFAULT_PERSIST_PATH")
+        args.persist_path if not is_s3_persist_path else config.default_persist_path
     )
     persist_path = shared.get_persist_path(
         base_persist_path,
         args.vcf_path,
     )
 
-    vcf_build = args.vcf_build or os.environ.get("DEFAULT_VCF_BUILD")
-    athena_mapping_path = args.athena_mapping_path or os.environ.get(
-        "ATHENA_MAPPING_CSV_PATH"
-    )
-    mrn_mapping_path = args.mrn_mapping_path or os.environ.get("MRN_MAPPING_CSV_PATH")
-
-    mapping_bucket = os.environ.get("MAPPING_BUCKET")
     gene_col = args.gene_col or None
     vcf_tbi_path = args.vcf_tbi_path or None
-
-    athena_genomics_warehouse = os.environ.get("ATHENA_GENOMICS_WAREHOUSE")
-    athena_genomics_namespace = os.environ.get("ATHENA_GENOMICS_NAMESPACE")
-    bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
-    shared.validate_athena_configuration(
-        args.load_to_iceberg,
-        athena_genomics_warehouse,
-        athena_genomics_namespace,
-        bucket,
-    )
 
     validate_input_args(
         parser,
@@ -135,7 +122,7 @@ def main(argv: list[str] | None = None):
             download_path,
             athena_mapping_path,
             mrn_mapping_path,
-            mapping_bucket,
+            config.mapping_bucket,
             args.vcf_path,
             vcf_tbi_path,
         )
@@ -166,9 +153,9 @@ def main(argv: list[str] | None = None):
                 s3_client,
                 local_s3_convert.HEADER_TABLES + local_s3_convert.VARIANT_TABLES,
                 persist_path,
-                athena_genomics_warehouse,
-                athena_genomics_namespace,
-                bucket,
+                config.warehouse,
+                config.namespace,
+                config.output_bucket,
             )
 
 
