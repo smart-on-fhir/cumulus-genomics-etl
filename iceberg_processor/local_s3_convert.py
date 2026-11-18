@@ -14,7 +14,6 @@ VARIANT_TABLES = ["sample_variant", "variant", "annotation"]
 
 
 def convert_all_tables_to_iceberg(
-    s3,
     tables: list[str],
     persist_path: str,
     genomics_warehouse: str,
@@ -25,7 +24,6 @@ def convert_all_tables_to_iceberg(
         futures = [
             executor.submit(
                 convert_to_iceberg,
-                s3,
                 table,
                 persist_path,
                 genomics_warehouse,
@@ -57,7 +55,6 @@ def add_to_iceberg(
 
 
 def convert_to_iceberg(
-    s3,
     table: str,
     parquet_path: str,
     athena_genomics_warehouse: str,

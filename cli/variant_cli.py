@@ -5,7 +5,6 @@ import os
 import pathlib
 import warnings
 
-import boto3
 import cyvcf2
 
 from cli import shared
@@ -17,14 +16,33 @@ logger = logging.getLogger()
 logger.setLevel("INFO")
 CORE_COUNT: int = os.cpu_count() or 8
 
-s3_client = boto3.client("s3")
-
 
 def _has_vcf_index(vcf_file_name: str, index_path: str | None = None) -> bool:
     if index_path is not None:
         return True
 
     return pathlib.Path(f"{vcf_file_name}.tbi").is_file()
+
+
+def validate_input_args(
+    parser,
+    vcf_build: str | None,
+    gene_col: str | None,
+    persist_path: str | None,
+):
+    error_msg = ""
+    if not vcf_build:
+        error_msg += (
+            "--vcf-build is required and there was no env (DEFAULT_VCF_BUILD) set."
+        )
+    if not persist_path:
+        error_msg += "--persist-path is required and there was no env (DEFAULT_PERSIST_PATH) set."
+
+    if not gene_col:
+        rich_cli.warn("Gene column unspecified. Queries by gene will not be supported.")
+
+    if error_msg:
+        parser.error(error_msg)
 
 
 def calculate_chromosome_counts(
@@ -70,10 +88,10 @@ def run_vcf_parse(
 ):
     with shared.download_dir(download_path) as input_dir:
         vcf_tbi_path = shared.download_index_file_from_s3(
-            s3_client, vcf_path, vcf_tbi_path, input_dir, should_download_files
+            vcf_path, vcf_tbi_path, input_dir, should_download_files
         )
         vcf_path = shared.download_file_from_s3(
-            s3_client, vcf_path, input_dir, should_download_files
+            vcf_path, input_dir, should_download_files
         )
 
         rich_cli.debug(f"Parsing VCF {vcf_path} to {persist_path}")
@@ -146,11 +164,22 @@ def main(argv: list[str] | None = None):
     parser = build_parser()
     args = parser.parse_args(argv)
     rich_cli.set_log_level(args.log_level)
-    persist_path = shared.get_persist_path(args.persist_path, args.vcf_path)
 
     config = shared.get_genomics_configuration()
     if args.load_to_iceberg:
         config.validate_required_iceberg_settings()
+
+    vcf_build = args.vcf_build or config.default_vcf_build
+
+    is_s3_persist_path = shared.is_file_in_s3(args.persist_path)
+    base_persist_path = (
+        args.persist_path if not is_s3_persist_path else config.default_persist_path
+    )
+    gene_col = args.gene_col or None
+    vcf_tbi_path = args.vcf_tbi_path or None
+
+    validate_input_args(parser, vcf_build, gene_col, base_persist_path)
+    persist_path = shared.get_persist_path(base_persist_path, args.vcf_path)
 
     rich_cli.print_panel(
         f"[bold cyan]Parsing VCF {args.vcf_path}[/bold cyan]\n"
@@ -165,13 +194,12 @@ def main(argv: list[str] | None = None):
         vcf_path=args.vcf_path,
         persist_path=persist_path,
         vrs_id_col=args.vrs_id_col,
-        gene_col=args.gene_col,
-        vcf_tbi_path=args.vcf_tbi_path,
+        gene_col=gene_col,
+        vcf_tbi_path=vcf_tbi_path,
     )
 
     if args.load_to_iceberg:
         local_s3_convert.convert_all_tables_to_iceberg(
-            s3_client,
             local_s3_convert.VARIANT_TABLES,
             persist_path,
             config.warehouse,

@@ -1,13 +1,9 @@
 import argparse
 import logging
 
-import boto3
-
 from cli import header_cli, shared, variant_cli
 from iceberg_processor import local_s3_convert
 from shared import rich_cli
-
-s3_client = boto3.client("s3")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -84,10 +80,6 @@ def main(argv: list[str] | None = None):
     base_persist_path = (
         args.persist_path if not is_s3_persist_path else config.default_persist_path
     )
-    persist_path = shared.get_persist_path(
-        base_persist_path,
-        args.vcf_path,
-    )
 
     gene_col = args.gene_col or None
     vcf_tbi_path = args.vcf_tbi_path or None
@@ -97,18 +89,22 @@ def main(argv: list[str] | None = None):
         vcf_build,
         mrn_mapping_path,
         athena_mapping_path,
-        args.gene_col,
-        persist_path,
+        gene_col,
+        base_persist_path,
+    )
+    persist_path = shared.get_persist_path(
+        base_persist_path,
+        args.vcf_path,
     )
 
     rich_cli.print_panel(
         (
             f"VCF path: {args.vcf_path}\n"
-            f"TBI path: {args.vcf_tbi_path}\n"
-            f"Output path: {args.persist_path}\n"
-            f"VCF build: {args.vcf_build}\n"
-            f"Athena mapping path: {args.athena_mapping_path}\n"
-            f"MRN mapping path: {args.mrn_mapping_path}\n"
+            f"TBI path: {vcf_tbi_path}\n"
+            f"Output path: {persist_path}\n"
+            f"VCF build: {vcf_build}\n"
+            f"Athena mapping path: {athena_mapping_path}\n"
+            f"MRN mapping path: {mrn_mapping_path}\n"
             f"[bold cyan]Parsing VCF headers and variants {args.vcf_path}[/bold cyan]\n"
             f"VRS ID column: {args.vrs_id_col}\n"
             f"Gene column: {gene_col}\n"
@@ -118,7 +114,6 @@ def main(argv: list[str] | None = None):
 
     with shared.download_dir() as download_path:
         shared.download_input_files_from_s3(
-            s3_client,
             download_path,
             athena_mapping_path,
             mrn_mapping_path,
@@ -133,6 +128,7 @@ def main(argv: list[str] | None = None):
             vcf_build=vcf_build,
             athena_mapping_path=athena_mapping_path,
             mrn_mapping_path=mrn_mapping_path,
+            mapping_bucket=config.mapping_bucket,
             vcf_tbi_path=vcf_tbi_path,
             should_download_files=False,
             download_path=download_path,
@@ -150,7 +146,6 @@ def main(argv: list[str] | None = None):
 
         if args.load_to_iceberg:
             local_s3_convert.convert_all_tables_to_iceberg(
-                s3_client,
                 local_s3_convert.HEADER_TABLES + local_s3_convert.VARIANT_TABLES,
                 persist_path,
                 config.warehouse,

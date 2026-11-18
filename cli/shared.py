@@ -7,9 +7,12 @@ import sys
 import tempfile
 import urllib.parse
 
+import boto3
 import pydantic
 
 from shared import rich_cli
+
+s3_client = boto3.client("s3")
 
 
 class GenomicsConfiguration(pydantic.BaseModel):
@@ -123,16 +126,13 @@ def get_local_path(file_path: str, persist_path: str) -> str:
 
 
 def download_index_file_from_s3(
-    s3_client,
     vcf_path: str,
     vcf_tbi_path: str | None,
     download_path: str,
     should_download_file: bool = True,
 ) -> str | None:
     if vcf_tbi_path is not None or not is_file_in_s3(vcf_path):
-        return download_file_from_s3(
-            s3_client, vcf_tbi_path, download_path, should_download_file
-        )
+        return download_file_from_s3(vcf_tbi_path, download_path, should_download_file)
 
     tbi_path = f"{vcf_path}.tbi"
     if not should_download_file:
@@ -140,13 +140,13 @@ def download_index_file_from_s3(
         return local_tbi_path if pathlib.Path(local_tbi_path).is_file() else None
 
     try:
-        return download_file_from_s3(s3_client, tbi_path, download_path)
+        return download_file_from_s3(tbi_path, download_path)
     except Exception:
         return None
 
 
 def download_file_from_s3(
-    s3_client, file_path: str, download_path: str, should_download_file: bool = True
+    file_path: str, download_path: str, should_download_file: bool = True
 ) -> str:
     if is_file_in_s3(file_path):
         bucket, key = get_bucket_and_key_from_filepath(file_path)
@@ -158,7 +158,6 @@ def download_file_from_s3(
 
 
 def download_input_files_from_s3(
-    s3_client,
     download_path: str,
     athena_mapping_path: str,
     mrn_mapping_path: str,
@@ -168,33 +167,29 @@ def download_input_files_from_s3(
     should_download_files: bool = True,
 ):
     vcf_tbi_path = download_index_file_from_s3(
-        s3_client, vcf_path, vcf_tbi_path, download_path, should_download_files
+        vcf_path, vcf_tbi_path, download_path, should_download_files
     )
-    vcf_path = download_file_from_s3(
-        s3_client, vcf_path, download_path, should_download_files
-    )
+    vcf_path = download_file_from_s3(vcf_path, download_path, should_download_files)
 
     if mapping_bucket and not is_file_in_s3(athena_mapping_path):
         athena_mapping_path = download_file_from_s3(
-            s3_client,
             f"s3://{mapping_bucket}/{athena_mapping_path}",
             download_path,
             should_download_files,
         )
     else:
         athena_mapping_path = download_file_from_s3(
-            s3_client, athena_mapping_path, download_path, should_download_files
+            athena_mapping_path, download_path, should_download_files
         )
     if mapping_bucket and not is_file_in_s3(mrn_mapping_path):
         mrn_mapping_path = download_file_from_s3(
-            s3_client,
             f"s3://{mapping_bucket}/{mrn_mapping_path}",
             download_path,
             should_download_files,
         )
     else:
         mrn_mapping_path = download_file_from_s3(
-            s3_client, mrn_mapping_path, download_path, should_download_files
+            mrn_mapping_path, download_path, should_download_files
         )
     return athena_mapping_path, mrn_mapping_path, vcf_path, vcf_tbi_path
 
@@ -219,7 +214,7 @@ def create_common_parser_args(parser: argparse.ArgumentParser) -> None:
         "--log-level",
         choices=rich_cli.LOG_LEVELS,
         default="WARN",
-        help="Rich CLI log level (default: INFO).",
+        help="Rich CLI log level (default: WARN).",
     )
     parser.add_argument(
         "--load-to-iceberg",

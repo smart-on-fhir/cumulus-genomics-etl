@@ -1,7 +1,6 @@
 import argparse
 import logging
 
-import boto3
 import cyvcf2
 
 from cli import shared
@@ -9,8 +8,6 @@ from hydrate_sample import deidentify, sample_query
 from iceberg_processor import local_s3_convert
 from parse_headers import parse_header
 from shared import data_types, pq_persist, rich_cli
-
-s3_client = boto3.client("s3")
 
 
 def run_parse_headers(
@@ -67,7 +64,6 @@ def run(
             local_vcf_path,
             local_vcf_tbi_path,
         ) = shared.download_input_files_from_s3(
-            s3_client,
             input_dir,
             athena_mapping_path,
             mrn_mapping_path,
@@ -128,6 +124,29 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def validate_input_args(
+    parser,
+    vcf_build: str | None,
+    mrn_mapping_path: str | None,
+    athena_mapping_path: str | None,
+    persist_path: str | None,
+):
+    error_msg = ""
+    if not athena_mapping_path:
+        error_msg += "--athena-mapping-path is required and there was no env (ATHENA_MAPPING_CSV_PATH) set."
+    if not mrn_mapping_path:
+        error_msg += "--mrn-mapping-path is required and there was no env (MRN_MAPPING_CSV_PATH) set."
+    if not vcf_build:
+        error_msg += (
+            "--vcf-build is required and there was no env (DEFAULT_VCF_BUILD) set."
+        )
+    if not persist_path:
+        error_msg += "--persist-path is required and there was no env (DEFAULT_PERSIST_PATH) set."
+
+    if error_msg:
+        parser.error(error_msg)
+
+
 def main(argv: list[str] | None = None):
     logging.basicConfig(level=logging.INFO)
     parser = build_parser()
@@ -137,6 +156,21 @@ def main(argv: list[str] | None = None):
     config = shared.get_genomics_configuration()
     if args.load_to_iceberg:
         config.validate_required_iceberg_settings()
+
+    vcf_build = args.vcf_build or config.default_vcf_build
+    athena_mapping_path = args.athena_mapping_path or config.athena_mapping_path
+    mrn_mapping_path = args.mrn_mapping_path or config.mrn_mapping_path
+
+    is_s3_persist_path = shared.is_file_in_s3(args.persist_path)
+    base_persist_path = (
+        args.persist_path if not is_s3_persist_path else config.default_persist_path
+    )
+    vcf_tbi_path = args.vcf_tbi_path or None
+
+    validate_input_args(
+        parser, vcf_build, mrn_mapping_path, athena_mapping_path, base_persist_path
+    )
+    persist_path = shared.get_persist_path(base_persist_path, args.vcf_path)
 
     rich_cli.print_panel(
         f"""VCF path: {args.vcf_path}
@@ -150,19 +184,18 @@ MRN mapping path: {args.mrn_mapping_path}""",
 
     run(
         vcf_path=args.vcf_path,
-        persist_path=args.persist_path,
-        vcf_build=args.vcf_build,
-        mapping_path=config.mapping_path,
-        athena_mapping_path=args.athena_mapping_path,
-        mrn_mapping_path=args.mrn_mapping_path,
-        vcf_tbi_path=args.vcf_tbi_path,
+        persist_path=base_persist_path,
+        vcf_build=vcf_build,
+        mapping_bucket=config.mapping_bucket,
+        athena_mapping_path=athena_mapping_path,
+        mrn_mapping_path=mrn_mapping_path,
+        vcf_tbi_path=vcf_tbi_path,
     )
 
     if args.load_to_iceberg:
         local_s3_convert.convert_all_tables_to_iceberg(
-            s3_client,
-            local_s3_convert.VARIANT_TABLES,
-            args.persist_path,
+            local_s3_convert.HEADER_TABLES,
+            persist_path,
             config.warehouse,
             config.namespace,
             config.output_bucket,
