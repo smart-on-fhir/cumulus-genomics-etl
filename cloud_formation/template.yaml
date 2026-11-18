@@ -33,8 +33,9 @@ Parameters:
     Description: Security groups attached to Fargate tasks
 
   RegistryName:
+    Description: The name of the elastic container registry. Default is fine unless you have an organization registry.
     Type: String
-    Description: ECR repository name holding the ETL image
+    Default: genomics-etl
 
   ImageTag:
     Type: String

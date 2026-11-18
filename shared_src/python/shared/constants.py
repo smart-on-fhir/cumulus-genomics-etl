@@ -6,3 +6,5 @@ UNKNOWN = "UNKNOWN"
 
 SHARED_COLUMNS_VCF_ID = "vcf_id"
 SHARED_COLUMNS_CHUNK_ID = "chunk_id"
+
+S3_STAGING_PREFIX = "staging"
