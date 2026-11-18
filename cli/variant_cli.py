@@ -86,6 +86,7 @@ def run_vcf_parse(
     should_download_files: bool = True,
     download_path: str | None = None,
 ):
+    vcf_id = shared.get_vcf_id(vcf_path)
     with shared.download_dir(download_path) as input_dir:
         vcf_tbi_path = shared.download_index_file_from_s3(
             vcf_path, vcf_tbi_path, input_dir, should_download_files
@@ -127,7 +128,7 @@ def run_vcf_parse(
                 if vcf_tbi_path is not None:
                     vcf.set_index(vcf_tbi_path)
                 parse_variant.parse_variants(
-                    pathlib.Path(vcf_path).stem,
+                    vcf_id,
                     vcf,
                     chrom,
                     pq_persist.write_to_local_pq,

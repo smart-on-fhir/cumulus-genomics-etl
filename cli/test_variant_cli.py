@@ -50,19 +50,19 @@ def test_run_vcf_parse(tmpdir):
         {
             "genotype": "0/1",
             "sample_ids": [0],
-            "vcf_id": "test_integration.vcf",
+            "vcf_id": vcf_path,
             "vrs_id": "Frank",
         },
         {
             "genotype": "1/2",
             "sample_ids": [1],
-            "vcf_id": "test_integration.vcf",
+            "vcf_id": vcf_path,
             "vrs_id": "Frank",
         },
         {
             "genotype": "0/1",
             "sample_ids": [1],
-            "vcf_id": "test_integration.vcf",
+            "vcf_id": vcf_path,
             "vrs_id": "Steve",
         },
     ]

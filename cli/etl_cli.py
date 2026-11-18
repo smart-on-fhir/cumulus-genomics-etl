@@ -8,7 +8,7 @@ from shared import rich_cli
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Run header parsing and sample hydration."
+        description="Run header and variant parsing and sample hydration."
     )
 
     shared.create_common_parser_args(parser)

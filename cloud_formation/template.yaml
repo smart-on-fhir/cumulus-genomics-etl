@@ -582,8 +582,6 @@ Resources:
           Command:
             - etl
           Environment:
-            - Name: VCF_DATA_BUCKET
-              Value: !Ref VcfDataBucket
             - Name: ATHENA_OUTPUT_BUCKET
               Value: !Ref AthenaGenomicsBucket
             - Name: ATHENA_GENOMICS_WAREHOUSE

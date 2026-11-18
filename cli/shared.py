@@ -107,6 +107,22 @@ def get_bucket_and_key_from_filepath(file_path: str | None) -> tuple[str, str]:
     return parsed_url.netloc, parsed_url.path.lstrip("/")
 
 
+def get_vcf_id(vcf_path: str) -> str:
+    """
+    Get the ID a VCF is stored under in every table.
+
+    Args:
+        vcf_path: the VCF path as given to the CLI, before any download.
+
+    Returns:
+        The S3 key for a VCF in S3, otherwise the path as given.
+    """
+    if is_file_in_s3(vcf_path):
+        _, key = get_bucket_and_key_from_filepath(vcf_path)
+        return key
+    return vcf_path
+
+
 def get_local_path(file_path: str, persist_path: str) -> str:
     """
     Create an equivalent local path for files originally in S3.

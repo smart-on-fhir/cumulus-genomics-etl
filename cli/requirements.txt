@@ -4,7 +4,6 @@ sqlalchemy>=2.0.51
 sqlalchemy-s3sqlite>=0.1
 cyvcf2==0.32.1
 pyarrow==23.0.1
-pyiceberg[pyarrow,s3fs]>=0.11.1
 duckdb==1.4.4
 pydantic==2.13.5
 pyiceberg[pyarrow,s3fs,pyiceberg_core]>0.11.1

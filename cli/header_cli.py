@@ -15,7 +15,7 @@ def run_parse_headers(
     persist_path: str,
     vcf_build: str,
     vcf_tbi_path: str | None = None,
-    remote_vcf_path: str | None = None,
+    vcf_id: str | None = None,
 ) -> list[str]:
     vcf = cyvcf2.VCF(vcf_path)
     if vcf_tbi_path is None:
@@ -24,7 +24,7 @@ def run_parse_headers(
         vcf.set_index(vcf_tbi_path)
     pq_persist.root = persist_path
     samples = parse_header.parse_vcf_headers(
-        remote_vcf_path or vcf_path, vcf, pq_persist.write_to_local_pq, vcf_build
+        vcf_id or vcf_path, vcf, pq_persist.write_to_local_pq, vcf_build
     )
     return [s.sample_id for s in samples]
 
@@ -56,6 +56,7 @@ def run(
     download_path: str | None = None,
 ):
     persist_path = shared.get_persist_path(persist_path, vcf_path)
+    vcf_id = shared.get_vcf_id(vcf_path)
 
     with shared.download_dir(download_path) as input_dir:
         (
@@ -74,7 +75,7 @@ def run(
         )
 
         sample_ids = run_parse_headers(
-            local_vcf_path, persist_path, vcf_build, local_vcf_tbi_path, vcf_path
+            local_vcf_path, persist_path, vcf_build, local_vcf_tbi_path, vcf_id
         )
         samples_progress = rich_cli.init_progress("Samples", len(sample_ids))
         samples_task_id = next(
@@ -97,7 +98,7 @@ def run(
                 local_mrn_mapping_path,
                 persist_path,
                 vcf_build,
-                vcf_path,
+                vcf_id,
             )
             samples_progress.advance(samples_task_id, advance=len(samples))
             if samples_progress.finished:
