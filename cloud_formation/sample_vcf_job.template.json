@@ -1,0 +1,10 @@
+{
+    "vcf_path": "s3://<vcf-bucket>/<key>.vcf.gz",
+    "vcf_tbi_path": "",
+    "vcf_build": "GRCh38",
+    "persist_path": "s3://<athena-bucket>/staging",
+    "athena_mapping_path": "mrn_to_anon_id.csv.gz",
+    "mrn_mapping_path": "mrn_to_sample_id.csv",
+    "vrs_id_column": "VRS_Allele_IDs",
+    "gene_column": ""
+}

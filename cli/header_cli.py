@@ -1,17 +1,17 @@
 import argparse
 import logging
 import os
-import pathlib
 
+import boto3
 import cyvcf2
 
+from cli import shared
 from hydrate_sample import deidentify, sample_query
+from iceberg_processor import local_s3_convert
 from parse_headers import parse_header
 from shared import data_types, pq_persist, rich_cli
 
-
-def get_file_name(file_path: str) -> str:
-    return file_path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+s3_client = boto3.client("s3")
 
 
 def run_parse_headers(
@@ -19,6 +19,7 @@ def run_parse_headers(
     persist_path: str,
     vcf_build: str,
     vcf_tbi_path: str | None = None,
+    remote_vcf_path: str | None = None,
 ) -> list[str]:
     vcf = cyvcf2.VCF(vcf_path)
     if vcf_tbi_path is None:
@@ -27,7 +28,7 @@ def run_parse_headers(
         vcf.set_index(vcf_tbi_path)
     pq_persist.root = persist_path
     samples = parse_header.parse_vcf_headers(
-        vcf_path, vcf, pq_persist.write_to_local_pq, vcf_build
+        remote_vcf_path or vcf_path, vcf, pq_persist.write_to_local_pq, vcf_build
     )
     return [s.sample_id for s in samples]
 
@@ -54,36 +55,58 @@ def run(
     athena_mapping_path: str,
     mrn_mapping_path: str,
     vcf_tbi_path: str | None = None,
+    should_download_files: bool = True,
+    download_path: str | None = None,
 ):
-    persist_path = str(pathlib.Path(persist_path) / get_file_name(vcf_path))
-    os.makedirs(persist_path, exist_ok=True)
-    sample_ids = run_parse_headers(vcf_path, persist_path, vcf_build, vcf_tbi_path)
-    samples_progress = rich_cli.init_progress("Samples", len(sample_ids))
-    samples_task_id = next(
-        task.id for task in samples_progress.tasks if task.description == "Samples"
-    )
-    sample_ids = [
-        [
-            data_types.SampleIndexPair(sample_id=s, sample_index=global_idx)
-            for global_idx, s in enumerate(
-                sample_ids[batch_start : batch_start + 50], start=batch_start
-            )
-        ]
-        for batch_start in range(0, len(sample_ids), 50)
-    ]
+    persist_path = shared.get_persist_path(persist_path, vcf_path)
 
-    for samples in sample_ids:
-        run_sample_hydrate(
-            samples,
+    mapping_bucket = os.environ.get("MAPPING_BUCKET")
+    with shared.download_dir(download_path) as input_dir:
+        (
+            local_athena_mapping_path,
+            local_mrn_mapping_path,
+            local_vcf_path,
+            local_vcf_tbi_path,
+        ) = shared.download_input_files_from_s3(
+            s3_client,
+            input_dir,
             athena_mapping_path,
             mrn_mapping_path,
-            persist_path,
-            vcf_build,
+            mapping_bucket,
             vcf_path,
+            vcf_tbi_path,
+            should_download_files,
         )
-        samples_progress.advance(samples_task_id, advance=len(samples))
-        if samples_progress.finished:
-            samples_progress.stop()
+
+        sample_ids = run_parse_headers(
+            local_vcf_path, persist_path, vcf_build, local_vcf_tbi_path, vcf_path
+        )
+        samples_progress = rich_cli.init_progress("Samples", len(sample_ids))
+        samples_task_id = next(
+            task.id for task in samples_progress.tasks if task.description == "Samples"
+        )
+        sample_ids = [
+            [
+                data_types.SampleIndexPair(sample_id=s, sample_index=global_idx)
+                for global_idx, s in enumerate(
+                    sample_ids[batch_start : batch_start + 50], start=batch_start
+                )
+            ]
+            for batch_start in range(0, len(sample_ids), 50)
+        ]
+
+        for samples in sample_ids:
+            run_sample_hydrate(
+                samples,
+                local_athena_mapping_path,
+                local_mrn_mapping_path,
+                persist_path,
+                vcf_build,
+                vcf_path,
+            )
+            samples_progress.advance(samples_task_id, advance=len(samples))
+            if samples_progress.finished:
+                samples_progress.stop()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -91,17 +114,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Run header parsing and sample hydration."
     )
 
-    parser.add_argument("--vcf-path", required=True, help="Path to the VCF file.")
-    parser.add_argument(
-        "--persist-path",
-        required=True,
-        help="Directory where parquet files will be written.",
-    )
-    parser.add_argument(
-        "--vcf-build",
-        required=True,
-        help="Reference build for the input VCF (for example GRCh38).",
-    )
+    shared.create_common_parser_args(parser)
     parser.add_argument(
         "--athena-mapping-path",
         required=True,
@@ -111,16 +124,6 @@ def build_parser() -> argparse.ArgumentParser:
         "--mrn-mapping-path",
         required=True,
         help="Path to the MRN mapping CSV/TSV.",
-    )
-    parser.add_argument(
-        "--vcf-tbi-path",
-        help="Optional path to the VCF index (.tbi). Defaults to matching the VCF path.",
-    )
-    parser.add_argument(
-        "--log-level",
-        choices=rich_cli.LOG_LEVELS,
-        default="WARN",
-        help="Rich CLI log level (default: WARN).",
     )
 
     return parser
@@ -142,7 +145,17 @@ MRN mapping path: {args.mrn_mapping_path}""",
         title="VCF Parsing",
     )
 
-    return run(
+    athena_genomics_warehouse = os.environ.get("ATHENA_GENOMICS_WAREHOUSE")
+    athena_genomics_namespace = os.environ.get("ATHENA_GENOMICS_NAMESPACE")
+    bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
+    shared.validate_athena_configuration(
+        args.load_to_iceberg,
+        athena_genomics_warehouse,
+        athena_genomics_namespace,
+        bucket,
+    )
+
+    run(
         vcf_path=args.vcf_path,
         persist_path=args.persist_path,
         vcf_build=args.vcf_build,
@@ -150,6 +163,16 @@ MRN mapping path: {args.mrn_mapping_path}""",
         mrn_mapping_path=args.mrn_mapping_path,
         vcf_tbi_path=args.vcf_tbi_path,
     )
+    
+    if args.load_to_iceberg:
+        local_s3_convert.convert_all_tables_to_iceberg(
+            s3_client,
+            local_s3_convert.VARIANT_TABLES,
+            args.persist_path,
+            athena_genomics_warehouse,
+            athena_genomics_namespace,
+            bucket,
+        )
 
 
 if __name__ == "__main__":

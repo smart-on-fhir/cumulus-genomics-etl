@@ -3,10 +3,14 @@ import concurrent.futures
 import logging
 import os
 import pathlib
+import sys
 import warnings
 
+import boto3
 import cyvcf2
 
+from cli import shared
+from iceberg_processor import local_s3_convert
 from parse_variants import parse_variant
 from shared import constants, data_types, pq_persist, rich_cli
 
@@ -14,9 +18,7 @@ logger = logging.getLogger()
 logger.setLevel("INFO")
 CORE_COUNT: int = os.cpu_count() or 8
 
-
-def get_file_name(file_path: str) -> str:
-    return file_path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+s3_client = boto3.client("s3")
 
 
 def _has_vcf_index(vcf_file_name: str, index_path: str | None = None) -> bool:
@@ -64,91 +66,77 @@ def run_vcf_parse(
     vrs_id_col: str,
     gene_col: str = constants.UNKNOWN,
     vcf_tbi_path: str | None = None,
+    should_download_files: bool = True,
+    download_path: str | None = None,
 ):
-    rich_cli.debug(f"Parsing VCF {vcf_path} to {persist_path}")
-    if gene_col == constants.UNKNOWN:
-        rich_cli.warn(
-            "Gene column not specified. Parsing will still work, but query functionality will be limited.",
+    with shared.download_dir(download_path) as input_dir:
+        vcf_tbi_path = shared.download_index_file_from_s3(
+            s3_client, vcf_path, vcf_tbi_path, input_dir, should_download_files
         )
-    if vcf_tbi_path is None:
-        rich_cli.info("TBI not specified. Assuming same path as VCF.")
-    rich_cli.debug(f"Parquets will be persisted to {persist_path}")
-    pq_persist.root = persist_path
-    rich_cli.info("Initializing database...")
-    for rows in [
-        data_types.ParsedVariantList(),
-        data_types.AnnotationList(),
-        data_types.SampleVariantList(),
-    ]:
-        rich_cli.debug(f"Initializing table {rows.table_name()}")
-        pq_persist.schema_from_local_iceberg(rows).as_arrow()
-
-    chromosome_counts = calculate_chromosome_counts(vcf_path, vcf_tbi_path)
-    if _has_vcf_index(vcf_path, vcf_tbi_path):
-        chromosomes_to_parse = list(chromosome_counts)
-    else:
-        rich_cli.error(
-            f"TBI {vcf_tbi_path} DNE or not declared. Create it, then rerun."
+        vcf_path = shared.download_file_from_s3(
+            s3_client, vcf_path, input_dir, should_download_files
         )
-        return
 
-    def parse_chromosome(chrom: str) -> None:
-        vcf = cyvcf2.VCF(vcf_path)
-        try:
-            if vcf_tbi_path is not None:
-                vcf.set_index(vcf_tbi_path)
-            parse_variant.parse_variants(
-                pathlib.Path(vcf_path).stem,
-                vcf,
-                chrom,
-                pq_persist.write_to_local_pq,
-                vrs_id_col,
-                gene_col,
-                chromosome_counts[chrom],
+        rich_cli.debug(f"Parsing VCF {vcf_path} to {persist_path}")
+        if gene_col == constants.UNKNOWN:
+            rich_cli.warn(
+                "Gene column not specified. Parsing will still work, but query functionality will be limited.",
             )
-        finally:
-            vcf.close()
+        if vcf_tbi_path is None:
+            rich_cli.info("TBI not specified. Assuming same path as VCF.")
+        rich_cli.debug(f"Parquets will be persisted to {persist_path}")
+        pq_persist.root = persist_path
+        rich_cli.info("Initializing database...")
+        for rows in [
+            data_types.ParsedVariantList(),
+            data_types.AnnotationList(),
+            data_types.SampleVariantList(),
+        ]:
+            rich_cli.debug(f"Initializing table {rows.table_name()}")
+            pq_persist.schema_from_local_iceberg(rows).as_arrow()
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=CORE_COUNT) as executor:
-        list(executor.map(parse_chromosome, chromosomes_to_parse))
+        chromosome_counts = calculate_chromosome_counts(vcf_path, vcf_tbi_path)
+        if _has_vcf_index(vcf_path, vcf_tbi_path):
+            chromosomes_to_parse = list(chromosome_counts)
+        else:
+            rich_cli.error(
+                f"TBI {vcf_tbi_path} DNE or not declared. Create it, then rerun."
+            )
+            return
+
+        def parse_chromosome(chrom: str) -> None:
+            vcf = cyvcf2.VCF(vcf_path)
+            try:
+                if vcf_tbi_path is not None:
+                    vcf.set_index(vcf_tbi_path)
+                parse_variant.parse_variants(
+                    pathlib.Path(vcf_path).stem,
+                    vcf,
+                    chrom,
+                    pq_persist.write_to_local_pq,
+                    vrs_id_col,
+                    gene_col,
+                    chromosome_counts[chrom],
+                )
+            finally:
+                vcf.close()
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=CORE_COUNT) as executor:
+            list(executor.map(parse_chromosome, chromosomes_to_parse))
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run VCF parsing.")
 
-    parser.add_argument(
-        "--vcf-path",
-        required=True,
-        help="Path to the VCF file.",
-    )
-    parser.add_argument(
-        "--persist-path",
-        required=True,
-        help="Persist destination path.",
-    )
+    shared.create_common_parser_args(parser)
     parser.add_argument(
         "--vrs-id-col",
         required=True,
         help="VRS ID column name.",
     )
     parser.add_argument(
-        "--vcf-build",
-        required=True,
-        help="VCF build, case sensitive. Ex: GRCh38 ",
-    )
-    parser.add_argument(
         "--gene-col",
         help="Optional gene column name.",
-    )
-    parser.add_argument(
-        "--vcf-tbi-path",
-        help="Optional VCF index path.",
-    )
-    parser.add_argument(
-        "--log-level",
-        choices=rich_cli.LOG_LEVELS,
-        default="WARN",
-        help="Rich CLI log level (default: WARN).",
     )
 
     return parser
@@ -159,8 +147,17 @@ def main(argv: list[str] | None = None):
     parser = build_parser()
     args = parser.parse_args(argv)
     rich_cli.set_log_level(args.log_level)
-    persist_path = str(pathlib.Path(args.persist_path) / get_file_name(args.vcf_path))
-    os.makedirs(persist_path, exist_ok=True)
+    persist_path = shared.get_persist_path(args.persist_path, args.vcf_path)
+
+    athena_genomics_warehouse = os.environ.get("ATHENA_GENOMICS_WAREHOUSE")
+    athena_genomics_namespace = os.environ.get("ATHENA_GENOMICS_NAMESPACE")
+    bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
+    shared.validate_athena_configuration(
+        args.load_to_iceberg,
+        athena_genomics_warehouse,
+        athena_genomics_namespace,
+        bucket,
+    )
 
     rich_cli.print_panel(
         f"[bold cyan]Parsing VCF {args.vcf_path}[/bold cyan]\n"
@@ -178,6 +175,16 @@ def main(argv: list[str] | None = None):
         gene_col=args.gene_col,
         vcf_tbi_path=args.vcf_tbi_path,
     )
+
+    if args.load_to_iceberg:
+        local_s3_convert.convert_all_tables_to_iceberg(
+            s3_client,
+            local_s3_convert.VARIANT_TABLES,
+            persist_path,
+            athena_genomics_warehouse,
+            athena_genomics_namespace,
+            bucket,
+        )
 
 
 if __name__ == "__main__":

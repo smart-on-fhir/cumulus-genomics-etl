@@ -58,10 +58,10 @@ Parameters:
     Default: GRCh38
     Description: Reference build used when a VCF job does not specify vcf_build
 
-  DefaultVrsIdColumn:
+  DefaultPersistPath:
     Type: String
-    Default: ''
-    Description: VRS ID column used when a VCF job does not specify vrs_id_column (empty means unknown; parsing is slower)
+    Default: /tmp/genomics-etl
+    Description: Default local persist path for files while performing tasks.
 
 Metadata:
   AWS::CloudFormation::Interface:
@@ -84,11 +84,6 @@ Metadata:
           default: VCF Parsing Tasks
         Parameters:
           - TaskStorageGiB
-      - Label:
-          default: VCF Parsing Defaults
-        Parameters:
-          - DefaultVcfBuild
-          - DefaultVrsIdColumn
 
 Resources:
   # ============================================================================
@@ -106,9 +101,6 @@ Resources:
         RestrictPublicBuckets: true
       VersioningConfiguration:
         Status: Enabled
-      NotificationConfiguration:
-        EventBridgeConfiguration:
-          EventBridgeEnabled: true
       Tags:
         - Key: Project
           Value: !Ref ProjectName
@@ -155,18 +147,6 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
 
-  VcfParsingDLQ:
-    Type: AWS::SQS::Queue
-    Properties:
-      QueueName: !Sub '${ProjectName}-${Environment}-genomics-etl-dlq'
-      MessageRetentionPeriod: 1209600
-      Tags:
-        - Key: Project
-          Value: !Ref ProjectName
-        - Key: Environment
-          Value: !Ref Environment
-        - Key: ManagedBy
-          Value: CloudFormation
 
   AliasQueueDLQ:
     Type: AWS::SQS::Queue
@@ -198,71 +178,79 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
 
-  # ============================================================================
-  # VCF Parsing Event Rule + Role
-  # ============================================================================
-
-  VcfParsingEventRule:
-    Type: AWS::Events::Rule
+  VcfParsingDLQ:
+    Type: AWS::SQS::Queue
     Properties:
-      Description: Rule for starting parsing for a given VCF dataset.
-      EventPattern: 
-        source: [aws.s3]
-        detail-type: ['Object Created']
-        detail:
-          bucket:
-            name: [!Ref VcfDataBucket]
-          object:
-            key: [{ suffix: .vcf.gz }]
-      Targets:
-        - Id: genomics-etl-vcf-task
-          Arn: !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${ECSClusterName}"
-          RoleArn: !GetAtt VcfParsingRole.Arn
-          EcsParameters:
-            TaskDefinitionArn: !Ref VcfParsingTask
-            TaskCount: 1
-            LaunchType: FARGATE
-            PlatformVersion: LATEST
-            NetworkConfiguration:
-              AwsVpcConfiguration:
-                AssignPublicIp: DISABLED
-                SecurityGroups: !Ref SecurityGroupIDs
-                Subnets: !Ref SubnetIDs
-            EnableECSManagedTags: true
-            PropagateTags: TASK_DEFINITION
-          InputTransformer:
-            InputPathsMap:
-              bucket: $.detail.bucket.name
-              key: $.detail.object.key
-            InputTemplate: !Sub |
-              {"containerOverrides": [{"name": "${ProjectName}-${Environment}-genomics-etl", "command": ["etl", "--vcf-file-bucket", <bucket>, "--vcf-file-key", <key>]}]}
-          RetryPolicy:
-            MaximumRetryAttempts: 3
-            MaximumEventAgeInSeconds: 3600
-          DeadLetterConfig:
-            Arn: !GetAtt VcfParsingDLQ.Arn
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-parsing-dlq'
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
   
-  VcfParsingFailureRule:
-    Type: AWS::Events::Rule
+  VcfParsingJobDLQ:
+    Type: AWS::SQS::Queue
     Properties:
-      Description: Add crashed parsing tasks to the dead-letter queue.
-      EventPattern:
-        source: [aws.ecs]
-        detail-type: ['ECS Task State - Change']
-        detail:
-          clusterArn: [!Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${ECSClusterName}"]
-          lastStatus: [STOPPED]
-          taskDefinitionArn:
-            - prefix: !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ProjectName}-${Environment}-genomics-etl:"
-          $or:
-            - containers:
-                exitCode: [{ anything-but: 0 }]
-            - stopCode: [TaskFailedToStart]
-      Targets:
-        - Id: genomics-etl-failed-task
-          Arn: !GetAtt VcfParsingDLQ.Arn
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-parsing-job-dlq'
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
 
-  VcfParsingRole:
+  VcfParsingJobQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-parsing'
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt VcfParsingJobDLQ.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  
+  VcfParsingJobPipe:
+    Type: AWS::Pipes::Pipe
+    Properties:
+      RoleArn: !GetAtt VcfParsingPipeRole.Arn
+      Source: !GetAtt VcfParsingJobQueue.Arn
+      SourceParameters:
+        SqsQueueParameters: { BatchSize: 1 }
+      Target: !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${ECSClusterName}"
+      TargetParameters:
+        EcsTaskParameters:
+          TaskDefinitionArn: !Ref VcfParsingTask
+          LaunchType: FARGATE
+          NetworkConfiguration:
+            AwsvpcConfiguration:
+              Subnets: !Ref SubnetIDs
+              SecurityGroups: !Ref SecurityGroupIDs
+              AssignPublicIp: DISABLED
+          Overrides:
+            ContainerOverrides:
+              - Name: !Sub '${ProjectName}-${Environment}-genomics-etl'
+                Command: ["etl", 
+                          "--athena-mapping-path", "$.body.athena_mapping_path",
+                          "--mrn-mapping-path", "$.body.mrn_mapping_path",
+                          "--persist-path", "$.body.persist_path",
+                          "--vcf-path", "$.body.vcf_path",
+                          "--vcf-build", "$.body.vcf_build",
+                          "--vcf-tbi-path", "$.body.vcf_tbi_path",
+                          "--vrs-id-col", "$.body.vrs_id_column",
+                          "--gene-col", "$.body.gene_column",
+                          "--load-to-iceberg"]
+
+  VcfParsingPipeRole:
     Type: AWS::IAM::Role
     Properties:
       AssumeRolePolicyDocument:
@@ -271,11 +259,25 @@ Resources:
           - Effect: Allow
             Principal:
               Service:
-                - events.amazonaws.com
+                - pipes.amazonaws.com
             Action:
               - sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
       Policies:
-        - PolicyName: genomics-etl-run-vcf-task
+        - PolicyName: genomics-etl-pipe-source
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                Resource:
+                  - !GetAtt VcfParsingJobQueue.Arn
+        - PolicyName: genomics-etl-pipe-target
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
@@ -312,6 +314,27 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
 
+
+  VcfParsingFailureRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Add crashed parsing tasks to the dead-letter queue.
+      EventPattern:
+        source: [aws.ecs]
+        detail-type: ['ECS Task State - Change']
+        detail:
+          clusterArn: [!Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${ECSClusterName}"]
+          lastStatus: [STOPPED]
+          taskDefinitionArn:
+            - prefix: !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ProjectName}-${Environment}-genomics-etl:"
+          $or:
+            - containers:
+                exitCode: [{ anything-but: 0 }]
+            - stopCode: [TaskFailedToStart]
+      Targets:
+        - Id: genomics-etl-failed-task
+          Arn: !GetAtt VcfParsingDLQ.Arn
+
   VcfParsingDLQPolicy:
     Type: AWS::SQS::QueuePolicy
     Properties:
@@ -328,8 +351,8 @@ Resources:
             Condition:
               ArnEquals:
                 aws:SourceArn:
-                  - !GetAtt VcfParsingEventRule.Arn
                   - !GetAtt VcfParsingFailureRule.Arn
+
   VcfParsingExecutionRole:
     Type: AWS::IAM::Role
     Properties:
@@ -440,7 +463,7 @@ Resources:
           Value: CloudFormation
             
   # ============================================================================
-  # ID Alias Lambda
+  # ID Alias + Export Lambdas
   # ============================================================================
 
   IdAliasLambda:
@@ -514,6 +537,34 @@ Resources:
         Environment: !Ref Environment
         ManagedBy: CloudFormation
 
+  VCFExportLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-vcf-export'
+      Runtime: python3.14
+      Handler: export_lambda.lambda_handler
+      CodeUri: ../export
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:ListBucket
+                - s3:PutObject
+              Resource:
+                - !Sub '${AthenaGenomicsBucket.Arn}/*'
+                - !GetAtt AthenaGenomicsBucket.Arn
+      Timeout: 900
+      MemorySize: 5120
+      Environment:
+        Variables:
+          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+
   # ============================================================================
   # VCF Parsing ECS - header + variant parsing, hydration
   # ============================================================================
@@ -535,6 +586,10 @@ Resources:
               Value: !Ref VcfDataBucket
             - Name: ATHENA_OUTPUT_BUCKET
               Value: !Ref AthenaGenomicsBucket
+            - Name: ATHENA_GENOMICS_WAREHOUSE
+              Value: !Sub "s3://${AthenaGenomicsBucket}/warehouse"
+            - Name: ATHENA_GENOMICS_NAMESPACE
+              Value: default
             - Name: MAPPING_BUCKET
               Value: !Ref SampleMappingBucket
             - Name: ATHENA_MAPPING_CSV_PATH
@@ -545,8 +600,8 @@ Resources:
               Value: '1500'
             - Name: DEFAULT_VCF_BUILD
               Value: !Ref DefaultVcfBuild
-            - Name: DEFAULT_VRS_ID_COLUMN
-              Value: !Ref DefaultVrsIdColumn
+            - Name: DEFAULT_PERSIST_PATH
+              Value: !Ref DefaultPersistPath
           MountPoints: []
           VolumesFrom: []
           Ulimits: []
@@ -597,9 +652,17 @@ Outputs:
     Value: !Ref SampleMappingBucket
   
   VcfDeadLetterQueueUrl:
-    Description:  The URL for the dead-letter queue for VCF uploads that failed to start
+    Description:  The URL for the dead-letter queue for VCF uploads that crashed.
     Value: !Ref VcfParsingDLQ
+
+  VcfJobDeadLetterQueueUrl:
+    Description:  The URL for the dead-letter queue for VCF jobs that failed to start.
+    Value: !Ref VcfParsingJobDLQ
   
   AliasQueueUrl:
     Description: The URL for the ID Alias Lambda
     Value: !Ref AliasQueue
+
+  VcfParsingJobUrl:
+    Description: The URL for the VCF Parsing Job Queue
+    Value: !Ref VcfParsingJobQueue
