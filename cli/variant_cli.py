@@ -24,27 +24,6 @@ def _has_vcf_index(vcf_file_name: str, index_path: str | None = None) -> bool:
     return pathlib.Path(f"{vcf_file_name}.tbi").is_file()
 
 
-def validate_input_args(
-    parser,
-    vcf_build: str | None,
-    gene_col: str | None,
-    persist_path: str | None,
-):
-    error_msg = ""
-    if not vcf_build:
-        error_msg += (
-            "--vcf-build is required and there was no env (DEFAULT_VCF_BUILD) set."
-        )
-    if not persist_path:
-        error_msg += "--persist-path is required and there was no env (DEFAULT_PERSIST_PATH) set."
-
-    if not gene_col:
-        rich_cli.warn("Gene column unspecified. Queries by gene will not be supported.")
-
-    if error_msg:
-        parser.error(error_msg)
-
-
 def calculate_chromosome_counts(
     vcf_file_name: str, vcf_tbi_path: str | None = None
 ) -> dict[str, int]:
@@ -179,7 +158,7 @@ def main(argv: list[str] | None = None):
     gene_col = args.gene_col or None
     vcf_tbi_path = args.vcf_tbi_path or None
 
-    validate_input_args(parser, vcf_build, gene_col, base_persist_path)
+    shared.validate_variant_args(parser, vcf_build, gene_col, base_persist_path)
     persist_path = shared.get_persist_path(base_persist_path, args.vcf_path)
 
     rich_cli.print_panel(

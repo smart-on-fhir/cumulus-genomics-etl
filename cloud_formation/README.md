@@ -40,3 +40,27 @@ and your mrn_to_sample_id.csv to the config bucket. Examples of both files are p
 ```bash
 aws s3 sync cloud_config <VcfDataBucketName>
 ```
+
+
+### Starting the ECS Task
+
+After files have been uploaded to S3, you may start the ECS Task for the content by loading a request onto the queue. There is a [sample](./sample_vcf_job.template.json)
+in this directory, and you can use a command similar or you can use a command similar to:
+
+```
+aws sqs send-message \
+--queue-url "$QUEUE_URL" \
+--message-body '{
+    "vcf_path": "s3://<vcf-bucket>/<key>.vcf.gz",
+    "vcf_tbi_path": "",
+    "vcf_build": "GRCh38",
+    "persist_path": "/tmp/genomics-etl",
+    "athena_mapping_path": "mrn_to_anon_id.csv.gz",
+    "mrn_mapping_path": "mrn_to_sample_id.csv",
+    "vrs_id_column": "VRS_Allele_IDs",
+    "gene_column": ""
+}'
+```
+
+This task is intentionally manually triggered so that a user may change variables such as the VCF build, if desired.
+

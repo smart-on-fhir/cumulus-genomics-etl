@@ -125,29 +125,6 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def validate_input_args(
-    parser,
-    vcf_build: str | None,
-    mrn_mapping_path: str | None,
-    athena_mapping_path: str | None,
-    persist_path: str | None,
-):
-    error_msg = ""
-    if not athena_mapping_path:
-        error_msg += "--athena-mapping-path is required and there was no env (ATHENA_MAPPING_CSV_PATH) set."
-    if not mrn_mapping_path:
-        error_msg += "--mrn-mapping-path is required and there was no env (MRN_MAPPING_CSV_PATH) set."
-    if not vcf_build:
-        error_msg += (
-            "--vcf-build is required and there was no env (DEFAULT_VCF_BUILD) set."
-        )
-    if not persist_path:
-        error_msg += "--persist-path is required and there was no env (DEFAULT_PERSIST_PATH) set."
-
-    if error_msg:
-        parser.error(error_msg)
-
-
 def main(argv: list[str] | None = None):
     logging.basicConfig(level=logging.INFO)
     parser = build_parser()
@@ -168,7 +145,7 @@ def main(argv: list[str] | None = None):
     )
     vcf_tbi_path = args.vcf_tbi_path or None
 
-    validate_input_args(
+    shared.validate_header_args(
         parser, vcf_build, mrn_mapping_path, athena_mapping_path, base_persist_path
     )
     persist_path = shared.get_persist_path(base_persist_path, args.vcf_path)
