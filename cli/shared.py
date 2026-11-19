@@ -43,26 +43,7 @@ class GenomicsConfiguration(pydantic.BaseModel):
             )
 
 
-def get_genomics_configuration() -> GenomicsConfiguration:
-    try:
-        return GenomicsConfiguration.model_validate(os.environ)
-    except pydantic.ValidationError as e:
-        sys.exit(f"Could not retrieve expected environment variables due to {e}")
-
-
-@contextlib.contextmanager
-def download_dir(download_path: str | None = None):
-    if download_path is not None:
-        yield download_path
-        return
-    path = tempfile.mkdtemp(prefix="genomics-etl-input-")
-    try:
-        yield path
-    finally:
-        shutil.rmtree(path, ignore_errors=True)
-
-
-def validate_input_args(
+def validate_header_args(
     parser,
     vcf_build: str | None,
     mrn_mapping_path: str | None,
@@ -83,6 +64,46 @@ def validate_input_args(
 
     if error_msg:
         parser.error(error_msg)
+
+
+def validate_variant_args(
+    parser,
+    vcf_build: str | None,
+    gene_col: str | None,
+    persist_path: str | None,
+):
+    error_msg = ""
+    if not vcf_build:
+        error_msg += (
+            "--vcf-build is required and there was no env (DEFAULT_VCF_BUILD) set."
+        )
+    if not persist_path:
+        error_msg += "--persist-path is required and there was no env (DEFAULT_PERSIST_PATH) set."
+
+    if not gene_col:
+        rich_cli.warn("Gene column unspecified. Queries by gene will not be supported.")
+
+    if error_msg:
+        parser.error(error_msg)
+
+
+def get_genomics_configuration() -> GenomicsConfiguration:
+    try:
+        return GenomicsConfiguration.model_validate(os.environ)
+    except pydantic.ValidationError as e:
+        sys.exit(f"Could not retrieve expected environment variables due to {e}")
+
+
+@contextlib.contextmanager
+def download_dir(download_path: str | None = None):
+    if download_path is not None:
+        yield download_path
+        return
+    path = tempfile.mkdtemp(prefix="genomics-etl-input-")
+    try:
+        yield path
+    finally:
+        shutil.rmtree(path, ignore_errors=True)
 
 
 def get_file_name(file_path: str) -> str:
