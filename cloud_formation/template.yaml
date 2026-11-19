@@ -20,10 +20,6 @@ Parameters:
       - prod
     ConstraintDescription: Must be dev, staging, or prod
 
-  ECSClusterName:
-    Type: String
-    Description: Name of the ECS cluster for genomics ETL
-
   SubnetIDs:
     Type: List<AWS::EC2::Subnet::Id>
     Description: Private subnets for Fargate tasks (need NAT or VPC endpoints for ECR, S3, SQS, Glue, ECS and CloudWatch Logs)
@@ -35,7 +31,7 @@ Parameters:
   RegistryName:
     Description: The name of the elastic container registry. Default is fine unless you have an organization registry.
     Type: String
-    Default: genomics-etl
+    Default: cumulus-genomics-etl
 
   ImageTag:
     Type: String
@@ -75,7 +71,6 @@ Metadata:
       - Label:
           default: Genomics ETL ECS Configuration
         Parameters:
-          - ECSClusterName
           - SubnetIDs
           - SecurityGroupIDs
           - RegistryName
@@ -227,7 +222,7 @@ Resources:
       Source: !GetAtt VcfParsingJobQueue.Arn
       SourceParameters:
         SqsQueueParameters: { BatchSize: 1 }
-      Target: !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${ECSClusterName}"
+      Target: !GetAtt GenomicsEtlCluster.Arn
       TargetParameters:
         EcsTaskParameters:
           TaskDefinitionArn: !Ref VcfParsingTask
@@ -289,12 +284,12 @@ Resources:
                   - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ProjectName}-${Environment}-genomics-etl:*"
                 Condition:
                   ArnEquals:
-                    ecs:cluster: !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${ECSClusterName}"
+                    ecs:cluster: !GetAtt GenomicsEtlCluster.Arn
               - Effect: Allow
                 Action:
                   - ecs:TagResource
                 Resource:
-                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task/${ECSClusterName}/*"
+                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task/${GenomicsEtlCluster}/*"
                 Condition:
                   StringEquals:
                     ecs:CreateAction: RunTask
@@ -324,7 +319,7 @@ Resources:
         source: [aws.ecs]
         detail-type: ['ECS Task State - Change']
         detail:
-          clusterArn: [!Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${ECSClusterName}"]
+          clusterArn: [!GetAtt GenomicsEtlCluster.Arn]
           lastStatus: [STOPPED]
           taskDefinitionArn:
             - prefix: !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ProjectName}-${Environment}-genomics-etl:"
@@ -462,6 +457,23 @@ Resources:
           Value: !Ref Environment
         - Key: ManagedBy
           Value: CloudFormation
+
+  GenomicsEtlCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Sub "${ProjectName}-${Environment}-genomics-etl"
+      CapacityProviders:
+        - FARGATE
+      ClusterSettings:
+        - Name: containerInsights
+          Value: disabled
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
             
   # ============================================================================
   # ID Alias + Export Lambdas
@@ -577,7 +589,7 @@ Resources:
     Properties:
       ContainerDefinitions:
         - Name: !Sub "${ProjectName}-${Environment}-genomics-etl"
-          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${RegistryName}:${ImageTag}"
+          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${RegistryName}-${Environment}:${ImageTag}"
           Cpu: 0
           Essential: true
           Command:
@@ -665,3 +677,7 @@ Outputs:
   VcfParsingJobUrl:
     Description: The URL for the VCF Parsing Job Queue
     Value: !Ref VcfParsingJobQueue
+  
+  GenomicsEtlClusterName:
+    Description: The name of the ECS cluster created for Genomics ETL
+    Value: !Ref GenomicsEtlCluster

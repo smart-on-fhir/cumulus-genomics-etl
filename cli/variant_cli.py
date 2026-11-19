@@ -7,7 +7,7 @@ import warnings
 
 import cyvcf2
 
-from cli import shared
+from cli import utilities
 from iceberg_processor import local_s3_convert
 from parse_variants import parse_variant
 from shared import constants, data_types, pq_persist, rich_cli
@@ -65,12 +65,12 @@ def run_vcf_parse(
     should_download_files: bool = True,
     download_path: str | None = None,
 ):
-    vcf_id = shared.get_vcf_id(vcf_path)
-    with shared.download_dir(download_path) as input_dir:
-        vcf_tbi_path = shared.download_index_file_from_s3(
+    vcf_id = utilities.get_vcf_id(vcf_path)
+    with utilities.download_dir(download_path) as input_dir:
+        vcf_tbi_path = utilities.download_index_file_from_s3(
             vcf_path, vcf_tbi_path, input_dir, should_download_files
         )
-        vcf_path = shared.download_file_from_s3(
+        vcf_path = utilities.download_file_from_s3(
             vcf_path, input_dir, should_download_files
         )
 
@@ -125,7 +125,7 @@ def run_vcf_parse(
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run VCF parsing.")
 
-    shared.create_common_parser_args(parser)
+    utilities.create_common_parser_args(parser)
     parser.add_argument(
         "--vrs-id-col",
         required=True,
@@ -145,21 +145,21 @@ def main(argv: list[str] | None = None):
     args = parser.parse_args(argv)
     rich_cli.set_log_level(args.log_level)
 
-    config = shared.get_genomics_configuration()
+    config = utilities.get_genomics_configuration()
     if args.load_to_iceberg:
         config.validate_required_iceberg_settings()
 
     vcf_build = args.vcf_build or config.default_vcf_build
 
-    is_s3_persist_path = shared.is_file_in_s3(args.persist_path)
+    is_s3_persist_path = utilities.is_file_in_s3(args.persist_path)
     base_persist_path = (
         args.persist_path if not is_s3_persist_path else config.default_persist_path
     )
     gene_col = args.gene_col or None
     vcf_tbi_path = args.vcf_tbi_path or None
 
-    shared.validate_variant_args(parser, vcf_build, gene_col, base_persist_path)
-    persist_path = shared.get_persist_path(base_persist_path, args.vcf_path)
+    utilities.validate_variant_args(parser, vcf_build, gene_col, base_persist_path)
+    persist_path = utilities.get_persist_path(base_persist_path, args.vcf_path)
 
     rich_cli.print_panel(
         f"[bold cyan]Parsing VCF {args.vcf_path}[/bold cyan]\n"

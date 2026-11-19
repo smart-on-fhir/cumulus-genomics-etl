@@ -25,9 +25,12 @@ def test_dispatch_sets_log_level_and_forwards_command_args(monkeypatch):
     assert calls == [["--log-level", "DEBUG", "--vcf-path", "input.vcf"]]
 
 
-def test_dispatch_defaults_to_warn(monkeypatch):
-    monkeypatch.setattr("cli.header_cli.main", lambda argv: None)
+@pytest.mark.parametrize(
+    "command, target", [("headers", "cli.header_cli.main"), ("etl", "cli.etl_cli.main")]
+)
+def test_dispatch_defaults_to_warn(monkeypatch, command, target):
+    monkeypatch.setattr(target, lambda argv: None)
 
-    cli_main.main(["headers"])
+    cli_main.main([command])
 
     assert rich_cli.log_level == 1

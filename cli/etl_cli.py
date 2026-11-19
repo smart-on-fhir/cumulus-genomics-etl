@@ -1,7 +1,7 @@
 import argparse
 import logging
 
-from cli import header_cli, shared, variant_cli
+from cli import header_cli, utilities, variant_cli
 from iceberg_processor import local_s3_convert
 from shared import rich_cli
 
@@ -11,7 +11,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Run header and variant parsing and sample hydration."
     )
 
-    shared.create_common_parser_args(parser)
+    utilities.create_common_parser_args(parser)
     parser.add_argument(
         "--athena-mapping-path",
         required=True,
@@ -41,7 +41,7 @@ def main(argv: list[str] | None = None):
     args = parser.parse_args(argv)
     rich_cli.set_log_level(args.log_level)
 
-    config = shared.get_genomics_configuration()
+    config = utilities.get_genomics_configuration()
     if args.load_to_iceberg:
         config.validate_required_iceberg_settings()
 
@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None):
     athena_mapping_path = args.athena_mapping_path or config.athena_mapping_path
     mrn_mapping_path = args.mrn_mapping_path or config.mrn_mapping_path
 
-    is_s3_persist_path = shared.is_file_in_s3(args.persist_path)
+    is_s3_persist_path = utilities.is_file_in_s3(args.persist_path)
     base_persist_path = (
         args.persist_path if not is_s3_persist_path else config.default_persist_path
     )
@@ -57,11 +57,11 @@ def main(argv: list[str] | None = None):
     gene_col = args.gene_col or None
     vcf_tbi_path = args.vcf_tbi_path or None
 
-    shared.validate_header_args(
+    utilities.validate_header_args(
         parser, vcf_build, mrn_mapping_path, athena_mapping_path, base_persist_path
     )
-    shared.validate_variant_args(parser, vcf_build, gene_col, base_persist_path)
-    persist_path = shared.get_persist_path(
+    utilities.validate_variant_args(parser, vcf_build, gene_col, base_persist_path)
+    persist_path = utilities.get_persist_path(
         base_persist_path,
         args.vcf_path,
     )
@@ -81,8 +81,8 @@ def main(argv: list[str] | None = None):
         title="Header and Variant Parsing",
     )
 
-    with shared.download_dir() as download_path:
-        shared.download_input_files_from_s3(
+    with utilities.download_dir() as download_path:
+        utilities.download_input_files_from_s3(
             download_path,
             athena_mapping_path,
             mrn_mapping_path,
