@@ -51,7 +51,7 @@ def main(argv: list[str] | None = None):
 
     is_s3_persist_path = utilities.is_file_in_s3(args.persist_path)
     base_persist_path = (
-        args.persist_path if not is_s3_persist_path else config.default_persist_path
+        args.persist_path if args.persist_path and not is_s3_persist_path else config.default_persist_path
     )
 
     gene_col = args.gene_col or None
