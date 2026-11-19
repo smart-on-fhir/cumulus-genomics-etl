@@ -20,6 +20,7 @@ def convert_all_tables_to_iceberg(
     genomics_namespace: str,
     output_bucket: str,
 ) -> None:
+    iceberg_persist.Database(output_bucket, s3, "/tmp/").init_glue_catalog()
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(tables)) as executor:
         futures = [
             executor.submit(
@@ -66,6 +67,7 @@ def convert_to_iceberg(
         raise ValueError(f"Parquet directory does not exist: {parquet_dir}")
 
     db = iceberg_persist.Database(bucket, s3, "/tmp/")
+    db.init_glue_catalog()
     table_meta = data_types.from_table_name(table)
     iceberg_table = db.init_s3_iceberg_table(
         table_meta.table_name(), table_meta.schema(), table_meta.partition_spec()

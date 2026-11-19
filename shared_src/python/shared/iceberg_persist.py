@@ -116,16 +116,7 @@ class Database:
         if table_name in self.iceberg_tables:
             return self.iceberg_tables[table_name]
 
-        s3_warehouse_path = f"s3://{self.bucket}/warehouse"
-
-        if not self.catalog:
-            self.catalog = glue.GlueCatalog(
-                "s3_catalog",
-                warehouse=s3_warehouse_path,
-                **self._glue_catalog_kwargs(),
-            )
-            self.catalog.create_namespace_if_not_exists(athena_genomics_namespace)
-
+        self.init_glue_catalog()
         table_identifier = f"{athena_genomics_namespace}.{table_name}"
 
         try:
@@ -139,6 +130,19 @@ class Database:
 
         self.iceberg_tables[table_name] = iceberg_table
         return iceberg_table
+
+    def init_glue_catalog(self):
+        if self.catalog:
+            return
+
+        s3_warehouse_path = f"s3://{self.bucket}/warehouse"
+
+        self.catalog = glue.GlueCatalog(
+            "s3_catalog",
+            warehouse=s3_warehouse_path,
+            **self._glue_catalog_kwargs(),
+        )
+        self.catalog.create_namespace_if_not_exists(athena_genomics_namespace)
 
     def write_to_fs_iceberg(
         self,
