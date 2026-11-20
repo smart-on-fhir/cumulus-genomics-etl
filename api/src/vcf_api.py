@@ -52,13 +52,13 @@ def query_sample_variant(request_params: RequestParams) -> str:
             v.alleles AS alt,
             sv.genotype,
             :sample_id AS sample_id
-        FROM variant v
-        JOIN sample_variant sv
+        FROM genomics__variant v
+        JOIN genomics__sample_variant sv
             ON v.vrs_id = sv.vrs_id
-        INNER JOIN sample
-            ON contains(sv.sample_ids, CAST(sample.identifier[2].value AS integer))
+        INNER JOIN genomics__sample
+            ON contains(sv.sample_ids, CAST(genomics__sample.identifier[2].value AS integer))
         WHERE v.vrs_id = :vrs_id AND
-            sample.identifier[1].value = :sample_id
+            genomics__sample.identifier[1].value = :sample_id
         ORDER BY v.vrs_id
     """
     return athena_query.execute_athena_query(
@@ -76,7 +76,7 @@ def query_sample(request_params: RequestParams) -> str:
             note,
             subject,
             identifier
-        FROM sample s
+        FROM genomics__sample s
         WHERE s.identifier[1].value = :sample_id
     """
     return athena_query.execute_athena_query(
@@ -92,7 +92,7 @@ def query_variant(request_params: RequestParams) -> str:
             v.start,
             v.ref,
             v.alleles AS alt
-        FROM variant v
+        FROM genomics__variant v
         WHERE v.vrs_id = :vrs_id
     """
     return athena_query.execute_athena_query(
@@ -109,7 +109,7 @@ def query_vcf(request_params: RequestParams) -> str:
             vcf.date_parsed,
             vcf.build,
             vcf.sample_ids
-        FROM vcf vcf
+        FROM genomics__vcf vcf
         WHERE vcf.file_name = :vcf_id
     """
     return athena_query.execute_athena_query(
@@ -125,7 +125,7 @@ def query_annotation_info(request_params: RequestParams) -> str:
             a.number_long,
             a.val_type,
             a.description
-        FROM annotation_info a
+        FROM genomics__annotation_info a
         WHERE a.key = :annotation_key
     """
     return athena_query.execute_athena_query(
@@ -142,7 +142,7 @@ def query_annotation(request_params: RequestParams) -> str:
             a.key,
             a.val_arr_str,
             a.val_arr_num
-        FROM annotation a
+        FROM genomics__annotation a
         WHERE a.vrs_id = :vrs_id AND a.key = :annotation_key
     """
     return athena_query.execute_athena_query(

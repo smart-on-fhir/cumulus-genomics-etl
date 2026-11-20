@@ -19,7 +19,9 @@ def test_run_vcf_parse(tmpdir):
     def read_rows(table_name):
         return [
             row
-            for path in persist_path.glob(f"{table_name}_*.parquet")
+            for path in persist_path.glob(
+                f"{constants.GENOMICS_DB_PREFIX}{table_name}_*.parquet"
+            )
             for row in pq.read_table(path).to_pylist()
         ]
 

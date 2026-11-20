@@ -5,7 +5,7 @@
 , matching_filtered_samples AS (
     SELECT matching_samples.*
     FROM matching_samples
-        INNER JOIN sample_variant sv ON vcf_id = matching_samples.vcf_id
+        INNER JOIN genomics__sample_variant sv ON vcf_id = matching_samples.vcf_id
         INNER JOIN matching_variants mv ON sv.vrs_id = mv.vrs_id
     WHERE CONTAINS(sv.sample_ids, matching_samples.sample_id)
     {% if genotypes %}
@@ -15,7 +15,7 @@
 {% elif match_to_variant %}
 , matching_filtered_samples AS (
     SELECT DISTINCT UNNEST(sv.sample_ids) AS sample_id
-    FROM sample_variant sv
+    FROM genomics__sample_variant sv
         INNER JOIN matching_variants mv ON sv.vrs_id = mv.vrs_id
     {% if genotypes %}
     WHERE CONTAINS(:genotypes, sv.genotype)
@@ -27,10 +27,10 @@
 {% if query_type == 'count' %}
 SELECT count(*) as count
 {% else %}
-SELECT sample.*
+SELECT genomics__sample.*
 {% endif %}
-FROM sample
-    INNER JOIN matching_filtered_samples mfs ON mfs.sample_id = CAST(sample.identifier[2].value AS INT)
+FROM genomics__sample
+    INNER JOIN matching_filtered_samples mfs ON mfs.sample_id = CAST(genomics__sample.identifier[2].value AS INT)
 {% if query_type != 'count' %}
 OFFSET :offset
 LIMIT :limit
