@@ -40,7 +40,7 @@ def test_get_genomics_configuration_reads_env(monkeypatch):
 def test_get_genomics_configuration_raises_with_bad_var(monkeypatch):
     monkeypatch.setattr(utilities.os, "environ", {"ATHENA_OUTPUT_BUCKET": 123})
 
-    with pytest.raises(SystemExit) as exc:
+    with pytest.raises(SystemExit):
         utilities.get_genomics_configuration()
 
 
