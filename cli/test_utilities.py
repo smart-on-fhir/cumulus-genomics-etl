@@ -79,7 +79,7 @@ def test_get_file_name(file_path, expected_file_name):
         ("local_output", "sample.vcf", "local_output/sample"),
     ],
 )
-def test_get_file_name(persist_path, vcf_path, expected_persist_path):
+def test_get_persist_path(persist_path, vcf_path, expected_persist_path):
     actual_persist_path = utilities.get_persist_path(persist_path, vcf_path)
 
     assert actual_persist_path == expected_persist_path
