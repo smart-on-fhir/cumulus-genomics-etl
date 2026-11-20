@@ -8,6 +8,7 @@ dependencies = [
     "awswrangler[athena]>=3.17.1",
     "biocommons-seqrepo>=0.6.11",
     "boto3~=1.42.53",
+    "cumulus-fhir-support>=1.12.4",
     "cyvcf2~=0.32.1",
     "duckdb~=1.4.4",
     "ga4gh-vrs>=2.3.3",
