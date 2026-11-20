@@ -219,6 +219,7 @@ def create_common_parser_args(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--vcf-tbi-path",
+        type=lambda value: value or None,
         help="Optional path to the VCF index (.tbi). Defaults to matching the VCF path.",
     )
     parser.add_argument(

@@ -134,6 +134,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--gene-col",
+        type=lambda value: value or None,
         help="Optional gene column name.",
     )
 
@@ -156,10 +157,8 @@ def main(argv: list[str] | None = None):
     base_persist_path = (
         args.persist_path if not is_s3_persist_path else config.default_persist_path
     )
-    gene_col = args.gene_col or None
-    vcf_tbi_path = args.vcf_tbi_path or None
 
-    utilities.validate_variant_args(parser, vcf_build, gene_col, base_persist_path)
+    utilities.validate_variant_args(parser, vcf_build, args.gene_col, base_persist_path)
     persist_path = utilities.get_persist_path(base_persist_path, args.vcf_path)
 
     rich_cli.print_panel(
@@ -175,8 +174,8 @@ def main(argv: list[str] | None = None):
         vcf_path=args.vcf_path,
         persist_path=persist_path,
         vrs_id_col=args.vrs_id_col,
-        gene_col=gene_col,
-        vcf_tbi_path=vcf_tbi_path,
+        gene_col=args.gene_col,
+        vcf_tbi_path=args.vcf_tbi_path,
     )
 
     if args.load_to_iceberg:

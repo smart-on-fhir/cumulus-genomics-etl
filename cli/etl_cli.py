@@ -31,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--gene-col",
+        type=lambda value: value or None,
         help="Optional gene column name.",
     )
 
@@ -58,13 +59,10 @@ def main(argv: list[str] | None = None):
         else config.default_persist_path
     )
 
-    gene_col = args.gene_col or None
-    vcf_tbi_path = args.vcf_tbi_path or None
-
     utilities.validate_header_args(
         parser, vcf_build, mrn_mapping_path, athena_mapping_path, base_persist_path
     )
-    utilities.validate_variant_args(parser, vcf_build, gene_col, base_persist_path)
+    utilities.validate_variant_args(parser, vcf_build, args.gene_col, base_persist_path)
     persist_path = utilities.get_persist_path(
         base_persist_path,
         args.vcf_path,
@@ -73,14 +71,14 @@ def main(argv: list[str] | None = None):
     rich_cli.print_panel(
         (
             f"VCF path: {args.vcf_path}\n"
-            f"TBI path: {vcf_tbi_path}\n"
+            f"TBI path: {args.vcf_tbi_path}\n"
             f"Output path: {persist_path}\n"
             f"VCF build: {vcf_build}\n"
             f"Athena mapping path: {athena_mapping_path}\n"
             f"MRN mapping path: {mrn_mapping_path}\n"
             f"[bold cyan]Parsing VCF headers and variants {args.vcf_path}[/bold cyan]\n"
             f"VRS ID column: {args.vrs_id_col}\n"
-            f"Gene column: {gene_col}\n"
+            f"Gene column: {args.gene_col}\n"
         ),
         title="Header and Variant Parsing",
     )
@@ -92,7 +90,7 @@ def main(argv: list[str] | None = None):
             mrn_mapping_path,
             config.mapping_bucket,
             args.vcf_path,
-            vcf_tbi_path,
+            args.vcf_tbi_path,
         )
 
         header_cli.run(
@@ -102,7 +100,7 @@ def main(argv: list[str] | None = None):
             athena_mapping_path=athena_mapping_path,
             mrn_mapping_path=mrn_mapping_path,
             mapping_bucket=config.mapping_bucket,
-            vcf_tbi_path=vcf_tbi_path,
+            vcf_tbi_path=args.vcf_tbi_path,
             should_download_files=False,
             download_path=download_path,
         )
@@ -111,8 +109,8 @@ def main(argv: list[str] | None = None):
             vcf_path=args.vcf_path,
             persist_path=persist_path,
             vrs_id_col=args.vrs_id_col,
-            gene_col=gene_col,
-            vcf_tbi_path=vcf_tbi_path,
+            gene_col=args.gene_col,
+            vcf_tbi_path=args.vcf_tbi_path,
             should_download_files=False,
             download_path=download_path,
         )

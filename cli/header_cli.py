@@ -144,7 +144,6 @@ def main(argv: list[str] | None = None):
     base_persist_path = (
         args.persist_path if not is_s3_persist_path else config.default_persist_path
     )
-    vcf_tbi_path = args.vcf_tbi_path or None
 
     utilities.validate_header_args(
         parser, vcf_build, mrn_mapping_path, athena_mapping_path, base_persist_path
@@ -168,7 +167,7 @@ MRN mapping path: {args.mrn_mapping_path}""",
         mapping_bucket=config.mapping_bucket,
         athena_mapping_path=athena_mapping_path,
         mrn_mapping_path=mrn_mapping_path,
-        vcf_tbi_path=vcf_tbi_path,
+        vcf_tbi_path=args.vcf_tbi_path,
     )
 
     if args.load_to_iceberg:
