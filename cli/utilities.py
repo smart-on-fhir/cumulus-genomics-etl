@@ -7,12 +7,10 @@ import sys
 import tempfile
 import urllib.parse
 
-import boto3
+import cumulus_fhir_support as cfs
 import pydantic
 
 from shared import rich_cli
-
-s3_client = boto3.client("s3")
 
 
 class GenomicsConfiguration(pydantic.BaseModel):
@@ -116,41 +114,6 @@ def get_persist_path(persist_path: str, vcf_path: str):
     return persist_path
 
 
-def is_file_in_s3(file_path: str | None) -> bool:
-    """
-    Determine if a file is in S3. Exit early if a url not in S3 was specified.
-
-    Args:
-        file_path: the file path to analyze
-
-    Returns:
-        True if the file is in S3.
-    """
-    parsed_url = urllib.parse.urlparse(file_path)
-    if not parsed_url.scheme:
-        return False
-    elif parsed_url.scheme != "s3":
-        sys.exit(
-            f"Expected a local folder or S3, but '{file_path}' looks like an unsupported URL."
-        )
-    else:
-        return True
-
-
-def get_bucket_and_key_from_filepath(file_path: str | None) -> tuple[str, str]:
-    """
-    Parse an S3 URL for the bucket and key.
-
-    Args:
-        file_path: the path to parse.
-
-    Returns:
-        A tuple: [bucket, key]
-    """
-    parsed_url = urllib.parse.urlparse(file_path)
-    return parsed_url.netloc, parsed_url.path.lstrip("/")
-
-
 def get_vcf_id(vcf_path: str) -> str:
     """
     Get the ID a VCF is stored under in every table.
@@ -161,9 +124,8 @@ def get_vcf_id(vcf_path: str) -> str:
     Returns:
         The S3 key for a VCF in S3, otherwise the path as given.
     """
-    if is_file_in_s3(vcf_path):
-        _, key = get_bucket_and_key_from_filepath(vcf_path)
-        return key
+    if not cfs.FsPath(vcf_path).is_local:
+        return urllib.parse.urlparse(vcf_path).path.lstrip("/")
     return vcf_path
 
 
@@ -178,11 +140,9 @@ def get_local_path(file_path: str, persist_path: str) -> str:
     Returns:
         A str of the calculated local path.
     """
-    if not file_path or not is_file_in_s3(file_path):
+    if not file_path or cfs.FsPath(file_path).is_local:
         return file_path
-
-    _, key = get_bucket_and_key_from_filepath(file_path)
-    return str(pathlib.Path(persist_path) / pathlib.Path(key).name)
+    return os.path.join(persist_path, cfs.FsPath(file_path).name)
 
 
 def download_index_file_from_s3(
@@ -191,30 +151,29 @@ def download_index_file_from_s3(
     download_path: str,
     should_download_file: bool = True,
 ) -> str | None:
-    if vcf_tbi_path is not None or not is_file_in_s3(vcf_path):
-        return download_file_from_s3(vcf_tbi_path, download_path, should_download_file)
-
-    tbi_path = f"{vcf_path}.tbi"
-    if not should_download_file:
-        local_tbi_path = get_local_path(tbi_path, download_path)
-        return local_tbi_path if pathlib.Path(local_tbi_path).is_file() else None
-
-    try:
-        return download_file_from_s3(tbi_path, download_path)
-    except Exception:
-        return None
+    if vcf_tbi_path is None:
+        vcf_tbi_path = f"{vcf_path}.tbi"
+        if not cfs.FsPath(vcf_tbi_path).exists():
+            return None
+    return download_file_from_s3(vcf_tbi_path, download_path, should_download_file)
 
 
 def download_file_from_s3(
     file_path: str, download_path: str, should_download_file: bool = True
 ) -> str:
-    if is_file_in_s3(file_path):
-        bucket, key = get_bucket_and_key_from_filepath(file_path)
-        local_file_path = get_local_path(file_path, download_path)
-        if should_download_file:
-            s3_client.download_file(bucket, key, local_file_path)
-        return str(local_file_path)
-    return file_path
+    source = cfs.FsPath(file_path)
+    if source.is_local:
+        return file_path
+    local_file_path = get_local_path(file_path, download_path)
+    if should_download_file:
+        source.copy(cfs.FsPath(local_file_path))
+    return local_file_path
+
+
+def create_mapping_url(path: str, mapping_bucket: str | None) -> str:
+    if mapping_bucket and cfs.FsPath(path).is_local:
+        return f"s3://{mapping_bucket}/{path}"
+    return path
 
 
 def download_input_files_from_s3(
@@ -233,26 +192,16 @@ def download_input_files_from_s3(
         vcf_path, vcf_tbi_path, download_path, should_download_files
     )
 
-    if mapping_bucket and not is_file_in_s3(athena_mapping_path):
-        athena_mapping_path = download_file_from_s3(
-            f"s3://{mapping_bucket}/{athena_mapping_path}",
-            download_path,
-            should_download_files,
-        )
-    else:
-        athena_mapping_path = download_file_from_s3(
-            athena_mapping_path, download_path, should_download_files
-        )
-    if mapping_bucket and not is_file_in_s3(mrn_mapping_path):
-        mrn_mapping_path = download_file_from_s3(
-            f"s3://{mapping_bucket}/{mrn_mapping_path}",
-            download_path,
-            should_download_files,
-        )
-    else:
-        mrn_mapping_path = download_file_from_s3(
-            mrn_mapping_path, download_path, should_download_files
-        )
+    athena_mapping_path = download_file_from_s3(
+        create_mapping_url(athena_mapping_path, mapping_bucket),
+        download_path,
+        should_download_files,
+    )
+    mrn_mapping_path = download_file_from_s3(
+        create_mapping_url(mrn_mapping_path, mapping_bucket),
+        download_path,
+        should_download_files,
+    )
     return athena_mapping_path, mrn_mapping_path, local_vcf_path, vcf_tbi_path
 
 

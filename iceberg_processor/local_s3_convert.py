@@ -1,8 +1,8 @@
 import concurrent.futures
-import pathlib
 import re
 
 import boto3
+import cumulus_fhir_support as cfs
 import pyarrow.parquet as pq
 
 from shared import data_types, iceberg_persist, rich_cli
@@ -39,7 +39,7 @@ def convert_all_tables_to_iceberg(
 
 
 def add_to_iceberg(
-    parquet_path: str,
+    parquet_path: cfs.FsPath,
     iceberg_table,
     athena_genomics_warehouse: str,
     athena_genomics_namespace: str,
@@ -48,7 +48,8 @@ def add_to_iceberg(
         f"Processing object {parquet_path} for warehouse={athena_genomics_warehouse}, namespace={athena_genomics_namespace}"
     )
     with iceberg_table.transaction() as transaction:
-        arrow_table = pq.read_table(pathlib.Path(parquet_path))
+        with parquet_path.open("rb", compression=None) as f:
+            arrow_table = pq.read_table(f)
         transaction.append(arrow_table)
         rich_cli.info(
             f"Processed {arrow_table.num_rows} from file {parquet_path} to table {iceberg_table.name()}"
@@ -62,8 +63,8 @@ def convert_to_iceberg(
     athena_genomics_namespace: str,
     bucket,
 ):
-    parquet_dir = pathlib.Path(parquet_path)
-    if not parquet_dir.exists() or not parquet_dir.is_dir():
+    parquet_dir = cfs.FsPath(parquet_path)
+    if not parquet_dir.is_dir():
         raise ValueError(f"Parquet directory does not exist: {parquet_dir}")
 
     db = iceberg_persist.Database(bucket, s3, "/tmp/")
@@ -80,16 +81,16 @@ def convert_to_iceberg(
     )
 
     print(f"Appending to table {table} from {parquet_dir}")
-    for parquet_file in sorted(parquet_dir.iterdir()):
-        if parquet_file.is_file() and re.fullmatch(uuid_pattern, parquet_file.name):
+    for parquet_file in sorted(parquet_dir.ls(include_dirs=False)):
+        if re.fullmatch(uuid_pattern, parquet_file.name):
             try:
                 add_to_iceberg(
-                    str(parquet_file),
+                    parquet_file,
                     iceberg_table,
                     athena_genomics_warehouse,
                     athena_genomics_namespace,
                 )
-                parquet_file.unlink()
+                parquet_file.rm()
                 print(f"Deleted {parquet_file}")
             except Exception as exc:
                 print(f"Failed to process {parquet_file}: {exc}")

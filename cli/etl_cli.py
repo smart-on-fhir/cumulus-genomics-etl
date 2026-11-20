@@ -1,6 +1,8 @@
 import argparse
 import logging
 
+import cumulus_fhir_support as cfs
+
 from cli import header_cli, utilities, variant_cli
 from iceberg_processor import local_s3_convert
 from shared import rich_cli
@@ -49,7 +51,7 @@ def main(argv: list[str] | None = None):
     athena_mapping_path = args.athena_mapping_path or config.athena_mapping_path
     mrn_mapping_path = args.mrn_mapping_path or config.mrn_mapping_path
 
-    is_s3_persist_path = utilities.is_file_in_s3(args.persist_path)
+    is_s3_persist_path = not cfs.FsPath(args.persist_path).is_local
     base_persist_path = (
         args.persist_path
         if args.persist_path and not is_s3_persist_path

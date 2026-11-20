@@ -85,31 +85,6 @@ def test_get_persist_path(persist_path, vcf_path, expected_persist_path):
     assert actual_persist_path == expected_persist_path
 
 
-def test_is_file_in_s3_raises_on_non_s3_url():
-    with pytest.raises(SystemExit):
-        utilities.is_file_in_s3("http://example.com")
-
-
-@pytest.mark.parametrize(
-    "input_path, expected_result",
-    [
-        ("/tmp/genomics-etl", False),
-        ("s3://tmp/genomics-etl/", True),
-    ],
-)
-def test_is_file_in_s3_returns_successful(input_path, expected_result):
-    actual_result = utilities.is_file_in_s3(input_path)
-    assert actual_result == expected_result
-
-
-def test_get_bucket_and_key_from_filepath():
-    filepath = "s3://test_bucket/foo/test.txt"
-    bucket, key = utilities.get_bucket_and_key_from_filepath(filepath)
-
-    assert bucket == "test_bucket"
-    assert key == "foo/test.txt"
-
-
 @pytest.mark.parametrize(
     "input_path, expected_result",
     [

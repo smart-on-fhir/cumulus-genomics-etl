@@ -5,7 +5,6 @@ import os
 import time
 from urllib import parse
 
-import boto3
 import cyvcf2
 
 from parse_variants import parse_annotation
@@ -17,7 +16,6 @@ from shared import (
     rich_cli,
 )
 
-s3 = boto3.client("s3")
 logger = logging.getLogger()
 logger.setLevel("INFO")
 

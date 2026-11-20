@@ -5,6 +5,7 @@ import os
 import pathlib
 import warnings
 
+import cumulus_fhir_support as cfs
 import cyvcf2
 
 from cli import utilities
@@ -151,7 +152,7 @@ def main(argv: list[str] | None = None):
 
     vcf_build = args.vcf_build or config.default_vcf_build
 
-    is_s3_persist_path = utilities.is_file_in_s3(args.persist_path)
+    is_s3_persist_path = not cfs.FsPath(args.persist_path).is_local
     base_persist_path = (
         args.persist_path if not is_s3_persist_path else config.default_persist_path
     )
