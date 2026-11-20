@@ -226,10 +226,12 @@ def download_input_files_from_s3(
     vcf_tbi_path: str,
     should_download_files: bool = True,
 ):
+    local_vcf_path = download_file_from_s3(
+        vcf_path, download_path, should_download_files
+    )
     vcf_tbi_path = download_index_file_from_s3(
         vcf_path, vcf_tbi_path, download_path, should_download_files
     )
-    vcf_path = download_file_from_s3(vcf_path, download_path, should_download_files)
 
     if mapping_bucket and not is_file_in_s3(athena_mapping_path):
         athena_mapping_path = download_file_from_s3(
@@ -251,7 +253,7 @@ def download_input_files_from_s3(
         mrn_mapping_path = download_file_from_s3(
             mrn_mapping_path, download_path, should_download_files
         )
-    return athena_mapping_path, mrn_mapping_path, vcf_path, vcf_tbi_path
+    return athena_mapping_path, mrn_mapping_path, local_vcf_path, vcf_tbi_path
 
 
 def create_common_parser_args(parser: argparse.ArgumentParser) -> None:

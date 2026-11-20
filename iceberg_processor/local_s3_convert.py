@@ -21,7 +21,7 @@ def convert_all_tables_to_iceberg(
     output_bucket: str,
 ) -> None:
     iceberg_persist.Database(output_bucket, s3, "/tmp/").init_glue_catalog()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=len(tables)) as executor:
+    with concurrent.futures.ProcessPoolExecutor(max_workers=len(tables)) as executor:
         futures = [
             executor.submit(
                 convert_to_iceberg,

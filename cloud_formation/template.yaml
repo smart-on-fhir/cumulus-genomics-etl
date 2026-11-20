@@ -615,7 +615,7 @@ Resources:
             - Name: MRN_MAPPING_CSV_PATH
               Value: mrn_to_sample_id.csv
             - Name: CHUNK_SIZE_ROWS
-              Value: '1500'
+              Value: '15000'
             - Name: DEFAULT_VCF_BUILD
               Value: !Ref DefaultVcfBuild
             - Name: DEFAULT_PERSIST_PATH
