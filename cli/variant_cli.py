@@ -53,7 +53,7 @@ def calculate_chromosome_counts(
                 counts[variant.CHROM] = counts.get(variant.CHROM, 0) + 1
     finally:
         vcf.close()
-    rich_cli.rich_table(counts, width=5, title="Chromosome Counts")
+    rich_cli.rich_table(counts, width=5, title="Variant Counts by Chromosome")
     return counts
 
 

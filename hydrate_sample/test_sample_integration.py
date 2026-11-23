@@ -45,7 +45,7 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch, tmp_path):
     )
 
     actual_rows = pq.read_table(
-        tmp_path / f"{constants.GENOMICS_DB_PREFIX}sample_test-uuid.parquet"
+        tmp_path / f"{constants.GENOMICS_DB_PREFIX}sample"
     ).to_pylist()
     assert actual_rows == [
         {
