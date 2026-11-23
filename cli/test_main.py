@@ -26,7 +26,8 @@ def test_dispatch_sets_log_level_and_forwards_command_args(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "command, target", [("headers", "cli.header_cli.main"), ("etl", "cli.etl_cli.main")]
+    "command, target",
+    [("headers", "cli.header_cli.main"), ("combined", "cli.combined_cli.main")],
 )
 def test_dispatch_defaults_to_warn(monkeypatch, command, target):
     monkeypatch.setattr(target, lambda argv: None)

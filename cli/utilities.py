@@ -18,10 +18,6 @@ class GenomicsConfiguration(pydantic.BaseModel):
     warehouse: str | None = pydantic.Field(None, alias="ATHENA_GENOMICS_WAREHOUSE")
     namespace: str | None = pydantic.Field(None, alias="ATHENA_GENOMICS_NAMESPACE")
     mapping_bucket: str | None = pydantic.Field(None, alias="MAPPING_BUCKET")
-    athena_mapping_path: str | None = pydantic.Field(
-        None, alias="ATHENA_MAPPING_CSV_PATH"
-    )
-    mrn_mapping_path: str | None = pydantic.Field(None, alias="MRN_MAPPING_CSV_PATH")
     default_vcf_build: str | None = pydantic.Field(None, alias="DEFAULT_VCF_BUILD")
     default_persist_path: str | None = pydantic.Field(
         None, alias="DEFAULT_PERSIST_PATH"
@@ -50,12 +46,12 @@ def validate_header_args(
 ):
     error_msg = ""
     if not athena_mapping_path:
-        error_msg += "--athena-mapping-path is required and there was no env (ATHENA_MAPPING_CSV_PATH) set."
+        error_msg += "--athena-mapping-path is required.\n"
     if not mrn_mapping_path:
-        error_msg += "--mrn-mapping-path is required and there was no env (MRN_MAPPING_CSV_PATH) set."
+        error_msg += "--mrn-mapping-path is required.\n"
     if not vcf_build:
         error_msg += (
-            "--vcf-build is required and there was no env (DEFAULT_VCF_BUILD) set."
+            "--vcf-build is required and there was no env (DEFAULT_VCF_BUILD) set.\n"
         )
     if not persist_path:
         error_msg += "--persist-path is required and there was no env (DEFAULT_PERSIST_PATH) set."

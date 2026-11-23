@@ -240,7 +240,7 @@ Resources:
           Overrides:
             ContainerOverrides:
               - Name: !Sub '${ProjectName}-${Environment}'
-                Command: ["etl", 
+                Command: ["combined", 
                           "--athena-mapping-path", "$.body.athena_mapping_path",
                           "--mrn-mapping-path", "$.body.mrn_mapping_path",
                           "--persist-path", "$.body.persist_path",
@@ -610,10 +610,6 @@ Resources:
               Value: !Sub "${AthenaGenomicsNamespace}_${Environment}"
             - Name: MAPPING_BUCKET
               Value: !Ref SampleMappingBucket
-            - Name: ATHENA_MAPPING_CSV_PATH
-              Value: mrn_to_anon_id.csv.gz
-            - Name: MRN_MAPPING_CSV_PATH
-              Value: mrn_to_sample_id.csv
             - Name: CHUNK_SIZE_ROWS
               Value: '15000'
             - Name: DEFAULT_VCF_BUILD

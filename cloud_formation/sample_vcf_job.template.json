@@ -6,5 +6,5 @@
     "athena_mapping_path": "mrn_to_anon_id.csv.gz",
     "mrn_mapping_path": "mrn_to_sample_id.csv",
     "vrs_id_column": "VRS_Allele_IDs",
-    "gene_column": ""
+    "gene_column": "GENE_COLUMN"
 }

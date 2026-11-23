@@ -49,8 +49,6 @@ def main(argv: list[str] | None = None):
         config.validate_required_iceberg_settings()
 
     vcf_build = args.vcf_build or config.default_vcf_build
-    athena_mapping_path = args.athena_mapping_path or config.athena_mapping_path
-    mrn_mapping_path = args.mrn_mapping_path or config.mrn_mapping_path
 
     is_s3_persist_path = not cfs.FsPath(args.persist_path).is_local
     base_persist_path = (
@@ -60,7 +58,11 @@ def main(argv: list[str] | None = None):
     )
 
     utilities.validate_header_args(
-        parser, vcf_build, mrn_mapping_path, athena_mapping_path, base_persist_path
+        parser,
+        vcf_build,
+        args.mrn_mapping_path,
+        args.athena_mapping_path,
+        base_persist_path,
     )
     utilities.validate_variant_args(parser, vcf_build, args.gene_col, base_persist_path)
     persist_path = utilities.get_persist_path(
@@ -74,8 +76,8 @@ def main(argv: list[str] | None = None):
             f"TBI path: {args.vcf_tbi_path}\n"
             f"Output path: {persist_path}\n"
             f"VCF build: {vcf_build}\n"
-            f"Athena mapping path: {athena_mapping_path}\n"
-            f"MRN mapping path: {mrn_mapping_path}\n"
+            f"Athena mapping path: {args.athena_mapping_path}\n"
+            f"MRN mapping path: {args.mrn_mapping_path}\n"
             f"[bold cyan]Parsing VCF headers and variants {args.vcf_path}[/bold cyan]\n"
             f"VRS ID column: {args.vrs_id_col}\n"
             f"Gene column: {args.gene_col}\n"
@@ -86,8 +88,8 @@ def main(argv: list[str] | None = None):
     with utilities.download_dir() as download_path:
         utilities.download_input_files_from_s3(
             download_path,
-            athena_mapping_path,
-            mrn_mapping_path,
+            args.athena_mapping_path,
+            args.mrn_mapping_path,
             config.mapping_bucket,
             args.vcf_path,
             args.vcf_tbi_path,
@@ -97,8 +99,8 @@ def main(argv: list[str] | None = None):
             vcf_path=args.vcf_path,
             persist_path=base_persist_path,
             vcf_build=vcf_build,
-            athena_mapping_path=athena_mapping_path,
-            mrn_mapping_path=mrn_mapping_path,
+            athena_mapping_path=args.athena_mapping_path,
+            mrn_mapping_path=args.mrn_mapping_path,
             mapping_bucket=config.mapping_bucket,
             vcf_tbi_path=args.vcf_tbi_path,
             should_download_files=False,

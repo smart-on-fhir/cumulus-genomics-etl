@@ -137,8 +137,6 @@ def main(argv: list[str] | None = None):
         config.validate_required_iceberg_settings()
 
     vcf_build = args.vcf_build or config.default_vcf_build
-    athena_mapping_path = args.athena_mapping_path or config.athena_mapping_path
-    mrn_mapping_path = args.mrn_mapping_path or config.mrn_mapping_path
 
     is_s3_persist_path = not cfs.FsPath(args.persist_path).is_local
     base_persist_path = (
@@ -146,7 +144,11 @@ def main(argv: list[str] | None = None):
     )
 
     utilities.validate_header_args(
-        parser, vcf_build, mrn_mapping_path, athena_mapping_path, base_persist_path
+        parser,
+        vcf_build,
+        args.mrn_mapping_path,
+        args.athena_mapping_path,
+        base_persist_path,
     )
     persist_path = utilities.get_persist_path(base_persist_path, args.vcf_path)
 
@@ -165,8 +167,8 @@ MRN mapping path: {args.mrn_mapping_path}""",
         persist_path=base_persist_path,
         vcf_build=vcf_build,
         mapping_bucket=config.mapping_bucket,
-        athena_mapping_path=athena_mapping_path,
-        mrn_mapping_path=mrn_mapping_path,
+        athena_mapping_path=args.athena_mapping_path,
+        mrn_mapping_path=args.mrn_mapping_path,
         vcf_tbi_path=args.vcf_tbi_path,
     )
 

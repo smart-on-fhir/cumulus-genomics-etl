@@ -9,8 +9,6 @@ GENOMICS_ENV = {
     "ATHENA_GENOMICS_WAREHOUSE": "s3://output-bucket/warehouse",
     "ATHENA_GENOMICS_NAMESPACE": "default",
     "MAPPING_BUCKET": "mapping-bucket",
-    "ATHENA_MAPPING_CSV_PATH": "mrn_to_anon_id.csv.gz",
-    "MRN_MAPPING_CSV_PATH": "mrn_to_sample_id.csv",
     "DEFAULT_VCF_BUILD": "GRCh38",
     "DEFAULT_PERSIST_PATH": "/tmp/genomics-etl",
 }
@@ -31,8 +29,6 @@ def test_get_genomics_configuration_reads_env(monkeypatch):
     assert config.warehouse == "s3://output-bucket/warehouse"
     assert config.namespace == "default"
     assert config.mapping_bucket == "mapping-bucket"
-    assert config.athena_mapping_path == "mrn_to_anon_id.csv.gz"
-    assert config.mrn_mapping_path == "mrn_to_sample_id.csv"
     assert config.default_vcf_build == "GRCh38"
     assert config.default_persist_path == "/tmp/genomics-etl"
 
@@ -50,8 +46,6 @@ def test_get_genomics_configuration_defaults_none():
     assert not config.warehouse
     assert not config.namespace
     assert not config.mapping_bucket
-    assert not config.athena_mapping_path
-    assert not config.mrn_mapping_path
     assert not config.default_vcf_build
     assert not config.default_persist_path
 

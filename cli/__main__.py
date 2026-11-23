@@ -2,7 +2,7 @@
 
 import argparse
 
-from cli import etl_cli, header_cli, variant_cli
+from cli import combined_cli, header_cli, variant_cli
 from shared import rich_cli
 
 
@@ -10,9 +10,9 @@ def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description="Run local genomics ETL.")
     commands = parser.add_subparsers(dest="command", required=True)
     etl = commands.add_parser(
-        "etl",
+        "combined",
         add_help=False,
-        help="Parse headers, hydrate samples, and parse variants.",
+        help="Parse headers, hydrate samples, parse variants, and upload to Athena.",
     )
     headers = commands.add_parser(
         "headers", add_help=False, help="Parse headers and hydrate samples."
@@ -34,8 +34,8 @@ def main(argv: list[str] | None = None):
             return header_cli.main(command_args)
         case "variants":
             return variant_cli.main(command_args)
-        case "etl":
-            return etl_cli.main(command_args)
+        case "combined":
+            return combined_cli.main(command_args)
         case _:
             rich_cli.error(f"Unknown command: {args.command}")
 
