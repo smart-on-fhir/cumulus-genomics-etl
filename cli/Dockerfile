@@ -1,12 +1,18 @@
-FROM python:3.14-slim
+FROM ghcr.io/astral-sh/uv:0.13.9-python3.14-trixie-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends gcc \
+    && rm -rf /var/lib/apt/lists/*
+
 
 RUN apt-get update && apt-get install -y --no-install-recommends gcc \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-COPY cli/requirements.txt ./cli/requirements.txt
-RUN python -m pip install --no-cache-dir -r cli/requirements.txt
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PATH="/app/.venv/bin:$PATH"
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
 
 COPY shared_src/python/shared/*.py ./shared/
 COPY parse_headers/*.py ./parse_headers/
