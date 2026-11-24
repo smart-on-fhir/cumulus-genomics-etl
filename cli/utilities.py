@@ -1,4 +1,3 @@
-import argparse
 import contextlib
 import os
 import pathlib
