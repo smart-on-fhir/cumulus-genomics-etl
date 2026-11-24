@@ -142,6 +142,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="WARN",
         help="Rich CLI log level (default: WARN).",
     )
+    parser.add_argument(
+        "--load-to-iceberg",
+        action="store_true",
+        help="Include to load parsed results to Iceberg tables",
+    )
 
     return parser
 
