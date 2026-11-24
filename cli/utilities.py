@@ -199,33 +199,3 @@ def download_input_files_from_s3(
         should_download_files,
     )
     return athena_mapping_path, mrn_mapping_path, local_vcf_path, vcf_tbi_path
-
-
-def create_common_parser_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--vcf-path", required=True, help="Path to the VCF file.")
-    parser.add_argument(
-        "--persist-path",
-        required=True,
-        help="Directory where parquet files will be written.",
-    )
-    parser.add_argument(
-        "--vcf-build",
-        required=True,
-        help="Reference build for the input VCF (for example GRCh38).",
-    )
-    parser.add_argument(
-        "--vcf-tbi-path",
-        type=lambda value: value or None,
-        help="Optional path to the VCF index (.tbi). Defaults to matching the VCF path.",
-    )
-    parser.add_argument(
-        "--log-level",
-        choices=rich_cli.LOG_LEVELS,
-        default="WARN",
-        help="Rich CLI log level (default: WARN).",
-    )
-    parser.add_argument(
-        "--load-to-iceberg",
-        action="store_true",
-        help="Include to load parsed results to Iceberg tables",
-    )

@@ -9,33 +9,14 @@ from shared import rich_cli
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Run header and variant parsing and sample hydration."
+    return argparse.ArgumentParser(
+        description="Run header and variant parsing and sample hydration.",
+        parents=[
+            header_cli.build_parser(),
+            variant_cli.build_parser(),
+        ],
+        conflict_handler="resolve",
     )
-
-    utilities.create_common_parser_args(parser)
-    parser.add_argument(
-        "--athena-mapping-path",
-        required=True,
-        help="Path to the Athena mapping CSV/TSV.",
-    )
-    parser.add_argument(
-        "--mrn-mapping-path",
-        required=True,
-        help="Path to the MRN mapping CSV/TSV.",
-    )
-    parser.add_argument(
-        "--vrs-id-col",
-        required=True,
-        help="VRS ID column name.",
-    )
-    parser.add_argument(
-        "--gene-col",
-        type=lambda value: value or None,
-        help="Optional gene column name.",
-    )
-
-    return parser
 
 
 def main(argv: list[str] | None = None):

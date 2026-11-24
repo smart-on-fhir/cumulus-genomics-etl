@@ -126,16 +126,40 @@ def run_vcf_parse(
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run VCF parsing.")
 
-    utilities.create_common_parser_args(parser)
+    parser.add_argument(
+        "--vcf-path",
+        required=True,
+        help="Path to the VCF file.",
+    )
+    parser.add_argument(
+        "--persist-path",
+        required=True,
+        help="Persist destination path.",
+    )
     parser.add_argument(
         "--vrs-id-col",
         required=True,
         help="VRS ID column name.",
     )
     parser.add_argument(
+        "--vcf-build",
+        required=True,
+        help="VCF build, case sensitive. Ex: GRCh38 ",
+    )
+    parser.add_argument(
         "--gene-col",
         type=lambda value: value or None,
         help="Optional gene column name.",
+    )
+    parser.add_argument(
+        "--vcf-tbi-path",
+        help="Optional VCF index path.",
+    )
+    parser.add_argument(
+        "--log-level",
+        choices=rich_cli.LOG_LEVELS,
+        default="WARN",
+        help="Rich CLI log level (default: WARN).",
     )
 
     return parser

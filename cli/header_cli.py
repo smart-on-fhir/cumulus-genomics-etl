@@ -111,7 +111,17 @@ def build_parser() -> argparse.ArgumentParser:
         description="Run header parsing and sample hydration."
     )
 
-    utilities.create_common_parser_args(parser)
+    parser.add_argument("--vcf-path", required=True, help="Path to the VCF file.")
+    parser.add_argument(
+        "--persist-path",
+        required=True,
+        help="Directory where parquet files will be written.",
+    )
+    parser.add_argument(
+        "--vcf-build",
+        required=True,
+        help="Reference build for the input VCF (for example GRCh38).",
+    )
     parser.add_argument(
         "--athena-mapping-path",
         required=True,
@@ -121,6 +131,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--mrn-mapping-path",
         required=True,
         help="Path to the MRN mapping CSV/TSV.",
+    )
+    parser.add_argument(
+        "--vcf-tbi-path",
+        help="Optional path to the VCF index (.tbi). Defaults to matching the VCF path.",
+    )
+    parser.add_argument(
+        "--log-level",
+        choices=rich_cli.LOG_LEVELS,
+        default="WARN",
+        help="Rich CLI log level (default: WARN).",
     )
 
     return parser

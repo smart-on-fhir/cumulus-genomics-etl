@@ -102,18 +102,3 @@ def test_get_vcf_id(input_path, expected_result):
 def test_get_local_path(file_path, persist_path, expected_result):
     actual_result = utilities.get_local_path(file_path, persist_path)
     assert actual_result == expected_result
-
-
-def test_create_common_parser_args():
-    parser = argparse.ArgumentParser(description="Test parser")
-    utilities.create_common_parser_args(parser)
-
-    destinations = {action.dest for action in parser._actions} - {"help"}
-    assert destinations == {
-        "vcf_path",
-        "persist_path",
-        "vcf_build",
-        "vcf_tbi_path",
-        "log_level",
-        "load_to_iceberg",
-    }
