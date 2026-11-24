@@ -46,8 +46,37 @@ aws ec2 describe-security-groups --filters Name=vpc-id,Values={VPC_ID} \
   --output table
 ```
 
+### Step 3: Deploy the Container Image
 
-### Step 3: Deploy the Single SAM Template
+The ECS task(s) rely on an image being available to pull that matches the name of the chosen environment. For example, if you deploy the `dev` environment, it will expect to pull the image from the `cumulus-genomics-etl-dev` registry in your AWS account. 
+
+You can create this registry via the AWS console, selecting "mutable" for the image tag mutability, and `cumulus-genomics-etl-dev` as the namespace, or use a command similar to:
+
+```sh
+export AWS_PROFILE=<PROFILE_TO_UPLOAD_IMAGE>
+aws ecr create-repository \
+  --repository-name cumulus-genomics-etl-dev \
+  --image-scanning-configuration scanOnPush=true \
+  --region us-east-1
+```
+
+When the registry is created, note the `Repository URI`, which should be formatted similar to `<ACCOUNT_ID>.dkr.ecr.<ACCOUNT_REGION>.amazonaws.com/<REPOSITORY_NAMESPACE>`. You will also need the base URI from this, `<ACCOUNT_ID>.dkr.ecr.<ACCOUNT_REGION>.amazonaws.com` for docker login
+
+After creating the registry, push a new image, `latest`. The following commands assume you
+already have AWS credentials on the machine you are performing them on. 
+
+```sh
+aws ecr get-login-password --region <REGISTRY_AWS_REGION> | docker login --username AWS --password-stdin <ACCOUNT_ID>.dkr.ecr.<ACCOUNT_REGION>.amazonaws.com
+
+docker build --platform linux/arm64 -f cli/Dockerfile -t cumulus-genomics-etl-dev:latest .
+
+docker tag cumulus-genomics-etl-dev:latest <REPOSITORY_URI>:latest
+docker push <REPOSITORY_URI>:latest
+```
+
+
+
+### Step 4: Deploy the Single SAM Template
 
 Example using the provided example_samconfig.toml:
 
@@ -56,7 +85,7 @@ sam build
 sam deploy --config-env dev --config-file example_samconfig.toml --guided
 ```
 
-### Step 4: Deploy Mapping Files
+### Step 5: Deploy Mapping Files
 
 The ETL needs a way to associate your sample IDs with MRNs, as well as a way to associate
 your MRNs with the anonymized identifiers used in Cumulus. We use two files to accomplish
