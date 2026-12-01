@@ -61,7 +61,7 @@ api = [
 
 [tool.pylint.MAIN]
 load-plugins = ["pylint_google_style_guide_imports_enforcing"]
-init-hook = "import sys, os; sys.path.extend(['.', 'shared_src/python', 'parse_variants', 'parse_headers', 'dispatch'])"
+init-hook = "import sys, os; sys.path.extend(['.', 'shared_src/python'])"
 [tool.pylint."messages control"]
 disable = ["all"]
 enable = ["only-importing-modules-is-allowed"]
