@@ -1,11 +1,11 @@
 import unittest
 
-from hydrate_sample import deidentify, sample_query
+from cli.hydrate_sample import deidentify, sample_query
 
 
 class Mapper(unittest.TestCase):
     def test_get_fhir_mapping(self):
-        file_path = "test_data/fake_mrn_mapping.csv.gz"
+        file_path = "tests/data/fake_mrn_mapping.csv.gz"
         before = [
             sample_query.SampleDatum(1, "1", "GRCh38", "vcf", "", "111", None),
             sample_query.SampleDatum(2, "2", "GRCh38", "vcf", "", "222", None),

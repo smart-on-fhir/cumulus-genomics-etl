@@ -4,7 +4,7 @@ import logging
 import cumulus_fhir_support as cfs
 
 from cli import header_cli, utilities, variant_cli
-from iceberg_processor import local_s3_convert
+from cli.iceberg_processor import local_s3_convert
 from shared import rich_cli
 
 

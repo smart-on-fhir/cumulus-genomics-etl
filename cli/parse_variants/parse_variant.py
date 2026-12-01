@@ -7,7 +7,7 @@ from urllib import parse
 
 import cyvcf2
 
-from parse_variants import parse_annotation
+from cli.parse_variants import parse_annotation
 from shared import (
     constants,
     data_types,

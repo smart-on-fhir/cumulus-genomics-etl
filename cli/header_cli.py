@@ -5,9 +5,9 @@ import cumulus_fhir_support as cfs
 import cyvcf2
 
 from cli import utilities
-from hydrate_sample import deidentify, sample_query
-from iceberg_processor import local_s3_convert
-from parse_headers import parse_header
+from cli.hydrate_sample import deidentify, sample_query
+from cli.iceberg_processor import local_s3_convert
+from cli.parse_headers import parse_header
 from shared import data_types, pq_persist, rich_cli
 
 
