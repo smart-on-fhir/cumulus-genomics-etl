@@ -146,7 +146,7 @@ def download_index_file_from_s3(
     download_path: str,
     should_download_file: bool = True,
 ) -> str | None:
-    if vcf_tbi_path is None:
+    if not vcf_tbi_path:
         vcf_tbi_path = f"{vcf_path}.tbi"
         if not cfs.FsPath(vcf_tbi_path).exists():
             return None

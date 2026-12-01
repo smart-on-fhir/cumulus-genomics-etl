@@ -51,10 +51,15 @@ def main(argv: list[str] | None = None):
         args.vcf_path,
     )
 
+    if not args.vcf_tbi_path:
+        vcf_tbi_path = f"{args.vcf_path}.tbi"
+    else:
+        vcf_tbi_path = args.vcf_tbi_path
+
     rich_cli.print_panel(
         (
             f"VCF path: {args.vcf_path}\n"
-            f"TBI path: {args.vcf_tbi_path}\n"
+            f"TBI path: {vcf_tbi_path}\n"
             f"Output path: {persist_path}\n"
             f"VCF build: {vcf_build}\n"
             f"Athena mapping path: {args.athena_mapping_path}\n"
@@ -73,7 +78,7 @@ def main(argv: list[str] | None = None):
             args.mrn_mapping_path,
             config.mapping_bucket,
             args.vcf_path,
-            args.vcf_tbi_path,
+            vcf_tbi_path,
         )
 
         header_cli.run(
@@ -83,7 +88,7 @@ def main(argv: list[str] | None = None):
             athena_mapping_path=args.athena_mapping_path,
             mrn_mapping_path=args.mrn_mapping_path,
             mapping_bucket=config.mapping_bucket,
-            vcf_tbi_path=args.vcf_tbi_path,
+            vcf_tbi_path=vcf_tbi_path,
             should_download_files=False,
             download_path=download_path,
         )
@@ -93,7 +98,7 @@ def main(argv: list[str] | None = None):
             persist_path=persist_path,
             vrs_id_col=args.vrs_id_col,
             gene_col=args.gene_col,
-            vcf_tbi_path=args.vcf_tbi_path,
+            vcf_tbi_path=vcf_tbi_path,
             should_download_files=False,
             download_path=download_path,
         )
