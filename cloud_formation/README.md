@@ -31,7 +31,7 @@ The `SecurityGroupIds` must refer to SecurityGroups which allow outbound TCP tra
 You can find `Subnets` in AWS via the following commands:
 
 ```bash
-
+export AWS_PROFILE=<PROFILE_TO_UPLOAD_IMAGE>
 # Get the list of VPCS, choose an appropriate VPC ID, vpc-GUID
 aws ec2 describe-vpcs --query 'Vpcs[].[VpcId,CidrBlock,IsDefault,Tags[?Key==`Name`]|[0].Value]' --output table
  
@@ -53,7 +53,6 @@ The ARM64 build also assumes Docker has QEMU support when building on a non-ARM6
 You can create this registry via the AWS console, selecting "mutable" for the image tag mutability, and `cumulus-genomics-etl-dev` as the namespace, or use a command similar to:
 
 ```sh
-export AWS_PROFILE=<PROFILE_TO_UPLOAD_IMAGE>
 aws ecr create-repository \
   --repository-name cumulus-genomics-etl-dev \
   --image-scanning-configuration scanOnPush=true \
@@ -112,8 +111,7 @@ aws sqs send-message \
 After sending the message to the queue, you can access the logs in various ways. If you are sure you are only running a single instance of the task, you can view the live tail for the task definition.
 
 ```sh
- aws logs tail /aws/ecs/cumulus-genomics-etl-dev --since 10m \
-  --profile <AWS_PROFILE> --region <AWS_REGION>
+ aws logs tail /aws/ecs/cumulus-genomics-etl-dev --since 10m --region <AWS_REGION>
 ```
 
 Otherwise, you can get the ID for the specific task from AWS.
@@ -123,6 +121,5 @@ aws ecs list-tasks --cluster cumulus-genomics-etl-dev --desired-status RUNNING \
   --query 'taskArns[]' --output text | tr '\t' '\n' | awk -F/ '{print $NF}'
 
 aws logs tail /aws/ecs/cumulus-genomics-etl-dev --since 10m \
-  --log-stream-names genomics-etl/cumulus-genomics-etl-dev/<TASK_ID> \
-  --profile <AWS_PROFILE> --region <AWS_REGION>
+  --log-stream-names genomics-etl/cumulus-genomics-etl-dev/<TASK_ID> --region <AWS_REGION>
 ```
