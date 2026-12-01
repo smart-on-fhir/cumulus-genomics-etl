@@ -18,7 +18,7 @@ jobs:
         run: docker build -f cli/Dockerfile -t cumulus-genomics-cli .
 
   alias-ids:
-    name: Build CLI image
+    name: Build Alias IDs image
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
