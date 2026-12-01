@@ -1,15 +1,12 @@
 import dataclasses
 import logging
 
-import boto3
 import duckdb
 
 from shared import data_types, rich_cli
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
-
-s3 = boto3.client("s3")
 
 
 def _create_sample_shell() -> dict:

@@ -1,20 +1,24 @@
-FROM python:3.14-slim
+FROM ghcr.io/astral-sh/uv:0.13.9-python3.14-trixie-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends gcc \
+    && rm -rf /var/lib/apt/lists/*
+
 
 RUN apt-get update && apt-get install -y --no-install-recommends gcc \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-COPY cli/requirements.txt ./cli/requirements.txt
-COPY parse_headers/requirements.txt ./parse_headers/requirements.txt
-COPY parse_variants/requirements.txt ./parse_variants/requirements.txt
-COPY hydrate_sample/requirements.txt ./hydrate_sample/requirements.txt
-RUN python -m pip install --no-cache-dir -r cli/requirements.txt
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PATH="/app/.venv/bin:$PATH"
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
 
 COPY shared_src/python/shared/*.py ./shared/
 COPY parse_headers/*.py ./parse_headers/
 COPY parse_variants/*.py ./parse_variants/
 COPY hydrate_sample/*.py ./hydrate_sample/
+COPY iceberg_processor/*.py ./iceberg_processor/
 COPY cli/*.py ./cli/
 
 ENV PYTHONPATH=/app

@@ -5,7 +5,7 @@ Description: 'Single-stack SAM template for the Cumulus Genomics ETL pipeline'
 Parameters:
   ProjectName:
     Type: String
-    Default: cumulus
+    Default: cumulus-genomics-etl
     Description: Project name for namespacing resources
     AllowedPattern: '^[a-z0-9\-]+$'
     ConstraintDescription: Must be lowercase alphanumeric with hyphens
@@ -20,10 +20,50 @@ Parameters:
       - prod
     ConstraintDescription: Must be dev, staging, or prod
 
-  VCFChunkSizeMB:
+  SubnetIDs:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Private subnets for Fargate tasks (need NAT or VPC endpoints for ECR, S3, SQS, Glue, ECS and CloudWatch Logs)
+
+  SecurityGroupIDs:
+    Type: List<AWS::EC2::SecurityGroup::Id>
+    Description: Security groups attached to Fargate tasks
+
+  RegistryName:
+    Description: The name of the elastic container registry. Default is fine unless you have an organization registry.
+    Type: String
+    Default: cumulus-genomics-etl
+
+  ImageTag:
+    Type: String
+    Default: latest
+    Description: ECR image tag to deploy
+
+  RetentionTime:
     Type: Number
-    Default: 25
-    Description: Optional dispatch chunk size in MB for splitting VCF files
+    Default: 30
+    Description: CloudWatch log retention in days
+
+  TaskStorageGiB:
+    Type: Number
+    Default: 100
+    MinValue: 21
+    MaxValue: 200
+    Description: Ephemeral storage per VCF task, must be large enough for the VCF file(s) to be downloaded into.
+
+  DefaultVcfBuild:
+    Type: String
+    Default: GRCh38
+    Description: Reference build used when a VCF job does not specify vcf_build
+
+  DefaultPersistPath:
+    Type: String
+    Default: /tmp/genomics-etl
+    Description: Default local persist path for files while performing tasks.
+
+  AthenaGenomicsNamespace:
+    Type: String
+    Default: genomics_etl
+    Description: The base string for the genomics namespace, if not default.
 
 Metadata:
   AWS::CloudFormation::Interface:
@@ -34,9 +74,17 @@ Metadata:
           - ProjectName
           - Environment
       - Label:
-          default: Dispatch Configuration
+          default: Genomics ETL ECS Configuration
         Parameters:
-          - VCFChunkSizeMB
+          - SubnetIDs
+          - SecurityGroupIDs
+          - RegistryName
+          - ImageTag
+          - RetentionTime
+      - Label:
+          default: VCF Parsing Tasks
+        Parameters:
+          - TaskStorageGiB
 
 Resources:
   # ============================================================================
@@ -73,9 +121,6 @@ Resources:
         RestrictPublicBuckets: true
       VersioningConfiguration:
         Status: Enabled
-      NotificationConfiguration:
-        EventBridgeConfiguration:
-          EventBridgeEnabled: true
       Tags:
         - Key: Project
           Value: !Ref ProjectName
@@ -103,101 +148,12 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
 
-  VcfHeaderQueueDLQ:
-    Type: AWS::SQS::Queue
-    Properties:
-      QueueName: !Sub '${ProjectName}-${Environment}-vcf-header-dlq'
-      MessageRetentionPeriod: 1209600
-      Tags:
-        - Key: Project
-          Value: !Ref ProjectName
-        - Key: Environment
-          Value: !Ref Environment
-        - Key: ManagedBy
-          Value: CloudFormation
-
-  VcfChunkQueueDLQ:
-    Type: AWS::SQS::Queue
-    Properties:
-      QueueName: !Sub '${ProjectName}-${Environment}-vcf-chunk-dlq'
-      MessageRetentionPeriod: 1209600
-      Tags:
-        - Key: Project
-          Value: !Ref ProjectName
-        - Key: Environment
-          Value: !Ref Environment
-        - Key: ManagedBy
-          Value: CloudFormation
-
-  VcfSampleQueueDLQ:
-    Type: AWS::SQS::Queue
-    Properties:
-      QueueName: !Sub '${ProjectName}-${Environment}-vcf-sample-dlq'
-      MessageRetentionPeriod: 1209600
-      Tags:
-        - Key: Project
-          Value: !Ref ProjectName
-        - Key: Environment
-          Value: !Ref Environment
-        - Key: ManagedBy
-          Value: CloudFormation
 
   AliasQueueDLQ:
     Type: AWS::SQS::Queue
     Properties:
       QueueName: !Sub '${ProjectName}-${Environment}-alias-dlq'
       MessageRetentionPeriod: 1209600
-      Tags:
-        - Key: Project
-          Value: !Ref ProjectName
-        - Key: Environment
-          Value: !Ref Environment
-        - Key: ManagedBy
-          Value: CloudFormation
-
-  VcfHeaderQueue:
-    Type: AWS::SQS::Queue
-    Properties:
-      QueueName: !Sub '${ProjectName}-${Environment}-vcf-header-queue'
-      VisibilityTimeout: 900
-      MessageRetentionPeriod: 345600
-      RedrivePolicy:
-        deadLetterTargetArn: !GetAtt VcfHeaderQueueDLQ.Arn
-        maxReceiveCount: 3
-      Tags:
-        - Key: Project
-          Value: !Ref ProjectName
-        - Key: Environment
-          Value: !Ref Environment
-        - Key: ManagedBy
-          Value: CloudFormation
-
-  VcfChunkQueue:
-    Type: AWS::SQS::Queue
-    Properties:
-      QueueName: !Sub '${ProjectName}-${Environment}-vcf-chunk-queue'
-      VisibilityTimeout: 900
-      MessageRetentionPeriod: 345600
-      RedrivePolicy:
-        deadLetterTargetArn: !GetAtt VcfChunkQueueDLQ.Arn
-        maxReceiveCount: 3
-      Tags:
-        - Key: Project
-          Value: !Ref ProjectName
-        - Key: Environment
-          Value: !Ref Environment
-        - Key: ManagedBy
-          Value: CloudFormation
-
-  VcfSampleQueue:
-    Type: AWS::SQS::Queue
-    Properties:
-      QueueName: !Sub '${ProjectName}-${Environment}-vcf-sample-queue'
-      VisibilityTimeout: 900
-      MessageRetentionPeriod: 345600
-      RedrivePolicy:
-        deadLetterTargetArn: !GetAtt VcfSampleQueueDLQ.Arn
-        maxReceiveCount: 3
       Tags:
         - Key: Project
           Value: !Ref ProjectName
@@ -223,245 +179,310 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
 
+  VcfParsingDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-parsing-dlq'
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  
+  VcfParsingJobDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-parsing-job-dlq'
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfParsingJobQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${ProjectName}-${Environment}-vcf-parsing'
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt VcfParsingJobDLQ.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+  
+  VcfParsingJobPipe:
+    Type: AWS::Pipes::Pipe
+    Properties:
+      RoleArn: !GetAtt VcfParsingPipeRole.Arn
+      Source: !GetAtt VcfParsingJobQueue.Arn
+      SourceParameters:
+        SqsQueueParameters: { BatchSize: 1 }
+      Target: !GetAtt GenomicsEtlCluster.Arn
+      TargetParameters:
+        EcsTaskParameters:
+          TaskDefinitionArn: !Ref VcfParsingTask
+          LaunchType: FARGATE
+          NetworkConfiguration:
+            AwsvpcConfiguration:
+              Subnets: !Ref SubnetIDs
+              SecurityGroups: !Ref SecurityGroupIDs
+              AssignPublicIp: DISABLED
+          Overrides:
+            ContainerOverrides:
+              - Name: !Sub '${ProjectName}-${Environment}'
+                Command: ["combined", 
+                          "--athena-mapping-path", "$.body.athena_mapping_path",
+                          "--mrn-mapping-path", "$.body.mrn_mapping_path",
+                          "--persist-path", "$.body.persist_path",
+                          "--vcf-path", "$.body.vcf_path",
+                          "--vcf-build", "$.body.vcf_build",
+                          "--vcf-tbi-path", "$.body.vcf_tbi_path",
+                          "--vrs-id-col", "$.body.vrs_id_column",
+                          "--gene-col", "$.body.gene_column",
+                          "--load-to-iceberg"]
+
+  VcfParsingPipeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - pipes.amazonaws.com
+            Action:
+              - sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: genomics-etl-pipe-source
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                Resource:
+                  - !GetAtt VcfParsingJobQueue.Arn
+        - PolicyName: genomics-etl-pipe-target
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ecs:RunTask
+                Resource:
+                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ProjectName}-${Environment}:*"
+                Condition:
+                  ArnEquals:
+                    ecs:cluster: !GetAtt GenomicsEtlCluster.Arn
+              - Effect: Allow
+                Action:
+                  - ecs:TagResource
+                Resource:
+                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task/${GenomicsEtlCluster}/*"
+                Condition:
+                  StringEquals:
+                    ecs:CreateAction: RunTask
+              - Effect: Allow
+                Action:
+                  - iam:PassRole
+                Resource:
+                  - !GetAtt VcfParsingTaskRole.Arn
+                  - !GetAtt VcfParsingExecutionRole.Arn
+                Condition:
+                  StringLike:
+                    iam:PassedToService: ecs-tasks.amazonaws.com
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+
+  VcfParsingFailureRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Add crashed parsing tasks to the dead-letter queue.
+      EventPattern:
+        source: [aws.ecs]
+        detail-type: ['ECS Task State - Change']
+        detail:
+          clusterArn: [!GetAtt GenomicsEtlCluster.Arn]
+          lastStatus: [STOPPED]
+          taskDefinitionArn:
+            - prefix: !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ProjectName}-${Environment}:"
+          $or:
+            - containers:
+                exitCode: [{ anything-but: 0 }]
+            - stopCode: [TaskFailedToStart]
+      Targets:
+        - Id: genomics-etl-failed-task
+          Arn: !GetAtt VcfParsingDLQ.Arn
+
+  VcfParsingDLQPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref VcfParsingDLQ
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource:
+              - !GetAtt VcfParsingDLQ.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn:
+                  - !GetAtt VcfParsingFailureRule.Arn
+
+  VcfParsingExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - ecs-tasks.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfParsingTaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - ecs-tasks.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      Policies:
+        - PolicyName: genomics-etl-task-access
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:GenerateDataKey*
+                Resource:
+                  - !ImportValue cumulus-kms-KMSKeyArn
+              - Effect: Allow
+                Action:
+                  - s3:ListBucket
+                Resource:
+                  - !GetAtt VcfDataBucket.Arn
+                  - !GetAtt SampleMappingBucket.Arn
+                  - !GetAtt AthenaGenomicsBucket.Arn
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                Resource:
+                  - !Sub "${VcfDataBucket.Arn}/*"
+                  - !Sub "${SampleMappingBucket.Arn}/*"
+              - Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                Resource:
+                  - !GetAtt AthenaGenomicsBucket.Arn
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - s3:AbortMultipartUpload
+                Resource:
+                  - !Sub "${AthenaGenomicsBucket.Arn}/*"
+              # Schema lookups, and clearing a VCF's old rows before it is reprocessed
+              - Effect: Allow
+                Action:
+                  - glue:CreateDatabase
+                  - glue:GetDatabase
+                  - glue:CreateTable
+                  - glue:GetTable
+                  - glue:UpdateTable
+                  - glue:DeleteTable
+                  - glue:GetPartitions
+                  - glue:GetPartition
+                  - glue:DeletePartition
+                Resource:
+                  - !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog"
+                  - !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/${AthenaGenomicsNamespace}_${Environment}"
+                  - !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/${AthenaGenomicsNamespace}_${Environment}/*"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+      RoleName: !Sub "${ProjectName}-${Environment}"
+  
+  VcfParsingLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/ecs/${ProjectName}-${Environment}"
+      RetentionInDays: !Ref RetentionTime
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  GenomicsEtlCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Sub "${ProjectName}-${Environment}"
+      CapacityProviders:
+        - FARGATE
+      ClusterSettings:
+        - Name: containerInsights
+          Value: disabled
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+            
   # ============================================================================
-  # Lambda functions
+  # ID Alias + Export Lambdas
   # ============================================================================
-
-  DispatcherLambda:
-    Type: AWS::Serverless::Function
-    Metadata:
-      DockerTag: dispatch-latest
-      DockerContext: ../
-      Dockerfile: dispatch/Dockerfile
-    Properties:
-      FunctionName: !Sub '${ProjectName}-${Environment}-dispatcher'
-      PackageType: Image
-      Policies:
-        - AWSLambdaBasicExecutionRole
-        - Statement:
-            - Effect: Allow
-              Action:
-                - s3:GetObject
-                - s3:ListBucket
-              Resource:
-                - !GetAtt VcfDataBucket.Arn
-                - !Sub '${VcfDataBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - sqs:SendMessage
-              Resource:
-                - !GetAtt VcfHeaderQueue.Arn
-                - !GetAtt VcfChunkQueue.Arn
-            - Effect: Allow
-              Action:
-                - s3:GetObject
-                - s3:PutObject
-                - s3:DeleteObject
-                - s3:AbortMultipartUpload
-              Resource:
-                - !Sub '${AthenaGenomicsBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - glue:CreateDatabase
-                - glue:GetDatabase
-                - glue:CreateTable
-                - glue:GetTable
-                - glue:UpdateTable
-                - glue:DeleteTable
-                - glue:GetPartitions
-                - glue:GetPartition
-                - glue:BatchGetPartition
-                - glue:CreatePartition
-                - glue:UpdatePartition
-                - glue:DeletePartition
-              Resource:
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
-      Timeout: 900
-      MemorySize: 1000
-      Environment:
-        Variables:
-          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
-          VCF_DATA_BUCKET: !Ref VcfDataBucket
-          VCF_HEADER_QUEUE_URL: !Ref VcfHeaderQueue
-          VCF_SEGMENT_QUEUE_URL: !Ref VcfChunkQueue
-          CHUNK_SIZE_MB: !Ref VCFChunkSizeMB
-      Tags:
-        Project: !Ref ProjectName
-        Environment: !Ref Environment
-        ManagedBy: CloudFormation
-
-  HeaderParserLambda:
-    Type: AWS::Serverless::Function
-    Metadata:
-      DockerTag: parse-headers-latest
-      DockerContext: ../
-      Dockerfile: parse_headers/Dockerfile
-    Properties:
-      FunctionName: !Sub '${ProjectName}-${Environment}-header-parser'
-      PackageType: Image
-      Policies:
-        - AWSLambdaBasicExecutionRole
-        - Statement:
-            - Effect: Allow
-              Action:
-                - sqs:ReceiveMessage
-                - sqs:DeleteMessage
-                - sqs:GetQueueAttributes
-              Resource:
-                - !GetAtt VcfHeaderQueue.Arn
-            - Effect: Allow
-              Action:
-                - s3:ListBucket
-              Resource:
-                - !GetAtt VcfDataBucket.Arn
-            - Effect: Allow
-              Action:
-                - s3:GetObject
-              Resource:
-                - !Sub '${VcfDataBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - s3:ListBucket
-                - s3:GetBucketLocation
-              Resource:
-                - !GetAtt AthenaGenomicsBucket.Arn
-            - Effect: Allow
-              Action:
-                - s3:GetObject
-                - s3:PutObject
-                - s3:DeleteObject
-                - s3:AbortMultipartUpload
-              Resource:
-                - !Sub '${AthenaGenomicsBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - sqs:SendMessage
-              Resource:
-                - !GetAtt VcfSampleQueue.Arn
-            - Effect: Allow
-              Action:
-                - glue:CreateDatabase
-                - glue:GetDatabase
-                - glue:CreateTable
-                - glue:GetTable
-                - glue:UpdateTable
-                - glue:DeleteTable
-                - glue:GetPartitions
-                - glue:GetPartition
-                - glue:BatchGetPartition
-                - glue:CreatePartition
-                - glue:UpdatePartition
-                - glue:DeletePartition
-              Resource:
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
-      Timeout: 900
-      MemorySize: 512
-      Environment:
-        Variables:
-          VCF_DATA_BUCKET: !Ref VcfDataBucket
-          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
-          VCF_SAMPLE_QUEUE_URL: !Ref VcfSampleQueue
-
-      Events:
-        HeaderQueue:
-          Type: SQS
-          Properties:
-            Queue: !GetAtt VcfHeaderQueue.Arn
-            BatchSize: 1
-            Enabled: true
-            FunctionResponseTypes:
-              - ReportBatchItemFailures
-      Tags:
-        Project: !Ref ProjectName
-        Environment: !Ref Environment
-        ManagedBy: CloudFormation
-
-  VariantParserLambda:
-    Type: AWS::Serverless::Function
-    Metadata:
-      DockerTag: parse-variants-latest
-      DockerContext: ../
-      Dockerfile: parse_variants/Dockerfile
-    Properties:
-      FunctionName: !Sub '${ProjectName}-${Environment}-variant-parser'
-      PackageType: Image
-      Policies:
-        - AWSLambdaBasicExecutionRole
-        - Statement:
-            - Effect: Allow
-              Action:
-                - sqs:ReceiveMessage
-                - sqs:DeleteMessage
-                - sqs:GetQueueAttributes
-              Resource:
-                - !GetAtt VcfChunkQueue.Arn
-            - Effect: Allow
-              Action:
-                - s3:ListBucket
-              Resource:
-                - !GetAtt VcfDataBucket.Arn
-                - !GetAtt AthenaGenomicsBucket.Arn
-            - Effect: Allow
-              Action:
-                - s3:GetObject
-              Resource:
-                - !Sub '${VcfDataBucket.Arn}/*'
-                - !Sub '${AthenaGenomicsBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - s3:PutObject
-              Resource:
-                - !Sub '${AthenaGenomicsBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - s3:GetObject
-                - s3:PutObject
-                - s3:DeleteObject
-                - s3:AbortMultipartUpload
-              Resource:
-                - !Sub '${AthenaGenomicsBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - glue:CreateDatabase
-                - glue:GetDatabase
-                - glue:CreateTable
-                - glue:GetTable
-                - glue:UpdateTable
-                - glue:DeleteTable
-                - glue:GetPartitions
-                - glue:GetPartition
-                - glue:BatchGetPartition
-                - glue:CreatePartition
-                - glue:UpdatePartition
-                - glue:DeletePartition
-              Resource:
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
-      Timeout: 900
-      MemorySize: 10240
-      Environment:
-        Variables:
-          CHUNK_SIZE_ROWS: '1500'
-          VCF_DATA_BUCKET: !Ref VcfDataBucket
-          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
-      Events:
-        SegmentQueue:
-          Type: SQS
-          Properties:
-            Queue: !GetAtt VcfChunkQueue.Arn
-            BatchSize: 1
-            Enabled: true
-            FunctionResponseTypes:
-              - ReportBatchItemFailures
-      Tags:
-        Project: !Ref ProjectName
-        Environment: !Ref Environment
-        ManagedBy: CloudFormation
 
   IdAliasLambda:
     Type: AWS::Serverless::Function
@@ -512,13 +533,14 @@ Resources:
                 - glue:DeletePartition
               Resource:
                 - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/${AthenaGenomicsNamespace}_${Environment}'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/${AthenaGenomicsNamespace}_${Environment}/*'
       Timeout: 900
       MemorySize: 10240
       Environment:
         Variables:
           ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
+          ATHENA_GENOMICS_NAMESPACE: !Sub "${AthenaGenomicsNamespace}_${Environment}"
       Events:
         AliasQueue:
           Type: SQS
@@ -526,83 +548,6 @@ Resources:
             Queue: !GetAtt AliasQueue.Arn
             BatchSize: 100
             MaximumBatchingWindowInSeconds: 1
-            Enabled: true
-            FunctionResponseTypes:
-              - ReportBatchItemFailures
-      Tags:
-        Project: !Ref ProjectName
-        Environment: !Ref Environment
-        ManagedBy: CloudFormation
-
-  SampleHydratorLambda:
-    Type: AWS::Serverless::Function
-    Metadata:
-      DockerTag: sample-hydrate-latest
-      DockerContext: ../
-      Dockerfile: hydrate_sample/Dockerfile
-    Properties:
-      FunctionName: !Sub '${ProjectName}-${Environment}-sample-hydrator'
-      PackageType: Image
-      Policies:
-        - AWSLambdaBasicExecutionRole
-        - Statement:
-            - Effect: Allow
-              Action:
-                - sqs:ReceiveMessage
-                - sqs:DeleteMessage
-                - sqs:GetQueueAttributes
-              Resource:
-                - !GetAtt VcfSampleQueue.Arn
-            - Effect: Allow
-              Action:
-                - s3:ListBucket
-              Resource:
-                - !GetAtt VcfDataBucket.Arn
-                - !GetAtt SampleMappingBucket.Arn
-            - Effect: Allow
-              Action:
-                - s3:GetObject
-              Resource:
-                - !Sub '${VcfDataBucket.Arn}/*'
-                - !Sub '${SampleMappingBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - s3:PutObject
-              Resource:
-                - !Sub '${AthenaGenomicsBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - glue:CreateDatabase
-                - glue:GetDatabase
-                - glue:CreateTable
-                - glue:GetTable
-                - glue:UpdateTable
-                - glue:DeleteTable
-                - glue:GetPartitions
-                - glue:GetPartition
-                - glue:BatchGetPartition
-                - glue:CreatePartition
-                - glue:UpdatePartition
-                - glue:DeletePartition
-              Resource:
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
-      Timeout: 900
-      MemorySize: 1024
-      Environment:
-        Variables:
-          VCF_DATA_BUCKET: !Ref VcfDataBucket
-          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
-          ATHENA_MAPPING_CSV_PATH: mrn_to_anon_id.csv.gz
-          MRN_MAPPING_CSV_PATH: mrn_to_sample_id.csv
-          MAPPING_BUCKET: !Ref SampleMappingBucket
-      Events:
-        SampleQueue:
-          Type: SQS
-          Properties:
-            Queue: !GetAtt VcfSampleQueue.Arn
-            BatchSize: 1
             Enabled: true
             FunctionResponseTypes:
               - ReportBatchItemFailures
@@ -634,84 +579,78 @@ Resources:
       Environment:
         Variables:
           ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
+          ATHENA_GENOMICS_NAMESPACE: !Sub "${AthenaGenomicsNamespace}_${Environment}"
       Tags:
         Project: !Ref ProjectName
         Environment: !Ref Environment
         ManagedBy: CloudFormation
 
-  IcebergProcessorLambda:
-    Type: AWS::Serverless::Function
-    Metadata:
-      DockerTag: iceberg-processor-latest
-      DockerContext: ../
-      Dockerfile: iceberg_processor/Dockerfile
+  # ============================================================================
+  # VCF Parsing ECS - header + variant parsing, hydration
+  # ============================================================================
+
+  VcfParsingTask:
+    Type: AWS::ECS::TaskDefinition
+    UpdateReplacePolicy: Retain
+    DeletionPolicy: Retain
     Properties:
-      FunctionName: !Sub '${ProjectName}-${Environment}-iceberg-processor'
-      PackageType: Image
-      ReservedConcurrentExecutions: 1
-      Policies:
-        - AWSLambdaBasicExecutionRole
-        - Statement:
-            - Effect: Allow
-              Action:
-                - s3:ListBucket
-                - s3:GetBucketLocation
-              Resource:
-                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
-            - Effect: Allow
-              Action:
-                - s3:GetObject
-                - s3:PutObject
-                - s3:DeleteObject
-                - s3:AbortMultipartUpload
-              Resource:
-                - !Sub 'arn:aws:s3:::${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}/*'
-            - Effect: Allow
-              Action:
-                - glue:CreateDatabase
-                - glue:GetDatabase
-                - glue:CreateTable
-                - glue:GetTable
-                - glue:UpdateTable
-                - glue:DeleteTable
-                - glue:GetPartitions
-                - glue:GetPartition
-                - glue:BatchGetPartition
-                - glue:CreatePartition
-                - glue:UpdatePartition
-                - glue:DeletePartition
-              Resource:
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/default'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/default/*'
-      Timeout: 900
-      MemorySize: 1024
-      Environment:
-        Variables:
-          ATHENA_GENOMICS_WAREHOUSE: !Sub 's3://{ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}/warehouse'
-          ATHENA_GENOMICS_NAMESPACE: 'default'
-          ATHENA_OUTPUT_BUCKET: !Sub '${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
-          VCF_DATA_BUCKET: !Ref VcfDataBucket
+      ContainerDefinitions:
+        - Name: !Sub "${ProjectName}-${Environment}"
+          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${RegistryName}-${Environment}:${ImageTag}"
+          Cpu: 0
+          Essential: true
+          Command:
+            - etl
+          Environment:
+            - Name: ATHENA_OUTPUT_BUCKET
+              Value: !Ref AthenaGenomicsBucket
+            - Name: ATHENA_GENOMICS_WAREHOUSE
+              Value: !Sub "s3://${AthenaGenomicsBucket}/warehouse"
+            - Name: ATHENA_GENOMICS_NAMESPACE
+              Value: !Sub "${AthenaGenomicsNamespace}_${Environment}"
+            - Name: MAPPING_BUCKET
+              Value: !Ref SampleMappingBucket
+            - Name: CHUNK_SIZE_ROWS
+              Value: '15000'
+            - Name: DEFAULT_VCF_BUILD
+              Value: !Ref DefaultVcfBuild
+            - Name: DEFAULT_PERSIST_PATH
+              Value: !Ref DefaultPersistPath
+          MountPoints: []
+          VolumesFrom: []
+          Ulimits: []
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref VcfParsingLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: genomics-etl
+            SecretOptions: []
+      Family: !Sub "${ProjectName}-${Environment}"
+      TaskRoleArn: !GetAtt VcfParsingTaskRole.Arn
+      ExecutionRoleArn: !GetAtt VcfParsingExecutionRole.Arn
+      NetworkMode: awsvpc
+      Volumes: []
+      RequiresCompatibilities:
+        - FARGATE
+      Cpu: '4096'
+      Memory: '16384'
+      EphemeralStorage:
+        SizeInGiB: !Ref TaskStorageGiB
+      RuntimePlatform:
+        CpuArchitecture: ARM64
+        OperatingSystemFamily: LINUX
       Tags:
-        Project: !Ref ProjectName
-        Environment: !Ref Environment
-        ManagedBy: CloudFormation
-      Events:
-        S3CreateStagingParquet:
-          Type: EventBridgeRule
-          Properties:
-            Pattern:
-              source:
-                - aws.s3
-              detail-type:
-                - 'Object Created'
-              detail:
-                bucket:
-                  name:
-                    - !Ref AthenaGenomicsBucket
-                object:
-                  key:
-                    - wildcard: staging/*.parquet
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  # ============================================================================
+  # Outputs
+  # ============================================================================
 
 Outputs:
   VcfDataBucketName:
@@ -722,6 +661,30 @@ Outputs:
     Description: Name of the Athena genomics destination S3 bucket
     Value: !Ref AthenaGenomicsBucket
 
+  AthenaGenomicsEnvNamespace:
+    Description: Name of the Athena genomics namespace (other than default) for the environment
+    Value: !Sub "${AthenaGenomicsNamespace}_${Environment}" 
+
   SampleMappingBucket:
     Description: Name of the bucket for sample mapping files
     Value: !Ref SampleMappingBucket
+  
+  VcfDeadLetterQueueUrl:
+    Description:  The URL for the dead-letter queue for VCF uploads that crashed.
+    Value: !Ref VcfParsingDLQ
+
+  VcfJobDeadLetterQueueUrl:
+    Description:  The URL for the dead-letter queue for VCF jobs that failed to start.
+    Value: !Ref VcfParsingJobDLQ
+  
+  AliasQueueUrl:
+    Description: The URL for the ID Alias Lambda
+    Value: !Ref AliasQueue
+
+  VcfParsingJobUrl:
+    Description: The URL for the VCF Parsing Job Queue
+    Value: !Ref VcfParsingJobQueue
+  
+  GenomicsEtlClusterName:
+    Description: The name of the ECS cluster created for Genomics ETL
+    Value: !Ref GenomicsEtlCluster

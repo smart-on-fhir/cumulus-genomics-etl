@@ -5,7 +5,6 @@ import os
 import time
 from urllib import parse
 
-import boto3
 import cyvcf2
 
 from parse_variants import parse_annotation
@@ -17,7 +16,6 @@ from shared import (
     rich_cli,
 )
 
-s3 = boto3.client("s3")
 logger = logging.getLogger()
 logger.setLevel("INFO")
 
@@ -26,7 +24,7 @@ logger.setLevel("INFO")
 # Smaller sizes = less efficient IO
 # If we encounter more monster VCFs, this might need to become configurable
 CHUNK_SIZE = int(os.environ.get("CHUNK_SIZE_ROWS", "700"))
-SEQ_REPO_DIR = os.environ.get("SEQ_REPO_DIR", "./vrs_src/seqrepo/master/")
+SEQ_REPO_DIR = os.environ.get("SEQ_REPO_DIR", "./preprocessing/seqrepo/master/")
 CORE_COUNT: int = os.cpu_count() if os.cpu_count() is not None else 8
 PERSIST_BATCH_SEMAPHORE = asyncio.Semaphore(CORE_COUNT)
 NO_CALL_STR = "-1/-1"

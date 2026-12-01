@@ -77,7 +77,7 @@ uv run python -m iceberg_processor.local_s3_convert \
 
 ### Local CLI with Docker
 
-Build from the repository root (the local `vrs_src/seqrepo` data must be present):
+Build from the repository root (the local `preprocessing/seqrepo` data must be present):
 
 ```shell
 docker build -f cli/Dockerfile -t cumulus-genomics-cli .

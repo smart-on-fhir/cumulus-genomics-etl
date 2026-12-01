@@ -1,64 +1,74 @@
-import argparse
-import os
-import pathlib
+import concurrent.futures
 import re
 
 import boto3
+import cumulus_fhir_support as cfs
 import pyarrow.parquet as pq
 
-from shared import data_types, iceberg_persist
+from shared import data_types, iceberg_persist, rich_cli
 
 s3 = boto3.client("s3")
 
-TABLES = ["sample_variant", "vcf", "sample", "variant", "annotation", "annotation_info"]
-
-athena_genomics_warehouse = os.environ.get("ATHENA_GENOMICS_WAREHOUSE")
-athena_genomics_namespace = os.environ.get("ATHENA_GENOMICS_NAMESPACE")
-bucket = os.environ.get("ATHENA_OUTPUT_BUCKET")
+HEADER_TABLES = ["vcf", "annotation_info", "sample"]
+VARIANT_TABLES = ["sample_variant", "variant", "annotation"]
 
 
-def add_to_iceberg(parquet_path: str, iceberg_table):
-    print(
+def convert_all_tables_to_iceberg(
+    tables: list[str],
+    persist_path: str,
+    genomics_warehouse: str,
+    genomics_namespace: str,
+    output_bucket: str,
+) -> None:
+    iceberg_persist.Database(output_bucket, s3, "/tmp/").init_glue_catalog()
+    with concurrent.futures.ProcessPoolExecutor(max_workers=len(tables)) as executor:
+        futures = [
+            executor.submit(
+                convert_to_iceberg,
+                table,
+                persist_path,
+                genomics_warehouse,
+                genomics_namespace,
+                output_bucket,
+            )
+            for table in tables
+        ]
+
+        for future in concurrent.futures.as_completed(futures):
+            future.result()
+
+
+def add_to_iceberg(
+    parquet_path: cfs.FsPath,
+    iceberg_table,
+    athena_genomics_warehouse: str,
+    athena_genomics_namespace: str,
+):
+    rich_cli.info(
         f"Processing object {parquet_path} for warehouse={athena_genomics_warehouse}, namespace={athena_genomics_namespace}"
     )
-    arrow_table = pq.read_table(pathlib.Path(parquet_path))
-    iceberg_table.append(arrow_table)
-
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Load local parquet files into Iceberg."
-    )
-    parser.add_argument(
-        "--table",
-        required=True,
-        choices=TABLES,
-        help="Target table name to append parquet data into.",
-    )
-    parser.add_argument(
-        "--parquet-path",
-        required=True,
-        help="Path to the directory containing parquet files.",
-    )
-    return parser
-
-
-if __name__ == "__main__":
-    parser = build_parser()
-    args = parser.parse_args()
-
-    print(f"{bucket=}, {athena_genomics_warehouse=}, {athena_genomics_namespace}")
-    if not bucket or not athena_genomics_warehouse or not athena_genomics_namespace:
-        raise ValueError(
-            "ATHENA_OUTPUT_BUCKET, ATHENA_GENOMICS_WAREHOUSE, and ATHENA_GENOMICS_NAMESPACE environment variables must be set."
+    with iceberg_table.transaction() as transaction:
+        with parquet_path.open("rb", compression=None) as f:
+            arrow_table = pq.read_table(f)
+        transaction.append(arrow_table)
+        rich_cli.info(
+            f"Processed {arrow_table.num_rows} from file {parquet_path} to table {iceberg_table.name()}"
         )
 
-    parquet_dir = pathlib.Path(args.parquet_path)
-    if not parquet_dir.exists() or not parquet_dir.is_dir():
+
+def convert_to_iceberg(
+    table: str,
+    parquet_path: str,
+    athena_genomics_warehouse: str,
+    athena_genomics_namespace: str,
+    bucket,
+):
+    parquet_dir = cfs.FsPath(parquet_path)
+    if not parquet_dir.is_dir():
         raise ValueError(f"Parquet directory does not exist: {parquet_dir}")
 
     db = iceberg_persist.Database(bucket, s3, "/tmp/")
-    table = args.table
+    db.init_glue_catalog()
     table_meta = data_types.from_table_name(table)
     iceberg_table = db.init_s3_iceberg_table(
         table_meta.table_name(), table_meta.schema(), table_meta.partition_spec()
@@ -71,11 +81,16 @@ if __name__ == "__main__":
     )
 
     print(f"Appending to table {table} from {parquet_dir}")
-    for parquet_file in sorted(parquet_dir.iterdir()):
-        if parquet_file.is_file() and re.fullmatch(uuid_pattern, parquet_file.name):
+    for parquet_file in sorted(parquet_dir.ls(include_dirs=False)):
+        if re.fullmatch(uuid_pattern, parquet_file.name):
             try:
-                add_to_iceberg(str(parquet_file), iceberg_table)
-                parquet_file.unlink()
+                add_to_iceberg(
+                    parquet_file,
+                    iceberg_table,
+                    athena_genomics_warehouse,
+                    athena_genomics_namespace,
+                )
+                parquet_file.rm()
                 print(f"Deleted {parquet_file}")
             except Exception as exc:
                 print(f"Failed to process {parquet_file}: {exc}")

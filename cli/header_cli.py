@@ -1,17 +1,14 @@
 import argparse
 import logging
-import os
-import pathlib
 
+import cumulus_fhir_support as cfs
 import cyvcf2
 
+from cli import utilities
 from hydrate_sample import deidentify, sample_query
+from iceberg_processor import local_s3_convert
 from parse_headers import parse_header
 from shared import data_types, pq_persist, rich_cli
-
-
-def get_file_name(file_path: str) -> str:
-    return file_path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
 
 
 def run_parse_headers(
@@ -19,6 +16,7 @@ def run_parse_headers(
     persist_path: str,
     vcf_build: str,
     vcf_tbi_path: str | None = None,
+    vcf_id: str | None = None,
 ) -> list[str]:
     vcf = cyvcf2.VCF(vcf_path)
     if vcf_tbi_path is None:
@@ -27,7 +25,7 @@ def run_parse_headers(
         vcf.set_index(vcf_tbi_path)
     pq_persist.root = persist_path
     samples = parse_header.parse_vcf_headers(
-        vcf_path, vcf, pq_persist.write_to_local_pq, vcf_build
+        vcf_id or vcf_path, vcf, pq_persist.write_to_local_pq, vcf_build
     )
     return [s.sample_id for s in samples]
 
@@ -54,36 +52,58 @@ def run(
     athena_mapping_path: str,
     mrn_mapping_path: str,
     vcf_tbi_path: str | None = None,
+    mapping_bucket: str | None = None,
+    should_download_files: bool = True,
+    download_path: str | None = None,
 ):
-    persist_path = str(pathlib.Path(persist_path) / get_file_name(vcf_path))
-    os.makedirs(persist_path, exist_ok=True)
-    sample_ids = run_parse_headers(vcf_path, persist_path, vcf_build, vcf_tbi_path)
-    samples_progress = rich_cli.init_progress("Samples", len(sample_ids))
-    samples_task_id = next(
-        task.id for task in samples_progress.tasks if task.description == "Samples"
-    )
-    sample_ids = [
-        [
-            data_types.SampleIndexPair(sample_id=s, sample_index=global_idx)
-            for global_idx, s in enumerate(
-                sample_ids[batch_start : batch_start + 50], start=batch_start
-            )
-        ]
-        for batch_start in range(0, len(sample_ids), 50)
-    ]
+    persist_path = utilities.get_persist_path(persist_path, vcf_path)
+    vcf_id = utilities.get_vcf_id(vcf_path)
 
-    for samples in sample_ids:
-        run_sample_hydrate(
-            samples,
+    with utilities.download_dir(download_path) as input_dir:
+        (
+            local_athena_mapping_path,
+            local_mrn_mapping_path,
+            local_vcf_path,
+            local_vcf_tbi_path,
+        ) = utilities.download_input_files_from_s3(
+            input_dir,
             athena_mapping_path,
             mrn_mapping_path,
-            persist_path,
-            vcf_build,
+            mapping_bucket,
             vcf_path,
+            vcf_tbi_path,
+            should_download_files,
         )
-        samples_progress.advance(samples_task_id, advance=len(samples))
-        if samples_progress.finished:
-            samples_progress.stop()
+
+        sample_ids = run_parse_headers(
+            local_vcf_path, persist_path, vcf_build, local_vcf_tbi_path, vcf_id
+        )
+        samples_progress = rich_cli.init_progress("Samples", len(sample_ids))
+        samples_task_id = next(
+            task.id for task in samples_progress.tasks if task.description == "Samples"
+        )
+        sample_ids = [
+            [
+                data_types.SampleIndexPair(sample_id=s, sample_index=global_idx)
+                for global_idx, s in enumerate(
+                    sample_ids[batch_start : batch_start + 50], start=batch_start
+                )
+            ]
+            for batch_start in range(0, len(sample_ids), 50)
+        ]
+
+        for samples in sample_ids:
+            run_sample_hydrate(
+                samples,
+                local_athena_mapping_path,
+                local_mrn_mapping_path,
+                persist_path,
+                vcf_build,
+                vcf_id,
+            )
+            samples_progress.advance(samples_task_id, advance=len(samples))
+            if samples_progress.finished:
+                samples_progress.stop()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -122,6 +142,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="WARN",
         help="Rich CLI log level (default: WARN).",
     )
+    parser.add_argument(
+        "--load-to-iceberg",
+        action="store_true",
+        help="Include to load parsed results to Iceberg tables",
+    )
 
     return parser
 
@@ -131,6 +156,26 @@ def main(argv: list[str] | None = None):
     parser = build_parser()
     args = parser.parse_args(argv)
     rich_cli.set_log_level(args.log_level)
+
+    config = utilities.get_genomics_configuration()
+    if args.load_to_iceberg:
+        config.validate_required_iceberg_settings()
+
+    vcf_build = args.vcf_build or config.default_vcf_build
+
+    is_s3_persist_path = not cfs.FsPath(args.persist_path).is_local
+    base_persist_path = (
+        args.persist_path if not is_s3_persist_path else config.default_persist_path
+    )
+
+    utilities.validate_header_args(
+        parser,
+        vcf_build,
+        args.mrn_mapping_path,
+        args.athena_mapping_path,
+        base_persist_path,
+    )
+    persist_path = utilities.get_persist_path(base_persist_path, args.vcf_path)
 
     rich_cli.print_panel(
         f"""VCF path: {args.vcf_path}
@@ -142,14 +187,24 @@ MRN mapping path: {args.mrn_mapping_path}""",
         title="VCF Parsing",
     )
 
-    return run(
+    run(
         vcf_path=args.vcf_path,
-        persist_path=args.persist_path,
-        vcf_build=args.vcf_build,
+        persist_path=base_persist_path,
+        vcf_build=vcf_build,
+        mapping_bucket=config.mapping_bucket,
         athena_mapping_path=args.athena_mapping_path,
         mrn_mapping_path=args.mrn_mapping_path,
         vcf_tbi_path=args.vcf_tbi_path,
     )
+
+    if args.load_to_iceberg:
+        local_s3_convert.convert_all_tables_to_iceberg(
+            local_s3_convert.HEADER_TABLES,
+            persist_path,
+            config.warehouse,
+            config.namespace,
+            config.output_bucket,
+        )
 
 
 if __name__ == "__main__":
