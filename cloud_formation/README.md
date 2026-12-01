@@ -48,7 +48,7 @@ aws ec2 describe-security-groups --filters Name=vpc-id,Values={VPC_ID} \
 
 ### Step 3: Deploy the Container Image
 
-The ECS task(s) rely on an image being available to pull that matches the name of the chosen environment. For example, if you deploy the `dev` environment, it will expect to pull the image from the `cumulus-genomics-etl-dev` registry in your AWS account. 
+The ECS task(s) rely on an image being available to pull that matches the [RegistryName](./template.yaml) and the name of the chosen environment. For example, if you deploy the `dev` environment and the `RegistryName` when you deploy the stack is `cumulus-genomics-etl`, it will expect to pull the image from the `cumulus-genomics-etl-dev` registry in your AWS account. 
 
 You can create this registry via the AWS console, selecting "mutable" for the image tag mutability, and `cumulus-genomics-etl-dev` as the namespace, or use a command similar to:
 
