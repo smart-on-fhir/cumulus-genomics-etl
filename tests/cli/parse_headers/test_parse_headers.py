@@ -114,7 +114,9 @@ class HeaderParser(unittest.TestCase):
         range_str = "headers"
         vcf = cyvcf2.VCF(f"tests/data/{vcf_name}")
         persist_fn = create_persist_fn(vcf_name, range_str, annotation_infos, vcf_list)
-        parse_header.parse_vcf_headers(f"tests/data/{vcf_name}", vcf, persist_fn, "hg38")
+        parse_header.parse_vcf_headers(
+            f"tests/data/{vcf_name}", vcf, persist_fn, "hg38"
+        )
 
         expected_vcfs = (
             [f"tests/data/{vcf_name}"],
