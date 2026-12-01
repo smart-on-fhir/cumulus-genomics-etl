@@ -4,9 +4,7 @@ import logging
 import cumulus_fhir_support as cfs
 import cyvcf2
 
-from cli import utilities
-from cli.hydrate_sample import deidentify, sample_query
-from cli.iceberg_processor import local_s3_convert
+from cli import utilities, hydrate_sample, iceberg_processor
 from cli.parse_headers import parse_header
 from shared import data_types, pq_persist, rich_cli
 
@@ -38,9 +36,9 @@ def run_sample_hydrate(
     build: str,
     vcf: str,
 ):
-    samples = sample_query.pull_sample_data(sample_ids, build, vcf, mrn_mapping_path)
-    samples = deidentify.populate_athena_codes(athena_mapping_path, samples)
-    samples = sample_query.hydrate_samples(samples, 1)
+    samples = hydrate_sample.sample_query.pull_sample_data(sample_ids, build, vcf, mrn_mapping_path)
+    samples = hydrate_sample.deidentify.populate_athena_codes(athena_mapping_path, samples)
+    samples = hydrate_sample.sample_query.hydrate_samples(samples, 1)
     pq_persist.root = persist_path
     pq_persist.write_to_local_pq(samples, "sample", build)
 
@@ -198,8 +196,8 @@ MRN mapping path: {args.mrn_mapping_path}""",
     )
 
     if args.load_to_iceberg:
-        local_s3_convert.convert_all_tables_to_iceberg(
-            local_s3_convert.HEADER_TABLES,
+        iceberg_processor.local_s3_convert.convert_all_tables_to_iceberg(
+            iceberg_processor.HEADER_TABLES,
             persist_path,
             config.warehouse,
             config.namespace,

@@ -3,8 +3,7 @@ import logging
 
 import cumulus_fhir_support as cfs
 
-from cli import header_cli, utilities, variant_cli
-from cli.iceberg_processor import local_s3_convert
+from cli import header_cli, iceberg_processor, utilities, variant_cli
 from shared import rich_cli
 
 
@@ -104,8 +103,8 @@ def main(argv: list[str] | None = None):
         )
 
         if args.load_to_iceberg:
-            local_s3_convert.convert_all_tables_to_iceberg(
-                local_s3_convert.HEADER_TABLES + local_s3_convert.VARIANT_TABLES,
+            iceberg_processor.local_s3_convert.convert_all_tables_to_iceberg(
+                iceberg_processor.HEADER_TABLES + iceberg_processor.VARIANT_TABLES,
                 persist_path,
                 config.warehouse,
                 config.namespace,

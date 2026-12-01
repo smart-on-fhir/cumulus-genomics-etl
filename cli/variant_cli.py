@@ -8,8 +8,7 @@ import warnings
 import cumulus_fhir_support as cfs
 import cyvcf2
 
-from cli import utilities
-from cli.iceberg_processor import local_s3_convert
+from cli import iceberg_processor, utilities
 from cli.parse_variants import parse_variant
 from shared import constants, data_types, pq_persist, rich_cli
 
@@ -208,8 +207,8 @@ def main(argv: list[str] | None = None):
     )
 
     if args.load_to_iceberg:
-        local_s3_convert.convert_all_tables_to_iceberg(
-            local_s3_convert.VARIANT_TABLES,
+        iceberg_processor.local_s3_convert.convert_all_tables_to_iceberg(
+            iceberg_processor.VARIANT_TABLES,
             persist_path,
             config.warehouse,
             config.namespace,
