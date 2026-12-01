@@ -4,7 +4,7 @@ import logging
 import cumulus_fhir_support as cfs
 import cyvcf2
 
-from cli import utilities, hydrate_sample, iceberg_processor
+from cli import hydrate_sample, iceberg_processor, utilities
 from cli.parse_headers import parse_header
 from shared import data_types, pq_persist, rich_cli
 
