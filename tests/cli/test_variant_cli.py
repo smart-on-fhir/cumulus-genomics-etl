@@ -7,7 +7,7 @@ from shared import constants
 
 
 def test_run_vcf_parse(tmpdir):
-    vcf_path = "test_data/test_integration.vcf.gz"
+    vcf_path = "tests/data/test_integration.vcf.gz"
     persist_path = pathlib.Path(tmpdir) / "test_integration"
 
     variant_cli.run_vcf_parse(

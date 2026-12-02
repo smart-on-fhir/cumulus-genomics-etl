@@ -2,8 +2,9 @@ import tempfile
 import unittest
 
 import cyvcf2
+import test_parse_variants
 
-from parse_variants import parse_variant, test_parse_variants
+from cli.parse_variants import parse_variant
 from shared import constants, data_types, iceberg_persist
 
 
@@ -15,10 +16,10 @@ class Persistence(unittest.TestCase):
         persist_fn = test_parse_variants.create_persist_fn(
             variants, sample_variants, annotations
         )
-        vcf = cyvcf2.VCF("test_data/test_integration.vcf.gz")
-        parse_variant.SEQ_REPO_DIR = "test_data/seqrepo_test_db"
+        vcf = cyvcf2.VCF("tests/data/test_integration.vcf.gz")
+        parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
         parse_variant.parse_variants(
-            file_name="test_data/test_integration.vcf",
+            file_name="tests/data/test_integration.vcf",
             persist_fn=persist_fn,
             range_str="chr1:1-9999",
             vcf=vcf,

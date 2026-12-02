@@ -1,4 +1,4 @@
-name: Ruff Linting
+name: Python Linting
 
 on:
   pull_request:
@@ -26,7 +26,7 @@ jobs:
       - name: Run Pylint just for imports
         env:
           PYTHONPATH: shared_src/python
-        run: uv run pylint shared_src parse_variants parse_headers cli --load-plugins=pylint_google_style_guide_imports_enforcing   --disable=all   --enable=only-importing-modules-is-allowed
+        run: uv run pylint shared_src cli --load-plugins=pylint_google_style_guide_imports_enforcing   --disable=all   --enable=only-importing-modules-is-allowed
       
       - name: Run Ruff check
         run: uv run ruff check .

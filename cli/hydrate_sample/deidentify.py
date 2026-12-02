@@ -2,7 +2,7 @@ import logging
 
 import duckdb
 
-from hydrate_sample import sample_query
+from cli.hydrate_sample import sample_query
 from shared import rich_cli
 
 logger = logging.getLogger()

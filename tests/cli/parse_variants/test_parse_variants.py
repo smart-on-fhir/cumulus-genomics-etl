@@ -1,6 +1,6 @@
 import cyvcf2
 
-from parse_variants import parse_variant
+from cli.parse_variants import parse_variant
 from shared import constants, data_types, iceberg_persist
 
 
@@ -50,9 +50,9 @@ def test_gene_annotation():
         sample_variants,
         annotations,
     )
-    vcf = cyvcf2.VCF("test_data/snapper_headers.vcf.gz")
+    vcf = cyvcf2.VCF("tests/data/snapper_headers.vcf.gz")
 
-    parse_variant.SEQ_REPO_DIR = "test_data/seqrepo_test_db"
+    parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
     parse_variant.parse_variants(
         file_name="test_multi_sample.vcf",
         persist_fn=persist_fn,
@@ -90,8 +90,8 @@ def test_multi_sample():
     )
     vcf_name = "test_multi_sample.vcf"
     range_str = ""
-    vcf = cyvcf2.VCF("test_data/test_multi_sample.vcf.gz")
-    parse_variant.SEQ_REPO_DIR = "test_data/seqrepo_test_db"
+    vcf = cyvcf2.VCF("tests/data/test_multi_sample.vcf.gz")
+    parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
     parse_variant.parse_variants(
         file_name="test_multi_sample.vcf",
         persist_fn=persist_fn,
@@ -152,10 +152,10 @@ def test_no_coverage_sample():
         sample_variants,
         annotations,
     )
-    parse_variant.SEQ_REPO_DIR = "test_data/seqrepo_test_db"
+    parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
     vcf_name = "test_no_coverage.vcf.gz"
     range_str = ""
-    vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
+    vcf = cyvcf2.VCF(f"tests/data/{vcf_name}")
     parse_variant.parse_variants(
         file_name=vcf_name,
         persist_fn=persist_fn,
@@ -210,8 +210,8 @@ def test_no_sample():
     )
     vcf_name = "test_no_sample.vcf.gz"
     range_str = ""
-    vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
-    parse_variant.SEQ_REPO_DIR = "test_data/seqrepo_test_db"
+    vcf = cyvcf2.VCF(f"tests/data/{vcf_name}")
+    parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
     parse_variant.parse_variants(
         file_name=vcf_name,
         persist_fn=persist_fn,

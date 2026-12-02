@@ -3,7 +3,7 @@ from unittest import mock
 import cyvcf2
 import pytest
 
-from parse_variants import parse_annotation
+from cli.parse_variants import parse_annotation
 from shared import data_types, parse_annotation_headers
 
 
@@ -72,7 +72,7 @@ def test_process_num_arr_annotation():
 def test_extract_annotations(
     variant_index, annotation_key, expected_strings, expected_nums
 ):
-    vcf = cyvcf2.VCF("test_data/snapper_headers.vcf")
+    vcf = cyvcf2.VCF("tests/data/snapper_headers.vcf")
     headers = parse_annotation_headers.parse_annotation_headers(vcf)
     meta = parse_annotation_headers.create_annotation_meta_map(headers)
     sub_meta = parse_annotation_headers.create_sub_annotation_meta_map(headers)

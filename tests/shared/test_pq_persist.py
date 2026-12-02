@@ -176,11 +176,12 @@ test_data: list[PQData] = [
 
 
 @pytest.mark.parametrize("data_obj", test_data)
-def test_write_to_local_pq_round_trip(data_obj: PQData):
+def test_write_to_local_pq_round_trip(data_obj: PQData, monkeypatch):
     with tempfile.TemporaryDirectory() as tmpdir:
         to_persist = populate_test_data(data_obj)
-        pq_persist.uuid_gen = lambda: "test-uuid"
-        pq_persist.root = tmpdir
+        monkeypatch.setattr(pq_persist, "uuid_gen", lambda: "test-uuid")
+        monkeypatch.setattr(pq_persist, "root", tmpdir, raising=False)
+        monkeypatch.setattr(pq_persist, "iceberg_schemas", {})
         pq_persist.write_to_local_pq(to_persist, data_obj.batch_id, data_obj.vcf_name)
         table_dir = (
             pathlib.Path(tmpdir) / f"{to_persist.table_name()}_test-uuid.parquet"
@@ -203,15 +204,21 @@ def populate_test_data(
 
 
 @pytest.mark.parametrize("data_obj", test_data)
-def test_write_to_s3_pq_round_trip(data_obj: PQData):
+def test_write_to_s3_pq_round_trip(data_obj: PQData, monkeypatch, tmp_path):
     bucket_name = "mock-genomics-bucket"
     with moto.mock_aws():
         s3_client = boto3.client("s3", region_name="us-east-1")
         s3_client.create_bucket(Bucket=bucket_name)
-        pq_persist.s3 = s3_client
-        pq_persist.bucket = bucket_name
+        monkeypatch.setattr(pq_persist, "s3", s3_client, raising=False)
+        monkeypatch.setattr(pq_persist, "bucket", bucket_name, raising=False)
+        monkeypatch.setattr(pq_persist, "iceberg_schemas", {})
+        # pyiceberg's S3 filesystem bypasses moto, so source the schema locally
+        monkeypatch.setattr(pq_persist, "root", str(tmp_path), raising=False)
+        monkeypatch.setattr(
+            pq_persist, "schema_from_s3_iceberg", pq_persist.schema_from_local_iceberg
+        )
         to_persist = populate_test_data(data_obj)
-        pq_persist.uuid_gen = lambda: "test-uuid"
+        monkeypatch.setattr(pq_persist, "uuid_gen", lambda: "test-uuid")
 
         pq_persist.write_to_s3_pq(to_persist, data_obj.batch_id, data_obj.vcf_name)
 

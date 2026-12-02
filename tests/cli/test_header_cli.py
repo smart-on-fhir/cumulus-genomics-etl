@@ -7,15 +7,15 @@ from shared import constants
 
 
 def test_run_parse_headers(tmpdir):
-    vcf_path = "test_data/test_integration.vcf"
+    vcf_path = "tests/data/test_integration.vcf"
     persist_path = pathlib.Path(tmpdir)
 
     header_cli.run(
         vcf_path=vcf_path,
         persist_path=str(persist_path),
         vcf_build="GRCh38",
-        athena_mapping_path="test_data/fake_mrn_mapping.csv",
-        mrn_mapping_path="test_data/fake_sample_mapping.csv",
+        athena_mapping_path="tests/data/fake_mrn_mapping.csv",
+        mrn_mapping_path="tests/data/fake_sample_mapping.csv",
     )
 
     output_path = persist_path / "test_integration"

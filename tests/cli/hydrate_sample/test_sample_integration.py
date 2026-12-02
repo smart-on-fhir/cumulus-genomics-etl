@@ -4,7 +4,7 @@ from pathlib import Path
 import pyarrow.parquet as pq
 
 from cli import header_cli
-from hydrate_sample import sample_query
+from cli.hydrate_sample import sample_query
 from shared import constants, data_types, iceberg_persist, pq_persist
 
 

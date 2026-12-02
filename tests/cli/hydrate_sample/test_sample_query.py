@@ -1,6 +1,6 @@
 import unittest
 
-from hydrate_sample import sample_query
+from cli.hydrate_sample import sample_query
 from shared import data_types
 
 

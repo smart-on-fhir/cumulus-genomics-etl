@@ -3,7 +3,7 @@ from typing import cast
 
 import cyvcf2
 
-from parse_headers import parse_header
+from cli.parse_headers import parse_header
 from shared import constants, data_types, iceberg_persist
 
 
@@ -49,9 +49,9 @@ class HeaderParser(unittest.TestCase):
         vcf_name = "test_integration.vcf.gz"
         range_str = "headers"
         persist_fn = create_persist_fn(vcf_name, range_str, annotation_infos, vcf_list)
-        vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
+        vcf = cyvcf2.VCF(f"tests/data/{vcf_name}")
         samples = parse_header.parse_vcf_headers(
-            f"test_data/{vcf_name}", vcf, persist_fn, "GRCh38"
+            f"tests/data/{vcf_name}", vcf, persist_fn, "GRCh38"
         )
 
         expected_samples = [
@@ -93,7 +93,7 @@ class HeaderParser(unittest.TestCase):
             ],
         )
         expected_vcfs = (
-            [f"test_data/{vcf_name}"],
+            [f"tests/data/{vcf_name}"],
             ["ignore"],
             ["GRCh38"],
             [["SAMPLE1", "SAMPLE2"]],
@@ -112,12 +112,14 @@ class HeaderParser(unittest.TestCase):
         vcf_list = data_types.VCFList([], [], [], [])
         vcf_name = "snapper_headers.vcf.gz"
         range_str = "headers"
-        vcf = cyvcf2.VCF(f"test_data/{vcf_name}")
+        vcf = cyvcf2.VCF(f"tests/data/{vcf_name}")
         persist_fn = create_persist_fn(vcf_name, range_str, annotation_infos, vcf_list)
-        parse_header.parse_vcf_headers(f"test_data/{vcf_name}", vcf, persist_fn, "hg38")
+        parse_header.parse_vcf_headers(
+            f"tests/data/{vcf_name}", vcf, persist_fn, "hg38"
+        )
 
         expected_vcfs = (
-            [f"test_data/{vcf_name}"],
+            [f"tests/data/{vcf_name}"],
             ["ignore"],
             ["hg38"],
             [["BCH-NOT-PHI-1"]],
