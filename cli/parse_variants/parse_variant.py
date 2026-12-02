@@ -11,7 +11,7 @@ from cli.parse_variants import parse_annotation
 from shared import (
     constants,
     data_types,
-    iceberg_persist,
+    delta_persist,
     parse_annotation_headers,
     rich_cli,
 )
@@ -34,7 +34,7 @@ def parse_variants(
     file_name: str,
     vcf: cyvcf2.VCF,
     range_str: str,
-    persist_fn: iceberg_persist.PersistFn,
+    persist_fn: delta_persist.PersistFn,
     # VRS ID is a universal identifier for a variant.
     # You can read about it here: https://www.ga4gh.org/product/variation-representation/
     # tl;dr: it's a hash of the coordinates and reference genome
@@ -103,7 +103,7 @@ def get_vrs_id(variant: cyvcf2.Variant, key: str) -> str:
 
 
 def persist_batch(
-    persist_fn: iceberg_persist.PersistFn,
+    persist_fn: delta_persist.PersistFn,
     batch: data_types.Batch,
     range_str: str,
     vcf: str,
