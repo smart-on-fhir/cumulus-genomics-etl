@@ -4,8 +4,8 @@ import logging
 import cyvcf2
 
 from cli import utilities
-from cli.hydrate_sample import deidentify, sample_query
 from cli.delta_lake import local_s3_convert
+from cli.hydrate_sample import deidentify, sample_query
 from cli.parse_headers import parse_header
 from shared import data_types, delta_persist, rich_cli
 
