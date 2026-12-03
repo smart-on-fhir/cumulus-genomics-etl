@@ -161,9 +161,6 @@ class SampleList(SchemaBackedDataDict):
     def clear_table_fields(self) -> str:
         return "_vcf_id"
 
-    def merge_keys(self) -> list[str]:
-        return []
-
 
 class SchemaBackedDataObject:
     def table_name(self) -> str:
@@ -209,9 +206,6 @@ class SampleAliasList(SchemaBackedDataObject):
         self.sample_id.append(row[0])
         self.alias.append(row[1])
 
-    def merge_keys(self) -> list[str]:
-        return []
-
     def __len__(self) -> int:
         return len(self.sample_id)
 
@@ -233,9 +227,6 @@ class MrnAliasList(SchemaBackedDataObject):
     def add_row(self, row: tuple):
         self.mrn.append(row[0])
         self.alias.append(row[1])
-
-    def merge_keys(self) -> list[str]:
-        return []
 
     def __len__(self) -> int:
         return len(self.mrn)
@@ -292,9 +283,6 @@ class AnnotationInfoList(SchemaBackedDataObject):
         # Shared across VCFs, so there is no per-VCF column to clear by
         return None
 
-    def merge_keys(self) -> list[str]:
-        return ["key"]
-
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
             self.key,
@@ -343,9 +331,6 @@ class ParsedVariantList(SchemaBackedDataObject):
     def partition_by(self) -> list[str]:
         return parsed_variant_partitions
 
-    def merge_keys(self) -> list[str]:
-        return ["vrs_id"]
-
     def clear_table_fields(self) -> None:
         # Shared across VCFs, so there is no per-VCF column to clear by
         return None
@@ -386,9 +371,6 @@ class SampleVariantList(SchemaBackedDataObject):
 
     def partition_by(self) -> list[str]:
         return sample_variant_partitions
-
-    def merge_keys(self) -> list[str]:
-        return ["vrs_id", "genotype", constants.SHARED_COLUMNS_VCF_ID]
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
@@ -431,9 +413,6 @@ class AnnotationList(SchemaBackedDataObject):
     def clear_table_fields(self) -> None:
         # Shared across VCFs, so there is no per-VCF column to clear by
         return None
-
-    def merge_keys(self) -> list[str]:
-        return ["vrs_id", "key"]
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
@@ -497,9 +476,6 @@ class VCFList(SchemaBackedDataObject):
         self.date_parsed.append(row[1])
         self.builds.append(row[2])
         self.sample_ids.append(row[3])
-
-    def merge_keys(self) -> list[str]:
-        return []
 
     def __len__(self) -> int:
         return len(self.file_names)

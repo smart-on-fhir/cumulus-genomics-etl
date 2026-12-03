@@ -42,7 +42,6 @@ def upload_table(table: str, staging_path: str, persist_path: str, vcf_id: str) 
     delta_persist.write_delta_table(
         local_path,
         uri,
-        table_meta.merge_keys(),
         vcf_id,
         table_meta.clear_table_fields(),
         table_meta.partition_by() or None,
