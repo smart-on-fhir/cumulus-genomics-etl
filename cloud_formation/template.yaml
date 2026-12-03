@@ -536,8 +536,10 @@ Resources:
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample/"
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample_alias/"
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__mrn_alias/"
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics_annotation/"
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__annotation_info/"
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__variant/"
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics_vcf/"
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample_variant/"
           CreateNativeDeltaTable: true
           WriteManifest: false
