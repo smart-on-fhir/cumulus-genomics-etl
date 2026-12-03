@@ -51,6 +51,7 @@ def clear_local_pq(tables: list[data_types.PADataType]) -> None:
 def write_delta_table(
     staging_dir: pathlib.Path,
     table_uri: str,
+    merge_keys: list[str],
     vcf_id: str,
     column_name: str | None,
     partition_by: list[str] | None = None,
@@ -58,27 +59,30 @@ def write_delta_table(
 ):
     staged = dataset.dataset(staging_dir, format="parquet")
     reader = RecordBatchReader.from_batches(staged.schema, staged.to_batches())
-    if column_name is None:
+    if not deltalake.DeltaTable.is_deltatable(
+        table_uri, storage_options=storage_options
+    ):
         deltalake.write_deltalake(
             table_uri,
             reader,
-            mode="append",
             partition_by=partition_by,
             storage_options=storage_options,
         )
-    elif deltalake.DeltaTable.is_deltatable(table_uri, storage_options=storage_options):
-        deltalake.write_deltalake(
-            table_uri,
-            reader,
-            mode="overwrite",
-            predicate=f"{column_name} = '{vcf_id}'",
-            partition_by=partition_by,
-            storage_options=storage_options,
+    elif column_name is None:
+        keys = (partition_by or []) + merge_keys
+        predicate = " AND ".join(f"t.{c} = s.{c}" for c in dict.fromkeys(keys))
+        (
+            deltalake.DeltaTable(table_uri, storage_options=storage_options)
+            .merge(reader, predicate=predicate, source_alias="s", target_alias="t")
+            .when_not_matched_insert_all()
+            .execute()
         )
     else:
         deltalake.write_deltalake(
             table_uri,
             reader,
+            mode="overwrite",
+            predicate=f"{column_name} = '{vcf_id}'",
             partition_by=partition_by,
             storage_options=storage_options,
         )

@@ -171,14 +171,9 @@ def main(argv: list[str] | None = None):
     )
     staging_path = utilities.get_persist_path(config.staging_path, args.vcf_path)
 
-    if not args.vcf_tbi_path:
-        vcf_tbi_path = f"{args.vcf_path}.tbi"
-    else:
-        vcf_tbi_path = args.vcf_tbi_path
-
     rich_cli.print_panel(
         f"""VCF path: {args.vcf_path}
-TBI path: {vcf_tbi_path}
+TBI path: {args.vcf_tbi_path}
 Output path: {persist_path}
 VCF build: {args.vcf_build}
 Athena mapping path: {args.athena_mapping_path}
@@ -193,7 +188,7 @@ MRN mapping path: {args.mrn_mapping_path}""",
         mapping_bucket=config.mapping_bucket,
         athena_mapping_path=args.athena_mapping_path,
         mrn_mapping_path=args.mrn_mapping_path,
-        vcf_tbi_path=vcf_tbi_path,
+        vcf_tbi_path=args.vcf_tbi_path,
     )
 
     local_s3_convert.upload_all_tables(

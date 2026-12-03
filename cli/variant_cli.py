@@ -175,11 +175,6 @@ def main(argv: list[str] | None = None):
 
     utilities.validate_variant_args(parser, vcf_build, args.gene_col, persist_path)
     staging_path = utilities.get_persist_path(config.staging_path, args.vcf_path)
-    
-    if not args.vcf_tbi_path:
-        vcf_tbi_path = f"{args.vcf_path}.tbi"
-    else:
-        vcf_tbi_path = args.vcf_tbi_path
 
     rich_cli.print_panel(
         f"[bold cyan]Parsing VCF {args.vcf_path}[/bold cyan]\n"
@@ -187,7 +182,7 @@ def main(argv: list[str] | None = None):
         f"VCF build: {args.vcf_build}\n"
         f"VRS ID column: {args.vrs_id_col}\n"
         f"Gene column: {args.gene_col}\n"
-        f"VCF TBI path: {vcf_tbi_path}",
+        f"VCF TBI path: {args.vcf_tbi_path}",
         title="VCF Parsing",
     )
     run_vcf_parse(
@@ -195,7 +190,7 @@ def main(argv: list[str] | None = None):
         persist_path=staging_path,
         vrs_id_col=args.vrs_id_col,
         gene_col=args.gene_col,
-        vcf_tbi_path=vcf_tbi_path,
+        vcf_tbi_path=args.vcf_tbi_path,
     )
 
     local_s3_convert.upload_all_tables(
