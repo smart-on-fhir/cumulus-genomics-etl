@@ -14,26 +14,14 @@ from shared import rich_cli
 
 class GenomicsConfiguration(pydantic.BaseModel):
     output_bucket: str | None = pydantic.Field(None, alias="ATHENA_OUTPUT_BUCKET")
-    warehouse: str | None = pydantic.Field(None, alias="ATHENA_GENOMICS_WAREHOUSE")
-    namespace: str | None = pydantic.Field(None, alias="ATHENA_GENOMICS_NAMESPACE")
     mapping_bucket: str | None = pydantic.Field(None, alias="MAPPING_BUCKET")
     default_vcf_build: str | None = pydantic.Field(None, alias="DEFAULT_VCF_BUILD")
+    # Root of the Delta tables, local or s3://
     default_persist_path: str | None = pydantic.Field(
         None, alias="DEFAULT_PERSIST_PATH"
     )
-
-    def validate_required_iceberg_settings(self) -> None:
-        msg = ""
-        if not self.output_bucket:
-            msg += "Missing Athena output bucket env var (ATHENA_OUTPUT_BUCKET). \n"
-        if not self.warehouse:
-            msg += "Missing Athena warehouse env var (ATHENA_GENOMICS_WAREHOUSE). \n"
-        if not self.namespace:
-            msg += "Missing Athena namespace env var (ATHENA_GENOMICS_NAMESPACE). \n"
-        if msg:
-            sys.exit(
-                f"--load-to-iceberg requires environment variables, but some are not available.\n {msg}"
-            )
+    # Local scratch space for parquet files before they are committed to Delta
+    staging_path: str = pydantic.Field("/tmp/genomics-etl", alias="STAGING_PATH")
 
 
 def validate_header_args(

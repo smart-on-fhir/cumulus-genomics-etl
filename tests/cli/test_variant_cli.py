@@ -20,7 +20,7 @@ def test_run_vcf_parse(tmpdir):
         return [
             row
             for path in persist_path.glob(
-                f"{constants.GENOMICS_DB_PREFIX}{table_name}_*.parquet"
+                f"{constants.GENOMICS_DB_PREFIX}{table_name}/*.parquet"
             )
             for row in pq.read_table(path).to_pylist()
         ]

@@ -4,25 +4,18 @@ import json
 import logging
 import os
 
-import boto3
-
-from shared import constants, data_types, iceberg_persist
+from shared import constants, data_types, delta_persist
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
-s3 = boto3.client("s3")
 
-destination_bucket = os.environ.get("ATHENA_OUTPUT_BUCKET", "NO_BUCKET")
-local_destination = os.environ.get("LOCAL_OUTPUT_DIR", "NO_DIR")
-database = iceberg_persist.Database(destination_bucket, s3, local_destination)
+persist_path = os.environ.get("PERSIST_PATH")
 
 
 def lambda_handler(event, context):
-    if destination_bucket == "NO_BUCKET" and local_destination == "NO_DIR":
-        logger.error(
-            "No destination bucket or local destination provided in environment variables."
-        )
-        return {"statusCode": 500, "message": "No destination bucket configured."}
+    if not persist_path:
+        logger.error("No persist path provided in environment variables.")
+        return {"statusCode": 500, "message": "No persist path configured."}
     records = event.get("Records", [])
     sample_aliases, mrn_aliases = unmarshall_records(records)
     logger.info(
@@ -31,12 +24,10 @@ def lambda_handler(event, context):
         len(mrn_aliases),
     )
 
-    if destination_bucket == "NO_BUCKET":
-        database.write_to_fs_iceberg(sample_aliases, "", "")
-        database.write_to_fs_iceberg(mrn_aliases, "", "")
-    else:
-        database.write_to_s3_iceberg(sample_aliases, "", "")
-        database.write_to_s3_iceberg(mrn_aliases, "", "")
+    delta_persist.write_rows_to_delta(
+        sample_aliases, persist_path, ["sample_id", "alias"]
+    )
+    delta_persist.write_rows_to_delta(mrn_aliases, persist_path, ["mrn", "alias"])
 
     return {
         "statusCode": 200,

@@ -1,7 +1,7 @@
 import cyvcf2
 
 from cli.parse_variants import parse_variant
-from shared import constants, data_types, iceberg_persist
+from shared import constants, data_types, delta_persist
 
 
 def get_nth_variant(vcf: cyvcf2.VCF, index: int) -> cyvcf2.Variant | None:
@@ -15,7 +15,7 @@ def create_persist_fn(
     variants: data_types.ParsedVariantList,
     sample_variants: data_types.SampleVariantList,
     annotations: data_types.AnnotationList,
-) -> iceberg_persist.PersistFn:
+) -> delta_persist.PersistFn:
     def persist_fn(
         add_from: data_types.SchemaBackedDataObject, range_str: str, vcf_name: str
     ):

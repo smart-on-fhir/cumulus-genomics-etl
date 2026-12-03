@@ -248,8 +248,7 @@ Resources:
                           "--vcf-build", "$.body.vcf_build",
                           "--vcf-tbi-path", "$.body.vcf_tbi_path",
                           "--vrs-id-col", "$.body.vrs_id_column",
-                          "--gene-col", "$.body.gene_column",
-                          "--load-to-iceberg"]
+                          "--gene-col", "$.body.gene_column"]
 
   VcfParsingPipeRole:
     Type: AWS::IAM::Role
@@ -517,30 +516,14 @@ Resources:
                 - s3:AbortMultipartUpload
               Resource:
                 - !Sub '${AthenaGenomicsBucket.Arn}/*'
-            - Effect: Allow
-              Action:
-                - glue:CreateDatabase
-                - glue:GetDatabase
-                - glue:CreateTable
-                - glue:GetTable
-                - glue:UpdateTable
-                - glue:DeleteTable
-                - glue:GetPartitions
-                - glue:GetPartition
-                - glue:BatchGetPartition
-                - glue:CreatePartition
-                - glue:UpdatePartition
-                - glue:DeletePartition
-              Resource:
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/${AthenaGenomicsNamespace}_${Environment}'
-                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/${AthenaGenomicsNamespace}_${Environment}/*'
       Timeout: 900
       MemorySize: 10240
+      # Delta commits to S3 aren't safe with concurrent writers and no locking
+      # provider, so only ever run one invocation at a time
+      ReservedConcurrentExecutions: 1
       Environment:
         Variables:
-          ATHENA_OUTPUT_BUCKET: !Ref AthenaGenomicsBucket
-          ATHENA_GENOMICS_NAMESPACE: !Sub "${AthenaGenomicsNamespace}_${Environment}"
+          PERSIST_PATH: !Sub "s3://${AthenaGenomicsBucket}/delta"
       Events:
         AliasQueue:
           Type: SQS
@@ -604,17 +587,13 @@ Resources:
           Environment:
             - Name: ATHENA_OUTPUT_BUCKET
               Value: !Ref AthenaGenomicsBucket
-            - Name: ATHENA_GENOMICS_WAREHOUSE
-              Value: !Sub "s3://${AthenaGenomicsBucket}/warehouse"
-            - Name: ATHENA_GENOMICS_NAMESPACE
-              Value: !Sub "${AthenaGenomicsNamespace}_${Environment}"
             - Name: MAPPING_BUCKET
               Value: !Ref SampleMappingBucket
             - Name: CHUNK_SIZE_ROWS
               Value: '15000'
             - Name: DEFAULT_VCF_BUILD
               Value: !Ref DefaultVcfBuild
-            - Name: DEFAULT_PERSIST_PATH
+            - Name: STAGING_PATH
               Value: !Ref DefaultPersistPath
           MountPoints: []
           VolumesFrom: []

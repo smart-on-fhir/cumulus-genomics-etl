@@ -6,9 +6,9 @@ GA4GH VRS ID.
 
 ## Setup
 
-1. Install project dependencies: `uv sync`
-2. Initialize seqrepo: `uv run seqrepo init`
-3. Download the latest database: `uv run seqrepo pull -i 2024-12-20`
+1. Source the project venv: `source .venv/bin/activate`
+2. Initialize seqrepo: `seqrepo init`
+3. Download the latest database: `seqrepo pull -i 2024-12-20`
 
 ## Usage
 
@@ -32,3 +32,4 @@ the column name in the annotated VCFs
 - `output` will default to the same directory as the input VCF
 but with `.annotated` added to the extension. We encourage you
 to specify an output path to avoid mount related breakages.
+

@@ -4,7 +4,7 @@ import os
 
 import cyvcf2
 
-from shared import data_types, iceberg_persist, parse_annotation_headers, rich_cli
+from shared import data_types, delta_persist, parse_annotation_headers, rich_cli
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -17,7 +17,7 @@ def _task_id(progress, description):
 def parse_vcf_headers(
     vcf_file_key: str,
     vcf: cyvcf2.VCF,
-    persist_fn: iceberg_persist.PersistFn,
+    persist_fn: delta_persist.PersistFn,
     build: str,
 ) -> list[data_types.SampleShell]:
     progress = rich_cli.init_progress("Annotation headers", 2)

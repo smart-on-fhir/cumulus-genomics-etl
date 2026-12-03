@@ -1,14 +1,13 @@
 import argparse
 import logging
 
-import cumulus_fhir_support as cfs
 import cyvcf2
 
 from cli import utilities
 from cli.hydrate_sample import deidentify, sample_query
-from cli.iceberg_processor import local_s3_convert
+from cli.delta_lake import local_s3_convert
 from cli.parse_headers import parse_header
-from shared import data_types, pq_persist, rich_cli
+from shared import data_types, delta_persist, rich_cli
 
 
 def run_parse_headers(
@@ -23,9 +22,16 @@ def run_parse_headers(
         rich_cli.info("TBI not specified. Assuming same path as VCF.")
     else:
         vcf.set_index(vcf_tbi_path)
-    pq_persist.root = persist_path
+    delta_persist.root = persist_path
+    delta_persist.clear_local_pq(
+        [
+            data_types.VCFList([], [], [], []),
+            data_types.AnnotationInfoList(),
+            data_types.SampleList([]),
+        ]
+    )
     samples = parse_header.parse_vcf_headers(
-        vcf_id or vcf_path, vcf, pq_persist.write_to_local_pq, vcf_build
+        vcf_id or vcf_path, vcf, delta_persist.write_to_local_pq, vcf_build
     )
     return [s.sample_id for s in samples]
 
@@ -41,8 +47,8 @@ def run_sample_hydrate(
     samples = sample_query.pull_sample_data(sample_ids, build, vcf, mrn_mapping_path)
     samples = deidentify.populate_athena_codes(athena_mapping_path, samples)
     samples = sample_query.hydrate_samples(samples, 1)
-    pq_persist.root = persist_path
-    pq_persist.write_to_local_pq(samples, "sample", build)
+    delta_persist.root = persist_path
+    delta_persist.write_to_local_pq(samples, "sample", build)
 
 
 def run(
@@ -114,8 +120,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--vcf-path", required=True, help="Path to the VCF file.")
     parser.add_argument(
         "--persist-path",
-        required=True,
-        help="Directory where parquet files will be written.",
+        help="Root of the Delta tables, local directory or s3://bucket/prefix "
+        "(default: DEFAULT_PERSIST_PATH env).",
     )
     parser.add_argument(
         "--vcf-build",
@@ -142,11 +148,6 @@ def build_parser() -> argparse.ArgumentParser:
         default="WARN",
         help="Rich CLI log level (default: WARN).",
     )
-    parser.add_argument(
-        "--load-to-iceberg",
-        action="store_true",
-        help="Include to load parsed results to Iceberg tables",
-    )
 
     return parser
 
@@ -158,29 +159,22 @@ def main(argv: list[str] | None = None):
     rich_cli.set_log_level(args.log_level)
 
     config = utilities.get_genomics_configuration()
-    if args.load_to_iceberg:
-        config.validate_required_iceberg_settings()
-
     vcf_build = args.vcf_build or config.default_vcf_build
-
-    is_s3_persist_path = not cfs.FsPath(args.persist_path).is_local
-    base_persist_path = (
-        args.persist_path if not is_s3_persist_path else config.default_persist_path
-    )
+    persist_path = args.persist_path or config.default_persist_path
 
     utilities.validate_header_args(
         parser,
         vcf_build,
         args.mrn_mapping_path,
         args.athena_mapping_path,
-        base_persist_path,
+        persist_path,
     )
-    persist_path = utilities.get_persist_path(base_persist_path, args.vcf_path)
+    staging_path = utilities.get_persist_path(config.staging_path, args.vcf_path)
 
     rich_cli.print_panel(
         f"""VCF path: {args.vcf_path}
 TBI path: {args.vcf_tbi_path}
-Output path: {args.persist_path}
+Output path: {persist_path}
 VCF build: {args.vcf_build}
 Athena mapping path: {args.athena_mapping_path}
 MRN mapping path: {args.mrn_mapping_path}""",
@@ -189,7 +183,7 @@ MRN mapping path: {args.mrn_mapping_path}""",
 
     run(
         vcf_path=args.vcf_path,
-        persist_path=base_persist_path,
+        persist_path=config.staging_path,
         vcf_build=vcf_build,
         mapping_bucket=config.mapping_bucket,
         athena_mapping_path=args.athena_mapping_path,
@@ -197,14 +191,12 @@ MRN mapping path: {args.mrn_mapping_path}""",
         vcf_tbi_path=args.vcf_tbi_path,
     )
 
-    if args.load_to_iceberg:
-        local_s3_convert.convert_all_tables_to_iceberg(
-            local_s3_convert.HEADER_TABLES,
-            persist_path,
-            config.warehouse,
-            config.namespace,
-            config.output_bucket,
-        )
+    local_s3_convert.upload_all_tables(
+        local_s3_convert.HEADER_TABLES,
+        staging_path,
+        persist_path,
+        utilities.get_vcf_id(args.vcf_path),
+    )
 
 
 if __name__ == "__main__":

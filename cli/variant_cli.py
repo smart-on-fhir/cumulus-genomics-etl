@@ -5,13 +5,12 @@ import os
 import pathlib
 import warnings
 
-import cumulus_fhir_support as cfs
 import cyvcf2
 
 from cli import utilities
-from cli.iceberg_processor import local_s3_convert
+from cli.delta_lake import local_s3_convert
 from cli.parse_variants import parse_variant
-from shared import constants, data_types, pq_persist, rich_cli
+from shared import constants, data_types, delta_persist, rich_cli
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -53,7 +52,7 @@ def calculate_chromosome_counts(
                 counts[variant.CHROM] = counts.get(variant.CHROM, 0) + 1
     finally:
         vcf.close()
-    rich_cli.rich_table(counts, width=5, title="Chromosome Counts")
+    rich_cli.rich_table(counts, width=5, title="Variant Counts by Chromosome")
     return counts
 
 
@@ -82,16 +81,15 @@ def run_vcf_parse(
             )
         if vcf_tbi_path is None:
             rich_cli.info("TBI not specified. Assuming same path as VCF.")
-        rich_cli.debug(f"Parquets will be persisted to {persist_path}")
-        pq_persist.root = persist_path
-        rich_cli.info("Initializing database...")
-        for rows in [
-            data_types.ParsedVariantList(),
-            data_types.AnnotationList(),
-            data_types.SampleVariantList(),
-        ]:
-            rich_cli.debug(f"Initializing table {rows.table_name()}")
-            pq_persist.schema_from_local_iceberg(rows).as_arrow()
+        rich_cli.debug(f"Parquets will be staged in {persist_path}")
+        delta_persist.root = persist_path
+        delta_persist.clear_local_pq(
+            [
+                data_types.ParsedVariantList(),
+                data_types.AnnotationList(),
+                data_types.SampleVariantList(),
+            ]
+        )
 
         chromosome_counts = calculate_chromosome_counts(vcf_path, vcf_tbi_path)
         if _has_vcf_index(vcf_path, vcf_tbi_path):
@@ -111,7 +109,7 @@ def run_vcf_parse(
                     vcf_id,
                     vcf,
                     chrom,
-                    pq_persist.write_to_local_pq,
+                    delta_persist.write_to_local_pq,
                     vrs_id_col,
                     gene_col,
                     chromosome_counts[chrom],
@@ -133,8 +131,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--persist-path",
-        required=True,
-        help="Persist destination path.",
+        help="Root of the Delta tables, local directory or s3://bucket/prefix "
+        "(default: DEFAULT_PERSIST_PATH env).",
     )
     parser.add_argument(
         "--vrs-id-col",
@@ -161,11 +159,6 @@ def build_parser() -> argparse.ArgumentParser:
         default="WARN",
         help="Rich CLI log level (default: WARN).",
     )
-    parser.add_argument(
-        "--load-to-iceberg",
-        action="store_true",
-        help="Include to load parsed results to Iceberg tables",
-    )
 
     return parser
 
@@ -177,18 +170,11 @@ def main(argv: list[str] | None = None):
     rich_cli.set_log_level(args.log_level)
 
     config = utilities.get_genomics_configuration()
-    if args.load_to_iceberg:
-        config.validate_required_iceberg_settings()
-
     vcf_build = args.vcf_build or config.default_vcf_build
+    persist_path = args.persist_path or config.default_persist_path
 
-    is_s3_persist_path = not cfs.FsPath(args.persist_path).is_local
-    base_persist_path = (
-        args.persist_path if not is_s3_persist_path else config.default_persist_path
-    )
-
-    utilities.validate_variant_args(parser, vcf_build, args.gene_col, base_persist_path)
-    persist_path = utilities.get_persist_path(base_persist_path, args.vcf_path)
+    utilities.validate_variant_args(parser, vcf_build, args.gene_col, persist_path)
+    staging_path = utilities.get_persist_path(config.staging_path, args.vcf_path)
 
     rich_cli.print_panel(
         f"[bold cyan]Parsing VCF {args.vcf_path}[/bold cyan]\n"
@@ -201,20 +187,18 @@ def main(argv: list[str] | None = None):
     )
     run_vcf_parse(
         vcf_path=args.vcf_path,
-        persist_path=persist_path,
+        persist_path=staging_path,
         vrs_id_col=args.vrs_id_col,
         gene_col=args.gene_col,
         vcf_tbi_path=args.vcf_tbi_path,
     )
 
-    if args.load_to_iceberg:
-        local_s3_convert.convert_all_tables_to_iceberg(
-            local_s3_convert.VARIANT_TABLES,
-            persist_path,
-            config.warehouse,
-            config.namespace,
-            config.output_bucket,
-        )
+    local_s3_convert.upload_all_tables(
+        local_s3_convert.VARIANT_TABLES,
+        staging_path,
+        persist_path,
+        utilities.get_vcf_id(args.vcf_path),
+    )
 
 
 if __name__ == "__main__":
