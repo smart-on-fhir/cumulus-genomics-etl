@@ -12,15 +12,15 @@ GA4GH VRS ID.
 
 ## Usage
 
-Make sure you have a vcf.gz and the corresponding tbi. 
+Make sure you have a vcf.gz and the corresponding tbi.
 
 ```bash
-python3 -m preprocessing.add_vrs_to_vcf \
-  --vcf /path/to/my/vcf_file.vcf.gz \
+uv run python -m preprocessing.add_vrs_to_vcf \
+  --vcf ./tests/data/test_no_vrs.vcf.gz \
   --vcf-build GRCh38 \
   --info-header IHL_VRS \
   --seq-repo-path /usr/local/share/seqrepo/2024-12-20/ \
-  --output /path/to/my/new_vcf.vcf.gz
+  --output ./test_vrs.vcf.gz
 ```
 
 - `vcf` and `vcf-build` are required. Be precise with casing
