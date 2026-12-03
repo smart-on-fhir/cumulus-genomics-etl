@@ -174,7 +174,7 @@ def main(argv: list[str] | None = None):
     persist_path = args.persist_path or config.default_persist_path
 
     utilities.validate_variant_args(parser, vcf_build, args.gene_col, persist_path)
-    staging_path = utilities.get_persist_path(config.staging_path, args.vcf_path)
+    staging_path = utilities.get_persist_path(constants.STAGING_ROOT, args.vcf_path)
 
     rich_cli.print_panel(
         f"[bold cyan]Parsing VCF {args.vcf_path}[/bold cyan]\n"

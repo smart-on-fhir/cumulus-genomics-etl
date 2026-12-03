@@ -20,12 +20,11 @@ class GenomicsConfiguration(pydantic.BaseModel):
     default_persist_path: str | None = pydantic.Field(
         None, alias="DEFAULT_PERSIST_PATH"
     )
-    # Local scratch space for parquet files before they are committed to Delta
-    staging_path: str = pydantic.Field("/tmp/genomics-etl", alias="STAGING_PATH")
 
 
-def is_aws() -> bool: 
+def is_aws() -> bool:
     return bool(os.environ.get("AWS_EXECUTION_ENV"))
+
 
 def validate_header_args(
     parser,

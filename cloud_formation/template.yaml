@@ -55,11 +55,6 @@ Parameters:
     Default: GRCh38
     Description: Reference build used when a VCF job does not specify vcf_build
 
-  DefaultPersistPath:
-    Type: String
-    Default: /tmp/genomics-etl
-    Description: Default local persist path for files while performing tasks.
-
   AthenaGenomicsNamespace:
     Type: String
     Default: genomics_etl
@@ -95,7 +90,7 @@ Resources:
     Properties:
       CatalogId: !Ref AWS::AccountId
       DatabaseInput:
-        Name: !Sub "${AthenaGenomicsNamespace}_${Environment}"
+        Name: !Sub "${AthenaGenomicsNamespace}_${Environment}_2"
         Description: Genomics ETL Delta tables, registered by the Glue crawler
         LocationUri: !Sub "s3://${AthenaGenomicsBucket}/delta/"
 
@@ -251,12 +246,13 @@ Resources:
                 Command: ["combined", 
                           "--athena-mapping-path", "$.body.athena_mapping_path",
                           "--mrn-mapping-path", "$.body.mrn_mapping_path",
-                          "--persist-path", "$.body.persist_path",
+                          "--persist-path", !Sub "s3://${AthenaGenomicsBucket}/delta",
                           "--vcf-path", "$.body.vcf_path",
                           "--vcf-build", "$.body.vcf_build",
                           "--vcf-tbi-path", "$.body.vcf_tbi_path",
                           "--vrs-id-col", "$.body.vrs_id_column",
-                          "--gene-col", "$.body.gene_column"]
+                          "--gene-col", "$.body.gene_column",
+                          "--log-level", "WARN"]
 
   VcfParsingPipeRole:
     Type: AWS::IAM::Role
@@ -472,12 +468,9 @@ Resources:
                   - s3:AbortMultipartUpload
                 Resource:
                   - !Sub "${AthenaGenomicsBucket.Arn}/*"
-              # Schema lookups, and clearing a VCF's old rows before it is reprocessed
               - Effect: Allow
                 Action:
                   - glue:GetDatabase
-                  - glue:GetTable
-                  - glue:UpdateTable
                   - glue:GetPartitions
                   - glue:GetPartition
                 Resource:
@@ -536,10 +529,10 @@ Resources:
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample/"
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample_alias/"
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__mrn_alias/"
-            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics_annotation/"
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__annotation/"
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__annotation_info/"
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__variant/"
-            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics_vcf/"
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__vcf/"
             - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample_variant/"
           CreateNativeDeltaTable: true
           WriteManifest: false
@@ -633,11 +626,9 @@ Resources:
             - Name: MAPPING_BUCKET
               Value: !Ref SampleMappingBucket
             - Name: CHUNK_SIZE_ROWS
-              Value: '15000'
+              Value: '2400'
             - Name: DEFAULT_VCF_BUILD
               Value: !Ref DefaultVcfBuild
-            - Name: STAGING_PATH
-              Value: !Ref DefaultPersistPath
           MountPoints: []
           VolumesFrom: []
           Ulimits: []
@@ -710,3 +701,7 @@ Outputs:
   GenomicsEtlClusterName:
     Description: The name of the ECS cluster created for Genomics ETL
     Value: !Ref GenomicsEtlCluster
+
+  GenomicsEtlCrawlerName:
+    Description: The name of the Glue Crawler created for Genomics ETL
+    Value: !Ref GenomicsEtlCrawler

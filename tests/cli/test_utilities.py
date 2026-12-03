@@ -7,7 +7,6 @@ GENOMICS_ENV = {
     "MAPPING_BUCKET": "mapping-bucket",
     "DEFAULT_VCF_BUILD": "GRCh38",
     "DEFAULT_PERSIST_PATH": "s3://output-bucket/delta",
-    "STAGING_PATH": "/tmp/staging",
 }
 
 
@@ -26,7 +25,6 @@ def test_get_genomics_configuration_reads_env(monkeypatch):
     assert config.mapping_bucket == "mapping-bucket"
     assert config.default_vcf_build == "GRCh38"
     assert config.default_persist_path == "s3://output-bucket/delta"
-    assert config.staging_path == "/tmp/staging"
 
 
 def test_get_genomics_configuration_raises_with_bad_var(monkeypatch):
@@ -42,7 +40,6 @@ def test_get_genomics_configuration_defaults_none():
     assert not config.mapping_bucket
     assert not config.default_vcf_build
     assert not config.default_persist_path
-    assert config.staging_path == "/tmp/genomics-etl"
 
 
 @pytest.mark.parametrize(

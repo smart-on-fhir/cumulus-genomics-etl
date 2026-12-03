@@ -7,7 +7,7 @@ from cli import utilities
 from cli.delta_lake import local_s3_convert
 from cli.hydrate_sample import deidentify, sample_query
 from cli.parse_headers import parse_header
-from shared import data_types, delta_persist, rich_cli
+from shared import constants, data_types, delta_persist, rich_cli
 
 
 def run_parse_headers(
@@ -169,7 +169,7 @@ def main(argv: list[str] | None = None):
         args.athena_mapping_path,
         persist_path,
     )
-    staging_path = utilities.get_persist_path(config.staging_path, args.vcf_path)
+    staging_path = utilities.get_persist_path(constants.STAGING_ROOT, args.vcf_path)
 
     rich_cli.print_panel(
         f"""VCF path: {args.vcf_path}
@@ -183,7 +183,7 @@ MRN mapping path: {args.mrn_mapping_path}""",
 
     run(
         vcf_path=args.vcf_path,
-        persist_path=config.staging_path,
+        persist_path=constants.STAGING_ROOT,
         vcf_build=vcf_build,
         mapping_bucket=config.mapping_bucket,
         athena_mapping_path=args.athena_mapping_path,
