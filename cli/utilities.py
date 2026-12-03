@@ -24,6 +24,9 @@ class GenomicsConfiguration(pydantic.BaseModel):
     staging_path: str = pydantic.Field("/tmp/genomics-etl", alias="STAGING_PATH")
 
 
+def is_aws() -> bool: 
+    return bool(os.environ.get("AWS_EXECUTION_ENV"))
+
 def validate_header_args(
     parser,
     vcf_build: str | None,
@@ -84,7 +87,8 @@ def download_dir(download_path: str | None = None):
     try:
         yield path
     finally:
-        shutil.rmtree(path, ignore_errors=True)
+        if not is_aws():
+            shutil.rmtree(path, ignore_errors=True)
 
 
 def get_file_name(file_path: str) -> str:

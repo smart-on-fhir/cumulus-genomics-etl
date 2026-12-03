@@ -44,8 +44,8 @@ def write_to_local_pq(
 
 
 def clear_local_pq(tables: list[data_types.PADataType]) -> None:
-    for rows in tables:
-        shutil.rmtree(pathlib.Path(root) / rows.table_name(), ignore_errors=True)
+    for table in tables:
+        shutil.rmtree(pathlib.Path(root) / table.table_name(), ignore_errors=True)
 
 
 def write_delta_table(

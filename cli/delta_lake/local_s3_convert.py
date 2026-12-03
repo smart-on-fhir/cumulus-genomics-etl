@@ -2,6 +2,7 @@ import concurrent.futures
 import pathlib
 import shutil
 
+from cli import utilities
 from shared import constants, data_types, delta_persist, rich_cli
 
 HEADER_TABLES = ["vcf", "annotation_info", "sample"]
@@ -47,5 +48,10 @@ def upload_table(table: str, staging_path: str, persist_path: str, vcf_id: str) 
         table_meta.partition_by() or None,
     )
     rich_cli.info(f"Wrote {table_name} to {uri}")
-    # Only cleared after a successful commit, so a failed table can be retried
-    shutil.rmtree(local_path)
+    try:
+        if not utilities.is_aws():
+            shutil.rmtree(local_path)
+    except Exception as e:
+        rich_cli.warn(
+            f"Could not clean up the files at {local_path} due to error:\n{e!s}"
+        )
