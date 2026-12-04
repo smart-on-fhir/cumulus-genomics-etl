@@ -19,9 +19,7 @@ def test_run_parse_headers(tmpdir):
     )
 
     output_path = persist_path / "test_integration"
-    parquet_files = {
-        path.stem.rsplit("_", 1)[0]: path for path in output_path.glob("*.parquet")
-    }
+    parquet_files = {path.name: path for path in output_path.iterdir() if path.is_dir()}
 
     assert set(parquet_files) == {
         f"{constants.GENOMICS_DB_PREFIX}vcf",

@@ -10,6 +10,7 @@ dependencies = [
     "boto3~=1.42.53",
     "cumulus-fhir-support>=1.12.4",
     "cyvcf2~=0.32.1",
+    "deltalake>=1.7.0",
     "duckdb~=1.4.4",
     "ga4gh-vrs>=2.3.3",
     "pandas>=3.0.5",
@@ -45,11 +46,9 @@ dev = [
 
 alias_ids = [
     "boto3~=1.42.53",
+    "deltalake>=1.7.0",
     "pyarrow~=23.0.1",
     "pydantic>=2.13.5",
-    "pyiceberg[pyarrow,pyiceberg-core,s3fs]>=0.12.0",
-    # Used by pyiceberg's SqlCatalog
-    "sqlalchemy>=2.0.51",
 ]
 
 api = [
