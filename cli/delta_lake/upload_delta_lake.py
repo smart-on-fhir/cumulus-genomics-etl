@@ -15,20 +15,23 @@ def upload_all_tables(
     persist_path: str,
     vcf_id: str,
 ) -> None:
-    with concurrent.futures.ProcessPoolExecutor(max_workers=len(tables)) as executor:
-        futures = [
-            executor.submit(
-                upload_table,
-                table,
-                staging_path,
-                persist_path,
-                vcf_id,
-            )
-            for table in tables
-        ]
+    for table in tables:
+        upload_table(table, staging_path, persist_path, vcf_id)
 
-        for future in concurrent.futures.as_completed(futures):
-            future.result()
+    # with concurrent.futures.ProcessPoolExecutor(max_workers=3) as executor:
+    #     futures = [
+    #         executor.submit(
+    #             upload_table,
+    #             table,
+    #             staging_path,
+    #             persist_path,
+    #             vcf_id,
+    #         )
+    #         for table in tables
+    #     ]
+
+    #     for future in concurrent.futures.as_completed(futures):
+    #         future.result()
 
 
 def upload_table(table: str, staging_path: str, persist_path: str, vcf_id: str) -> None:

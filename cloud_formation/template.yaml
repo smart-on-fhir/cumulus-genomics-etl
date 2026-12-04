@@ -626,7 +626,7 @@ Resources:
             - Name: MAPPING_BUCKET
               Value: !Ref SampleMappingBucket
             - Name: CHUNK_SIZE_ROWS
-              Value: '2400'
+              Value: '15000'
             - Name: DEFAULT_VCF_BUILD
               Value: !Ref DefaultVcfBuild
           MountPoints: []

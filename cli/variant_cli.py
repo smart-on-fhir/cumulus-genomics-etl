@@ -8,7 +8,7 @@ import warnings
 import cyvcf2
 
 from cli import utilities
-from cli.delta_lake import local_s3_convert
+from cli.delta_lake import upload_delta_lake
 from cli.parse_variants import parse_variant
 from shared import constants, data_types, delta_persist, rich_cli
 
@@ -193,8 +193,8 @@ def main(argv: list[str] | None = None):
         vcf_tbi_path=args.vcf_tbi_path,
     )
 
-    local_s3_convert.upload_all_tables(
-        local_s3_convert.VARIANT_TABLES,
+    upload_delta_lake.upload_all_tables(
+        upload_delta_lake.VARIANT_TABLES,
         staging_path,
         persist_path,
         utilities.get_vcf_id(args.vcf_path),

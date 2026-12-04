@@ -1,6 +1,6 @@
 import deltalake
 
-from cli.delta_lake import local_s3_convert
+from cli.delta_lake import upload_delta_lake
 from shared import constants, data_types, delta_persist
 
 
@@ -12,7 +12,7 @@ def test_commit_table_writes_delta_and_clears_staging(tmp_path, monkeypatch):
     rows.add_row(("chr1-1000-A", "0/1", [0, 1]))
     delta_persist.write_to_local_pq(rows, "batch", "foo.vcf.gz")
 
-    local_s3_convert.upload_table(
+    upload_delta_lake.upload_table(
         "sample_variant", str(staging), str(persist), "foo.vcf.gz"
     )
 
@@ -32,7 +32,7 @@ def test_commit_table_writes_delta_and_clears_staging(tmp_path, monkeypatch):
 def test_commit_table_skips_missing_staging(tmp_path):
     persist = tmp_path / "delta"
 
-    local_s3_convert.upload_table(
+    upload_delta_lake.upload_table(
         "variant", str(tmp_path / "staging"), str(persist), "foo.vcf.gz"
     )
 

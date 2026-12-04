@@ -58,6 +58,11 @@ def write_delta_table(
 ):
     staged = dataset.dataset(staging_dir, format="parquet")
     reader = RecordBatchReader.from_batches(staged.schema, staged.to_batches())
+    writer_properties = deltalake.WriterProperties(
+        compression="ZSTD",
+        compression_level=3,
+        max_row_group_size=65_536,
+    )
     if column_name is None:
         # Shared across VCFs, so rows are always appended (matches the old Iceberg
         # behavior). Reprocessing a VCF will duplicate rows in these tables.
@@ -66,6 +71,7 @@ def write_delta_table(
             reader,
             mode="append",
             partition_by=partition_by,
+            writer_properties=writer_properties,
             storage_options=storage_options,
         )
     elif not deltalake.DeltaTable.is_deltatable(
@@ -75,6 +81,7 @@ def write_delta_table(
             table_uri,
             reader,
             partition_by=partition_by,
+            writer_properties=writer_properties,
             storage_options=storage_options,
         )
     else:
@@ -84,6 +91,7 @@ def write_delta_table(
             mode="overwrite",
             predicate=f"{column_name} = '{vcf_id}'",
             partition_by=partition_by,
+            writer_properties=writer_properties,
             storage_options=storage_options,
         )
 

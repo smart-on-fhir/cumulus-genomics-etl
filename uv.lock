@@ -758,10 +758,9 @@ dependencies = [
 [package.dev-dependencies]
 alias-ids = [
     { name = "boto3" },
+    { name = "deltalake" },
     { name = "pyarrow" },
     { name = "pydantic" },
-    { name = "pyiceberg", extra = ["pyarrow", "pyiceberg-core", "s3fs"] },
-    { name = "sqlalchemy" },
 ]
 api = [
     { name = "awswrangler" },
@@ -804,10 +803,9 @@ requires-dist = [
 [package.metadata.requires-dev]
 alias-ids = [
     { name = "boto3", specifier = "~=1.42.53" },
+    { name = "deltalake", specifier = ">=1.7.0" },
     { name = "pyarrow", specifier = "~=23.0.1" },
     { name = "pydantic", specifier = ">=2.13.5" },
-    { name = "pyiceberg", extras = ["pyarrow", "pyiceberg-core", "s3fs"], specifier = ">=0.12.0" },
-    { name = "sqlalchemy", specifier = ">=2.0.51" },
 ]
 api = [
     { name = "awswrangler", extras = ["athena"], specifier = ">=3.17.1" },
