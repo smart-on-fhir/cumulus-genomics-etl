@@ -1,6 +1,5 @@
 import os
 import pathlib
-import shutil
 import uuid
 from collections import abc
 
@@ -27,7 +26,7 @@ def create_pyarrow_table(
         )
 
 
-def write_to_local_pq(
+def write_parquet_to_local(
     rows: data_types.PADataType,
     batch_id: str,
     vcf_name: str,
@@ -42,7 +41,7 @@ def write_to_local_pq(
     return path
 
 
-def write_delta_table(
+def write_parquet_to_delta(
     staging_dir: pathlib.Path,
     table_uri: str,
     vcf_id: str,

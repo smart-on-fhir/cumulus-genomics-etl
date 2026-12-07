@@ -18,9 +18,9 @@ def test_persist_samples(monkeypatch, tmp_path):
     sample = data_types.SampleList([shell])
     monkeypatch.setattr(delta_persist, "root", str(tmp_path))
 
-    delta_persist.write_to_local_pq(sample, "", "my_vcf")
+    delta_persist.write_parquet_to_local(sample, "", "my_vcf")
     table_uri = str(tmp_path / "delta" / sample.table_name())
-    delta_persist.write_delta_table(
+    delta_persist.write_parquet_to_delta(
         tmp_path / sample.table_name(),
         table_uri,
         "my_vcf",

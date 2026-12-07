@@ -24,7 +24,7 @@ def run_parse_headers(
         vcf.set_index(vcf_tbi_path)
     delta_persist.root = persist_path
     samples = parse_header.parse_vcf_headers(
-        vcf_id or vcf_path, vcf, delta_persist.write_to_local_pq, vcf_build
+        vcf_id or vcf_path, vcf, delta_persist.write_parquet_to_local, vcf_build
     )
     return [s.sample_id for s in samples]
 
@@ -41,7 +41,7 @@ def run_sample_hydrate(
     samples = deidentify.populate_athena_codes(athena_mapping_path, samples)
     samples = sample_query.hydrate_samples(samples, 1)
     delta_persist.root = persist_path
-    delta_persist.write_to_local_pq(samples, "sample", build)
+    delta_persist.write_parquet_to_local(samples, "sample", build)
 
 
 def run(

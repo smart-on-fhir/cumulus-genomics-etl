@@ -10,7 +10,7 @@ def test_commit_table_writes_delta_and_clears_staging(tmp_path, monkeypatch):
     monkeypatch.setattr(delta_persist, "root", str(staging))
     rows = data_types.SampleVariantList()
     rows.add_row(("chr1-1000-A", "0/1", [0, 1]))
-    delta_persist.write_to_local_pq(rows, "batch", "foo.vcf.gz")
+    delta_persist.write_parquet_to_local(rows, "batch", "foo.vcf.gz")
 
     upload_delta_lake.upload_all_tables(
         ["sample_variant"], str(staging), str(persist), "foo.vcf.gz"

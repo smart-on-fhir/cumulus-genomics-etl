@@ -15,9 +15,9 @@ def create_local_delta_tables(
     rows, tmpdir: str, range_str: str, vcf: str
 ) -> list[dict]:
     with mock.patch.object(delta_persist, "root", tmpdir):
-        delta_persist.write_to_local_pq(rows, range_str, vcf)
+        delta_persist.write_parquet_to_local(rows, range_str, vcf)
     table_uri = str(pathlib.Path(tmpdir) / "delta" / rows.table_name())
-    delta_persist.write_delta_table(
+    delta_persist.write_parquet_to_delta(
         pathlib.Path(tmpdir) / rows.table_name(),
         table_uri,
         vcf,

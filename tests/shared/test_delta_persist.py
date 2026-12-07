@@ -29,7 +29,7 @@ def stage(monkeypatch, tmp_path, rows, vcf):
     """Stage rows in a fresh temporary directory and return the directory."""
     staging_root = pathlib.Path(tempfile.mkdtemp(dir=tmp_path))
     monkeypatch.setattr(delta_persist, "root", str(staging_root))
-    delta_persist.write_to_local_pq(rows, "batch", vcf)
+    delta_persist.write_parquet_to_local(rows, "batch", vcf)
     return staging_root / rows.table_name()
 
 
@@ -38,11 +38,11 @@ def read_delta(uri):
     return sorted(rows, key=lambda row: row[constants.SHARED_COLUMNS_VCF_ID])
 
 
-def test_write_to_local_pq(tmp_path, monkeypatch):
+def test_write_parquet_to_local(tmp_path, monkeypatch):
     monkeypatch.setattr(delta_persist, "root", str(tmp_path))
     rows = sample_variants()
-    first = delta_persist.write_to_local_pq(rows, "chr1:1:2", "foo.vcf.gz")
-    second = delta_persist.write_to_local_pq(rows, "chr1:3:4", "other.vcf.gz")
+    first = delta_persist.write_parquet_to_local(rows, "chr1:1:2", "foo.vcf.gz")
+    second = delta_persist.write_parquet_to_local(rows, "chr1:3:4", "other.vcf.gz")
 
     assert first.parent == second.parent == tmp_path / rows.table_name()
     assert first != second
@@ -56,7 +56,7 @@ def test_write_to_local_pq(tmp_path, monkeypatch):
 def test_empty_batches_do_not_write(tmp_path, monkeypatch):
     monkeypatch.setattr(delta_persist, "root", str(tmp_path))
     rows = data_types.SampleVariantList()
-    assert delta_persist.write_to_local_pq(rows, "batch", "foo.vcf.gz") == ""
+    assert delta_persist.write_parquet_to_local(rows, "batch", "foo.vcf.gz") == ""
     assert list(tmp_path.iterdir()) == []
 
 
@@ -70,19 +70,19 @@ def test_dictionary_rows_with_nested_schema(tmp_path, monkeypatch):
         "_vcf_id": "foo.vcf.gz",
     }
     rows = data_types.SampleList([record])
-    path = delta_persist.write_to_local_pq(rows, "batch", "foo.vcf.gz")
+    path = delta_persist.write_parquet_to_local(rows, "batch", "foo.vcf.gz")
     actual = pq.read_table(path).to_pylist()[0]
     assert actual["identifier"] == record["identifier"]
     assert actual["subject"]["id"] == "patient-1"
 
 
-def test_write_delta_table_replaces_rows_for_vcf(tmp_path, monkeypatch):
+def test_write_parquet_to_delta_replaces_rows_for_vcf(tmp_path, monkeypatch):
     uri = str(tmp_path / "delta" / "sample_variant")
     column = data_types.SampleVariantList().clear_table_fields()
 
     for vcf in ["foo.vcf.gz", "other.vcf.gz"]:
         staged = stage(monkeypatch, tmp_path, sample_variants(), vcf)
-        delta_persist.write_delta_table(staged, uri, vcf, column)
+        delta_persist.write_parquet_to_delta(staged, uri, vcf, column)
     assert read_delta(uri) == [
         expected_variant("foo.vcf.gz"),
         expected_variant("other.vcf.gz"),
@@ -90,26 +90,26 @@ def test_write_delta_table_replaces_rows_for_vcf(tmp_path, monkeypatch):
 
     # Reprocessing a VCF replaces its rows and leaves other VCFs alone
     staged = stage(monkeypatch, tmp_path, sample_variants("1/1"), "foo.vcf.gz")
-    delta_persist.write_delta_table(staged, uri, "foo.vcf.gz", column)
+    delta_persist.write_parquet_to_delta(staged, uri, "foo.vcf.gz", column)
     assert read_delta(uri) == [
         expected_variant("foo.vcf.gz", "1/1"),
         expected_variant("other.vcf.gz"),
     ]
 
 
-def test_write_delta_table_appends_without_column(tmp_path, monkeypatch):
+def test_write_parquet_to_delta_appends_without_column(tmp_path, monkeypatch):
     uri = str(tmp_path / "delta" / "sample_variant")
 
     for vcf in ["foo.vcf.gz", "foo.vcf.gz"]:
         staged = stage(monkeypatch, tmp_path, sample_variants(), vcf)
-        delta_persist.write_delta_table(staged, uri, vcf, None)
+        delta_persist.write_parquet_to_delta(staged, uri, vcf, None)
     assert read_delta(uri) == [
         expected_variant("foo.vcf.gz"),
         expected_variant("foo.vcf.gz"),
     ]
 
 
-def test_write_delta_table_s3(tmp_path, monkeypatch):
+def test_write_parquet_to_delta_s3(tmp_path, monkeypatch):
     with moto.mock_aws():
         server = threaded_moto_server.ThreadedMotoServer(
             ip_address="127.0.0.1", port=0, verbose=False
@@ -128,7 +128,7 @@ def test_write_delta_table_s3(tmp_path, monkeypatch):
 
             for vcf in ["foo.vcf.gz", "other.vcf.gz"]:
                 staged = stage(monkeypatch, tmp_path, sample_variants(), vcf)
-                delta_persist.write_delta_table(staged, uri, vcf, column)
+                delta_persist.write_parquet_to_delta(staged, uri, vcf, column)
             assert read_delta(uri) == [
                 expected_variant("foo.vcf.gz"),
                 expected_variant("other.vcf.gz"),

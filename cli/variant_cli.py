@@ -102,7 +102,7 @@ def run_vcf_parse(
                     vcf_id,
                     vcf,
                     chrom,
-                    delta_persist.write_to_local_pq,
+                    delta_persist.write_parquet_to_local,
                     vrs_id_col,
                     gene_col,
                     chromosome_counts[chrom],
