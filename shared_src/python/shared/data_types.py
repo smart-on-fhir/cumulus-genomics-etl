@@ -141,6 +141,9 @@ class SchemaBackedDataDict:
     def clear_table_fields(self) -> str | None:
         return constants.SHARED_COLUMNS_VCF_ID
 
+    def merge_keys(self) -> list[str]:
+        return []
+
     def __len__(self) -> int:
         return len(self.data)
 
@@ -174,6 +177,9 @@ class SchemaBackedDataObject:
 
     def clear_table_fields(self) -> str | None:
         return constants.SHARED_COLUMNS_VCF_ID
+
+    def merge_keys(self) -> list[str]:
+        return []
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         raise NotImplementedError("Must implement to_tuple method")
@@ -283,6 +289,9 @@ class AnnotationInfoList(SchemaBackedDataObject):
         # Shared across VCFs, so there is no per-VCF column to clear by
         return None
 
+    def merge_keys(self) -> list[str]:
+        return ["key"]
+
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
             self.key,
@@ -334,6 +343,9 @@ class ParsedVariantList(SchemaBackedDataObject):
     def clear_table_fields(self) -> None:
         # Shared across VCFs, so there is no per-VCF column to clear by
         return None
+
+    def merge_keys(self) -> list[str]:
+        return ["chrom", "vrs_id"]
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
@@ -413,6 +425,9 @@ class AnnotationList(SchemaBackedDataObject):
     def clear_table_fields(self) -> None:
         # Shared across VCFs, so there is no per-VCF column to clear by
         return None
+
+    def merge_keys(self) -> list[str]:
+        return ["vrs_id", "key"]
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (

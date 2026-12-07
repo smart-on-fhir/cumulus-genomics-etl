@@ -54,6 +54,7 @@ def write_delta_table(
     column_name: str | None,
     partition_by: list[str] | None = None,
     storage_options=None,
+    merge_keys: list[str] | None = None,
 ):
     staged = dataset.dataset(staging_dir, format="parquet")
     reader = RecordBatchReader.from_batches(staged.schema, staged.to_batches())
@@ -62,21 +63,36 @@ def write_delta_table(
         compression_level=3,
         max_row_group_size=65_536,
     )
-    if column_name is None:
-        deltalake.write_deltalake(
-            table_uri,
-            reader,
-            mode="append",
-            partition_by=partition_by,
-            writer_properties=writer_properties,
-            storage_options=storage_options,
-        )
-    elif not deltalake.DeltaTable.is_deltatable(
+    if not deltalake.DeltaTable.is_deltatable(
         table_uri, storage_options=storage_options
     ):
         deltalake.write_deltalake(
             table_uri,
             reader,
+            partition_by=partition_by,
+            writer_properties=writer_properties,
+            storage_options=storage_options,
+        )
+    elif merge_keys:
+        predicate = " AND ".join(f"t.{col} = s.{col}" for col in merge_keys)
+        (
+            deltalake.DeltaTable(table_uri, storage_options=storage_options)
+            .merge(
+                reader,
+                predicate=predicate,
+                source_alias="s",
+                target_alias="t",
+                writer_properties=writer_properties,
+            )
+            .when_matched_update_all()
+            .when_not_matched_insert_all()
+            .execute()
+        )
+    elif column_name is None:
+        deltalake.write_deltalake(
+            table_uri,
+            reader,
+            mode="append",
             partition_by=partition_by,
             writer_properties=writer_properties,
             storage_options=storage_options,

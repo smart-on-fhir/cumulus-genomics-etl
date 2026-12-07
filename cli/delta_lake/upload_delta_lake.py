@@ -29,6 +29,7 @@ def upload_all_tables(
             vcf_id,
             table_meta.clear_table_fields(),
             table_meta.partition_by() or None,
+            merge_keys=table_meta.merge_keys() or None,
         )
         rich_cli.info(f"Wrote {table_name} to {uri}")
         try:
