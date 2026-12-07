@@ -83,13 +83,6 @@ def run_vcf_parse(
             rich_cli.info("TBI not specified. Assuming same path as VCF.")
         rich_cli.debug(f"Parquets will be staged in {persist_path}")
         delta_persist.root = persist_path
-        delta_persist.clear_local_pq(
-            [
-                data_types.ParsedVariantList(),
-                data_types.AnnotationList(),
-                data_types.SampleVariantList(),
-            ]
-        )
 
         chromosome_counts = calculate_chromosome_counts(vcf_path, vcf_tbi_path)
         if _has_vcf_index(vcf_path, vcf_tbi_path):

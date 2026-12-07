@@ -23,13 +23,6 @@ def run_parse_headers(
     else:
         vcf.set_index(vcf_tbi_path)
     delta_persist.root = persist_path
-    delta_persist.clear_local_pq(
-        [
-            data_types.VCFList([], [], [], []),
-            data_types.AnnotationInfoList(),
-            data_types.SampleList([]),
-        ]
-    )
     samples = parse_header.parse_vcf_headers(
         vcf_id or vcf_path, vcf, delta_persist.write_to_local_pq, vcf_build
     )

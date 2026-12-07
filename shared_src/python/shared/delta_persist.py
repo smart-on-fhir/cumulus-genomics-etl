@@ -42,11 +42,6 @@ def write_to_local_pq(
     return path
 
 
-def clear_local_pq(tables: list[data_types.PADataType]) -> None:
-    for table in tables:
-        shutil.rmtree(pathlib.Path(root) / table.table_name(), ignore_errors=True)
-
-
 def write_delta_table(
     staging_dir: pathlib.Path,
     table_uri: str,

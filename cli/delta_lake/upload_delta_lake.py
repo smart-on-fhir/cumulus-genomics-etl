@@ -39,3 +39,7 @@ def upload_all_tables(
             rich_cli.warn(
                 f"Could not clean up the files at {local_path} due to error:\n{e!s}"
             )
+
+    # after delta lake tables have been created, remove the staging parquets
+    if not utilities.is_aws() and pathlib.Path(staging_path).is_dir():
+        shutil.rmtree(staging_path, ignore_errors=True)

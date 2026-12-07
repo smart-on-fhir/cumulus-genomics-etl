@@ -1,3 +1,6 @@
+import pathlib
+import tempfile
+
 import boto3
 import deltalake
 import moto
@@ -22,10 +25,10 @@ def expected_variant(vcf, genotype="0/1"):
     }
 
 
-def stage(monkeypatch, staging_root, rows, vcf):
-    """Stage rows as a fresh local parquet table and return its directory."""
+def stage(monkeypatch, tmp_path, rows, vcf):
+    """Stage rows in a fresh temporary directory and return the directory."""
+    staging_root = pathlib.Path(tempfile.mkdtemp(dir=tmp_path))
     monkeypatch.setattr(delta_persist, "root", str(staging_root))
-    delta_persist.clear_local_pq([rows])
     delta_persist.write_to_local_pq(rows, "batch", vcf)
     return staging_root / rows.table_name()
 
@@ -73,22 +76,12 @@ def test_dictionary_rows_with_nested_schema(tmp_path, monkeypatch):
     assert actual["subject"]["id"] == "patient-1"
 
 
-def test_clear_local_pq(tmp_path, monkeypatch):
-    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
-    rows = sample_variants()
-    delta_persist.write_to_local_pq(rows, "batch", "foo.vcf.gz")
-
-    delta_persist.clear_local_pq([rows, data_types.AnnotationList()])
-    assert list(tmp_path.iterdir()) == []
-
-
 def test_write_delta_table_replaces_rows_for_vcf(tmp_path, monkeypatch):
-    staging = tmp_path / "staging"
     uri = str(tmp_path / "delta" / "sample_variant")
     column = data_types.SampleVariantList().clear_table_fields()
 
     for vcf in ["foo.vcf.gz", "other.vcf.gz"]:
-        staged = stage(monkeypatch, staging, sample_variants(), vcf)
+        staged = stage(monkeypatch, tmp_path, sample_variants(), vcf)
         delta_persist.write_delta_table(staged, uri, vcf, column)
     assert read_delta(uri) == [
         expected_variant("foo.vcf.gz"),
@@ -96,7 +89,7 @@ def test_write_delta_table_replaces_rows_for_vcf(tmp_path, monkeypatch):
     ]
 
     # Reprocessing a VCF replaces its rows and leaves other VCFs alone
-    staged = stage(monkeypatch, staging, sample_variants("1/1"), "foo.vcf.gz")
+    staged = stage(monkeypatch, tmp_path, sample_variants("1/1"), "foo.vcf.gz")
     delta_persist.write_delta_table(staged, uri, "foo.vcf.gz", column)
     assert read_delta(uri) == [
         expected_variant("foo.vcf.gz", "1/1"),
@@ -105,11 +98,10 @@ def test_write_delta_table_replaces_rows_for_vcf(tmp_path, monkeypatch):
 
 
 def test_write_delta_table_appends_without_column(tmp_path, monkeypatch):
-    staging = tmp_path / "staging"
     uri = str(tmp_path / "delta" / "sample_variant")
 
     for vcf in ["foo.vcf.gz", "foo.vcf.gz"]:
-        staged = stage(monkeypatch, staging, sample_variants(), vcf)
+        staged = stage(monkeypatch, tmp_path, sample_variants(), vcf)
         delta_persist.write_delta_table(staged, uri, vcf, None)
     assert read_delta(uri) == [
         expected_variant("foo.vcf.gz"),
