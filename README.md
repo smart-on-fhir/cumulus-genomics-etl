@@ -67,7 +67,6 @@ outside of the cumulus ecosystem, I guess you could just map MRN -> MRN, or make
 "sample_variant", "vcf", "sample", "variant", "annotation", "annotation_info"
 ```shell
 export ATHENA_GENOMICS_NAMESPACE=my-database-name;
-export ATHENA_OUTPUT_BUCKET=my-s3-bucket;
 export ATHENA_GENOMICS_WAREHOUSE=s3://$ATHENA_GENOMICS_WAREHOUSE/warehouse;
 export AWS_PROFILE=my-aws-profile-name;
 uv run python -m iceberg_processor.local_s3_convert \

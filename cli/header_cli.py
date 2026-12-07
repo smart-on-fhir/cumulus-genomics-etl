@@ -169,7 +169,9 @@ def main(argv: list[str] | None = None):
         args.athena_mapping_path,
         persist_path,
     )
-    staging_path = utilities.get_persist_path(constants.STAGING_ROOT, args.vcf_path)
+    staging_path = utilities.get_persist_path(
+        constants.LOCAL_STAGING_PATH, args.vcf_path
+    )
 
     rich_cli.print_panel(
         f"""VCF path: {args.vcf_path}
@@ -183,7 +185,7 @@ MRN mapping path: {args.mrn_mapping_path}""",
 
     run(
         vcf_path=args.vcf_path,
-        persist_path=constants.STAGING_ROOT,
+        persist_path=constants.LOCAL_STAGING_PATH,
         vcf_build=vcf_build,
         mapping_bucket=config.mapping_bucket,
         athena_mapping_path=args.athena_mapping_path,

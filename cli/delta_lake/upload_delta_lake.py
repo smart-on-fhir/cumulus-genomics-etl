@@ -19,6 +19,7 @@ def upload_all_tables(
         local_path = pathlib.Path(staging_path) / table_name
         if not local_path.is_dir():
             rich_cli.warn(f"No data found for table {table_name}, it will be skipped.")
+            continue
 
         uri = f"{persist_path.rstrip('/')}/{table_name}"
         table_meta = data_types.from_table_name(table)

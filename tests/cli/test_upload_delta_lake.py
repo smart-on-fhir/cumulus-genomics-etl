@@ -12,8 +12,8 @@ def test_commit_table_writes_delta_and_clears_staging(tmp_path, monkeypatch):
     rows.add_row(("chr1-1000-A", "0/1", [0, 1]))
     delta_persist.write_to_local_pq(rows, "batch", "foo.vcf.gz")
 
-    upload_delta_lake.upload_table(
-        "sample_variant", str(staging), str(persist), "foo.vcf.gz"
+    upload_delta_lake.upload_all_tables(
+        ["sample_variant"], str(staging), str(persist), "foo.vcf.gz"
     )
 
     table_name = f"{constants.GENOMICS_DB_PREFIX}sample_variant"
@@ -32,8 +32,8 @@ def test_commit_table_writes_delta_and_clears_staging(tmp_path, monkeypatch):
 def test_commit_table_skips_missing_staging(tmp_path):
     persist = tmp_path / "delta"
 
-    upload_delta_lake.upload_table(
-        "variant", str(tmp_path / "staging"), str(persist), "foo.vcf.gz"
+    upload_delta_lake.upload_all_tables(
+        ["variant"], str(tmp_path / "staging"), str(persist), "foo.vcf.gz"
     )
 
     assert not persist.exists()

@@ -3,7 +3,6 @@ import pytest
 from cli import utilities
 
 GENOMICS_ENV = {
-    "ATHENA_OUTPUT_BUCKET": "output-bucket",
     "MAPPING_BUCKET": "mapping-bucket",
     "DEFAULT_VCF_BUILD": "GRCh38",
     "DEFAULT_PERSIST_PATH": "s3://output-bucket/delta",
@@ -21,14 +20,13 @@ def test_get_genomics_configuration_reads_env(monkeypatch):
         monkeypatch.setenv(name, value)
 
     config = utilities.get_genomics_configuration()
-    assert config.output_bucket == "output-bucket"
     assert config.mapping_bucket == "mapping-bucket"
     assert config.default_vcf_build == "GRCh38"
     assert config.default_persist_path == "s3://output-bucket/delta"
 
 
 def test_get_genomics_configuration_raises_with_bad_var(monkeypatch):
-    monkeypatch.setattr(utilities.os, "environ", {"ATHENA_OUTPUT_BUCKET": 123})
+    monkeypatch.setattr(utilities.os, "environ", {"MAPPING_BUCKET": 123})
 
     with pytest.raises(SystemExit):
         utilities.get_genomics_configuration()
@@ -36,7 +34,6 @@ def test_get_genomics_configuration_raises_with_bad_var(monkeypatch):
 
 def test_get_genomics_configuration_defaults_none():
     config = utilities.get_genomics_configuration()
-    assert not config.output_bucket
     assert not config.mapping_bucket
     assert not config.default_vcf_build
     assert not config.default_persist_path

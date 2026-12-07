@@ -10,7 +10,6 @@ from pyarrow import RecordBatchReader, Table, dataset, parquet
 from shared import data_types
 
 root = os.environ.get("LOCAL_PQ_DIR", "/tmp")
-bucket = os.environ.get("ATHENA_OUTPUT_BUCKET", "")
 PersistFn = abc.Callable[[data_types.PADataType, str, str], None]
 
 

@@ -35,7 +35,9 @@ def main(argv: list[str] | None = None):
         persist_path,
     )
     utilities.validate_variant_args(parser, vcf_build, args.gene_col, persist_path)
-    staging_path = utilities.get_persist_path(constants.STAGING_ROOT, args.vcf_path)
+    staging_path = utilities.get_persist_path(
+        constants.LOCAL_STAGING_PATH, args.vcf_path
+    )
 
     if not args.vcf_tbi_path:
         vcf_tbi_path = f"{args.vcf_path}.tbi"
@@ -69,7 +71,7 @@ def main(argv: list[str] | None = None):
 
         header_cli.run(
             vcf_path=args.vcf_path,
-            persist_path=constants.STAGING_ROOT,
+            persist_path=constants.LOCAL_STAGING_PATH,
             vcf_build=vcf_build,
             athena_mapping_path=args.athena_mapping_path,
             mrn_mapping_path=args.mrn_mapping_path,

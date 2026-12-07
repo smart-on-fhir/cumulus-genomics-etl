@@ -13,7 +13,6 @@ from shared import rich_cli
 
 
 class GenomicsConfiguration(pydantic.BaseModel):
-    output_bucket: str | None = pydantic.Field(None, alias="ATHENA_OUTPUT_BUCKET")
     mapping_bucket: str | None = pydantic.Field(None, alias="MAPPING_BUCKET")
     default_vcf_build: str | None = pydantic.Field(None, alias="DEFAULT_VCF_BUILD")
     # Root of the Delta tables, local or s3://
