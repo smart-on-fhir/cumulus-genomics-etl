@@ -15,117 +15,6 @@ def _list(value_type: pa.DataType, nullable_values: bool = False) -> pa.ListType
     return pa.list_(pa.field("element", value_type, nullable=nullable_values))
 
 
-# Delta Lake only supports identity (Hive-style) partitions. The bucket partitions
-# from the old Iceberg specs have no Delta equivalent, so only identity columns remain.
-
-sample_alias = pa.schema(
-    [
-        pa.field("sample_id", pa.string(), nullable=False),
-        pa.field("alias", pa.string(), nullable=False),
-    ]
-)
-
-mrn_alias = pa.schema(
-    [
-        pa.field("mrn", pa.string(), nullable=False),
-        pa.field("alias", pa.string(), nullable=False),
-    ]
-)
-
-annotation_info = pa.schema(
-    [
-        pa.field("key", pa.string(), nullable=False),
-        pa.field("number", pa.string(), nullable=False),
-        pa.field("number_long", pa.string(), nullable=False),
-        pa.field("val_type", pa.string(), nullable=False),
-        pa.field("description", pa.string(), nullable=False),
-    ]
-)
-annotation_info_partitions = ["key"]
-
-parsed_variant = pa.schema(
-    [
-        pa.field("chrom", pa.string(), nullable=False),
-        pa.field("start", pa.int32(), nullable=False),
-        pa.field("ref", pa.string(), nullable=False),
-        pa.field("alleles", _list(pa.string()), nullable=False),
-        pa.field("vrs_id", pa.string(), nullable=False),
-        pa.field("gene", pa.string(), nullable=False),
-    ]
-)
-parsed_variant_partitions = ["chrom"]
-
-sample_variant = pa.schema(
-    [
-        pa.field("vrs_id", pa.string(), nullable=False),
-        pa.field("genotype", pa.string(), nullable=False),
-        pa.field("sample_ids", _list(pa.int32()), nullable=False),
-        pa.field(constants.SHARED_COLUMNS_VCF_ID, pa.string(), nullable=False),
-    ]
-)
-sample_variant_partitions = [constants.SHARED_COLUMNS_VCF_ID, "genotype"]
-
-annotation = pa.schema(
-    [
-        pa.field("vrs_id", pa.string(), nullable=False),
-        pa.field("key", pa.string(), nullable=False),
-        pa.field(
-            "val_arr_str", _list(pa.string(), nullable_values=True), nullable=False
-        ),
-        pa.field(
-            "val_arr_num", _list(pa.float32(), nullable_values=True), nullable=False
-        ),
-    ]
-)
-
-vcf = pa.schema(
-    [
-        pa.field("file_name", pa.string(), nullable=False),
-        pa.field("date_parsed", pa.date32(), nullable=True),
-        pa.field("build", pa.string(), nullable=True),
-        pa.field("sample_ids", _list(pa.string()), nullable=False),
-    ]
-)
-vcf_partitions = ["file_name"]
-
-sample = pa.schema(
-    [
-        pa.field("resourceType", pa.string(), nullable=False),
-        pa.field("status", pa.string(), nullable=True),
-        pa.field("receivedTime", pa.string(), nullable=True),
-        pa.field("note", pa.string(), nullable=True),
-        pa.field(
-            "subject",
-            pa.struct(
-                [
-                    pa.field("id", pa.string(), nullable=True),
-                    pa.field("display", pa.string(), nullable=True),
-                    pa.field("type", pa.string(), nullable=True),
-                    pa.field("reference", pa.string(), nullable=True),
-                ]
-            ),
-            nullable=True,
-        ),
-        pa.field(
-            "identifier",
-            _list(
-                pa.struct(
-                    [
-                        pa.field("system", pa.string(), nullable=False),
-                        pa.field("value", pa.string(), nullable=True),
-                    ]
-                ),
-                nullable_values=True,
-            ),
-            nullable=True,
-        ),
-        pa.field("_batch_number", pa.int32(), nullable=False),
-        pa.field("_vcf_id", pa.string(), nullable=False),
-    ]
-)
-sample_partitions = ["_vcf_id"]
-
-
 class SchemaBackedDataDict:
     data: list[dict]
 
@@ -156,10 +45,44 @@ class SampleList(SchemaBackedDataDict):
         return f"{constants.GENOMICS_DB_PREFIX}sample"
 
     def schema(self) -> pa.Schema:
-        return sample
+        return pa.schema(
+            [
+                pa.field("resourceType", pa.string(), nullable=False),
+                pa.field("status", pa.string(), nullable=True),
+                pa.field("receivedTime", pa.string(), nullable=True),
+                pa.field("note", pa.string(), nullable=True),
+                pa.field(
+                    "subject",
+                    pa.struct(
+                        [
+                            pa.field("id", pa.string(), nullable=True),
+                            pa.field("display", pa.string(), nullable=True),
+                            pa.field("type", pa.string(), nullable=True),
+                            pa.field("reference", pa.string(), nullable=True),
+                        ]
+                    ),
+                    nullable=True,
+                ),
+                pa.field(
+                    "identifier",
+                    _list(
+                        pa.struct(
+                            [
+                                pa.field("system", pa.string(), nullable=False),
+                                pa.field("value", pa.string(), nullable=True),
+                            ]
+                        ),
+                        nullable_values=True,
+                    ),
+                    nullable=True,
+                ),
+                pa.field("_batch_number", pa.int32(), nullable=False),
+                pa.field("_vcf_id", pa.string(), nullable=False),
+            ]
+        )
 
     def partition_by(self) -> list[str]:
-        return sample_partitions
+        return ["_vcf_id"]
 
     def clear_table_fields(self) -> str:
         return "_vcf_id"
@@ -203,7 +126,12 @@ class SampleAliasList(SchemaBackedDataObject):
         return f"{constants.GENOMICS_DB_PREFIX}sample_alias"
 
     def schema(self) -> pa.Schema:
-        return sample_alias
+        return pa.schema(
+            [
+                pa.field("sample_id", pa.string(), nullable=False),
+                pa.field("alias", pa.string(), nullable=False),
+            ]
+        )
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (self.sample_id, self.alias)
@@ -225,7 +153,12 @@ class MrnAliasList(SchemaBackedDataObject):
         return f"{constants.GENOMICS_DB_PREFIX}mrn_alias"
 
     def schema(self) -> pa.Schema:
-        return mrn_alias
+        return pa.schema(
+            [
+                pa.field("mrn", pa.string(), nullable=False),
+                pa.field("alias", pa.string(), nullable=False),
+            ]
+        )
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (self.mrn, self.alias)
@@ -280,10 +213,18 @@ class AnnotationInfoList(SchemaBackedDataObject):
         return f"{constants.GENOMICS_DB_PREFIX}annotation_info"
 
     def schema(self) -> pa.Schema:
-        return annotation_info
+        return pa.schema(
+            [
+                pa.field("key", pa.string(), nullable=False),
+                pa.field("number", pa.string(), nullable=False),
+                pa.field("number_long", pa.string(), nullable=False),
+                pa.field("val_type", pa.string(), nullable=False),
+                pa.field("description", pa.string(), nullable=False),
+            ]
+        )
 
     def partition_by(self) -> list[str]:
-        return annotation_info_partitions
+        return ["key"]
 
     def clear_table_fields(self) -> None:
         # Shared across VCFs, so there is no per-VCF column to clear by
@@ -335,10 +276,19 @@ class ParsedVariantList(SchemaBackedDataObject):
         return f"{constants.GENOMICS_DB_PREFIX}variant"
 
     def schema(self) -> pa.Schema:
-        return parsed_variant
+        return pa.schema(
+            [
+                pa.field("chrom", pa.string(), nullable=False),
+                pa.field("start", pa.int32(), nullable=False),
+                pa.field("ref", pa.string(), nullable=False),
+                pa.field("alleles", _list(pa.string()), nullable=False),
+                pa.field("vrs_id", pa.string(), nullable=False),
+                pa.field("gene", pa.string(), nullable=False),
+            ]
+        )
 
     def partition_by(self) -> list[str]:
-        return parsed_variant_partitions
+        return ["chrom"]
 
     def clear_table_fields(self) -> None:
         # Shared across VCFs, so there is no per-VCF column to clear by
@@ -379,10 +329,17 @@ class SampleVariantList(SchemaBackedDataObject):
         return f"{constants.GENOMICS_DB_PREFIX}sample_variant"
 
     def schema(self) -> pa.Schema:
-        return sample_variant
+        return pa.schema(
+            [
+                pa.field("vrs_id", pa.string(), nullable=False),
+                pa.field("genotype", pa.string(), nullable=False),
+                pa.field("sample_ids", _list(pa.int32()), nullable=False),
+                pa.field(constants.SHARED_COLUMNS_VCF_ID, pa.string(), nullable=False),
+            ]
+        )
 
     def partition_by(self) -> list[str]:
-        return sample_variant_partitions
+        return [constants.SHARED_COLUMNS_VCF_ID, "genotype"]
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
@@ -420,7 +377,22 @@ class AnnotationList(SchemaBackedDataObject):
         return f"{constants.GENOMICS_DB_PREFIX}annotation"
 
     def schema(self) -> pa.Schema:
-        return annotation
+        return pa.schema(
+            [
+                pa.field("vrs_id", pa.string(), nullable=False),
+                pa.field("key", pa.string(), nullable=False),
+                pa.field(
+                    "val_arr_str",
+                    _list(pa.string(), nullable_values=True),
+                    nullable=False,
+                ),
+                pa.field(
+                    "val_arr_num",
+                    _list(pa.float32(), nullable_values=True),
+                    nullable=False,
+                ),
+            ]
+        )
 
     def clear_table_fields(self) -> None:
         # Shared across VCFs, so there is no per-VCF column to clear by
@@ -470,10 +442,17 @@ class VCFList(SchemaBackedDataObject):
         return f"{constants.GENOMICS_DB_PREFIX}vcf"
 
     def schema(self) -> pa.Schema:
-        return vcf
+        return pa.schema(
+            [
+                pa.field("file_name", pa.string(), nullable=False),
+                pa.field("date_parsed", pa.date32(), nullable=True),
+                pa.field("build", pa.string(), nullable=True),
+                pa.field("sample_ids", _list(pa.string()), nullable=False),
+            ]
+        )
 
     def partition_by(self) -> list[str]:
-        return vcf_partitions
+        return ["file_name"]
 
     def clear_table_fields(self) -> str:
         return "file_name"

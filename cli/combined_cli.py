@@ -2,7 +2,7 @@ import argparse
 import logging
 
 from cli import header_cli, utilities, variant_cli
-from cli.delta_lake import upload_delta_lake
+from cli.delta_lake import write_delta_lake
 from shared import constants, rich_cli
 
 
@@ -91,8 +91,8 @@ def main(argv: list[str] | None = None):
             download_path=download_path,
         )
 
-        upload_delta_lake.upload_all_tables(
-            upload_delta_lake.HEADER_TABLES + upload_delta_lake.VARIANT_TABLES,
+        write_delta_lake.write_all_tables(
+            write_delta_lake.HEADER_TABLES + write_delta_lake.VARIANT_TABLES,
             staging_path,
             persist_path,
             utilities.get_vcf_id(args.vcf_path),

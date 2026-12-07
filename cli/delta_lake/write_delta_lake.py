@@ -8,12 +8,22 @@ HEADER_TABLES = ["vcf", "annotation_info", "sample"]
 VARIANT_TABLES = ["sample_variant", "variant", "annotation"]
 
 
-def upload_all_tables(
+def write_all_tables(
     tables: list[str],
     staging_path: str,
     persist_path: str,
     vcf_id: str,
 ) -> None:
+    """
+    Iterates through the list of tables provided, and writes the required
+    Delta Lake files, will work for both local and remote persist_path locations.
+
+    Args:
+        tables: the list of tables to traverse.
+        staging_path: the path containing parquets to write to delta lake.
+        persist_path: the result path to write the delta lake files to.
+        vcf_id: the ID of the VCF to write, usually the filename.
+    """
     for table in tables:
         table_name = f"{constants.GENOMICS_DB_PREFIX}{table}"
         local_path = pathlib.Path(staging_path) / table_name

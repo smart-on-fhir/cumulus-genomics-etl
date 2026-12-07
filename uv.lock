@@ -791,7 +791,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "awswrangler", extras = ["athena"], specifier = ">=3.17.1" },
+    { name = "awswrangler", specifier = ">=3.17.1" },
     { name = "biocommons-seqrepo", specifier = ">=0.6.11" },
     { name = "boto3", specifier = "~=1.42.53" },
     { name = "cumulus-fhir-support", specifier = ">=1.12.4" },
@@ -818,7 +818,7 @@ alias-ids = [
     { name = "pydantic", specifier = ">=2.13.5" },
 ]
 api = [
-    { name = "awswrangler", extras = ["athena"], specifier = ">=3.17.1" },
+    { name = "awswrangler", specifier = ">=3.17.1" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "pandas", specifier = ">=3.0.5" },
     { name = "pydantic", specifier = ">=2.13.5" },

@@ -25,6 +25,13 @@ def expected_variant(vcf, genotype="0/1"):
     }
 
 
+def parsed_variants(*rows):
+    variants = data_types.ParsedVariantList()
+    for vrs_id, gene in rows:
+        variants.add_row(("chr1", 1000, "A", ["A", "T"], vrs_id, gene))
+    return variants
+
+
 def stage(monkeypatch, tmp_path, rows, vcf):
     """Stage rows in a fresh temporary directory and return the directory."""
     staging_root = pathlib.Path(tempfile.mkdtemp(dir=tmp_path))
@@ -106,6 +113,33 @@ def test_write_parquet_to_delta_appends_without_column(tmp_path, monkeypatch):
     assert read_delta(uri) == [
         expected_variant("foo.vcf.gz"),
         expected_variant("foo.vcf.gz"),
+    ]
+
+
+def test_write_parquet_to_delta_merges_on_keys(tmp_path, monkeypatch):
+    uri = str(tmp_path / "delta" / "variant")
+    table_meta = data_types.ParsedVariantList()
+
+    for vcf, rows in [
+        ("foo.vcf.gz", parsed_variants(("vrs.A", "OLD"), ("vrs.B", "GENE_B"))),
+        ("other.vcf.gz", parsed_variants(("vrs.A", "NEW"), ("vrs.C", "GENE_C"))),
+    ]:
+        staged = stage(monkeypatch, tmp_path, rows, vcf)
+        delta_persist.write_parquet_to_delta(
+            staged,
+            uri,
+            vcf,
+            table_meta.clear_table_fields(),
+            table_meta.partition_by(),
+            merge_keys=table_meta.merge_keys(),
+        )
+
+    # vrs.A is shared by both VCFs, so it is updated in place with the latest values
+    actual = deltalake.DeltaTable(uri).to_pyarrow_table().to_pylist()
+    assert sorted((row["vrs_id"], row["gene"]) for row in actual) == [
+        ("vrs.A", "NEW"),
+        ("vrs.B", "GENE_B"),
+        ("vrs.C", "GENE_C"),
     ]
 
 
