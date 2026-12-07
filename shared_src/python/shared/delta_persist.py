@@ -64,8 +64,6 @@ def write_delta_table(
         max_row_group_size=65_536,
     )
     if column_name is None:
-        # Shared across VCFs, so rows are always appended (matches the old Iceberg
-        # behavior). Reprocessing a VCF will duplicate rows in these tables.
         deltalake.write_deltalake(
             table_uri,
             reader,
