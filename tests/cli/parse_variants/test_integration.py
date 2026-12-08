@@ -20,8 +20,6 @@ def create_local_delta_tables(
     delta_persist.write_parquet_to_delta(
         pathlib.Path(tmpdir) / rows.table_name(),
         table_uri,
-        vcf,
-        rows.clear_table_fields(),
     )
     return deltalake.DeltaTable(table_uri).to_pyarrow_table().to_pylist()
 

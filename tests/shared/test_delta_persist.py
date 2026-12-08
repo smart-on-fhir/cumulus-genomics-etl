@@ -83,40 +83,20 @@ def test_dictionary_rows_with_nested_schema(tmp_path, monkeypatch):
     assert actual["subject"]["id"] == "patient-1"
 
 
-def test_write_parquet_to_delta_replaces_rows_for_vcf(tmp_path, monkeypatch):
-    uri = str(tmp_path / "delta" / "sample_variant")
-    column = data_types.SampleVariantList().clear_table_fields()
-
-    for vcf in ["foo.vcf.gz", "other.vcf.gz"]:
-        staged = stage(monkeypatch, tmp_path, sample_variants(), vcf)
-        delta_persist.write_parquet_to_delta(staged, uri, vcf, column)
-    assert read_delta(uri) == [
-        expected_variant("foo.vcf.gz"),
-        expected_variant("other.vcf.gz"),
-    ]
-
-    # Reprocessing a VCF replaces its rows and leaves other VCFs alone
-    staged = stage(monkeypatch, tmp_path, sample_variants("1/1"), "foo.vcf.gz")
-    delta_persist.write_parquet_to_delta(staged, uri, "foo.vcf.gz", column)
-    assert read_delta(uri) == [
-        expected_variant("foo.vcf.gz", "1/1"),
-        expected_variant("other.vcf.gz"),
-    ]
-
-
-def test_write_parquet_to_delta_appends_without_column(tmp_path, monkeypatch):
+def test_write_parquet_to_delta_appends(tmp_path, monkeypatch):
     uri = str(tmp_path / "delta" / "sample_variant")
 
+    # Reprocessing a VCF appends its rows again, rather than replacing them
     for vcf in ["foo.vcf.gz", "foo.vcf.gz"]:
         staged = stage(monkeypatch, tmp_path, sample_variants(), vcf)
-        delta_persist.write_parquet_to_delta(staged, uri, vcf, None)
+        delta_persist.write_parquet_to_delta(staged, uri)
     assert read_delta(uri) == [
         expected_variant("foo.vcf.gz"),
         expected_variant("foo.vcf.gz"),
     ]
 
 
-def test_write_parquet_to_delta_merges_on_keys(tmp_path, monkeypatch):
+def test_write_parquet_to_delta_appends_by_partition(tmp_path, monkeypatch):
     uri = str(tmp_path / "delta" / "variant")
     table_meta = data_types.ParsedVariantList()
 
@@ -128,16 +108,14 @@ def test_write_parquet_to_delta_merges_on_keys(tmp_path, monkeypatch):
         delta_persist.write_parquet_to_delta(
             staged,
             uri,
-            vcf,
-            table_meta.clear_table_fields(),
             table_meta.partition_by(),
-            merge_keys=table_meta.merge_keys(),
         )
 
-    # vrs.A is shared by both VCFs, so it is updated in place with the latest values
+    # vrs.A is shared by both VCFs, and each VCF's copy is kept
     actual = deltalake.DeltaTable(uri).to_pyarrow_table().to_pylist()
     assert sorted((row["vrs_id"], row["gene"]) for row in actual) == [
         ("vrs.A", "NEW"),
+        ("vrs.A", "OLD"),
         ("vrs.B", "GENE_B"),
         ("vrs.C", "GENE_C"),
     ]
@@ -158,11 +136,11 @@ def test_write_parquet_to_delta_s3(tmp_path, monkeypatch):
             s3 = boto3.client("s3", region_name="us-east-1", endpoint_url=endpoint)
             s3.create_bucket(Bucket="fake-bucket")
             uri = "s3://fake-bucket/delta/sample_variant"
-            column = data_types.SampleVariantList().clear_table_fields()
+            partition_by = data_types.SampleVariantList().partition_by()
 
             for vcf in ["foo.vcf.gz", "other.vcf.gz"]:
                 staged = stage(monkeypatch, tmp_path, sample_variants(), vcf)
-                delta_persist.write_parquet_to_delta(staged, uri, vcf, column)
+                delta_persist.write_parquet_to_delta(staged, uri, partition_by)
             assert read_delta(uri) == [
                 expected_variant("foo.vcf.gz"),
                 expected_variant("other.vcf.gz"),

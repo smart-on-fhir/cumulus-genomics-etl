@@ -190,7 +190,6 @@ MRN mapping path: {args.mrn_mapping_path}""",
         write_delta_lake.HEADER_TABLES,
         staging_path,
         persist_path,
-        utilities.get_vcf_id(args.vcf_path),
     )
 
 

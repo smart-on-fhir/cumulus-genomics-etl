@@ -23,8 +23,6 @@ def test_persist_samples(monkeypatch, tmp_path):
     delta_persist.write_parquet_to_delta(
         tmp_path / sample.table_name(),
         table_uri,
-        "my_vcf",
-        sample.clear_table_fields(),
     )
 
     after = deltalake.DeltaTable(table_uri).to_pyarrow_table().to_pylist()[0]

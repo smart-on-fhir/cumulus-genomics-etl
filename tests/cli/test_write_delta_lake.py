@@ -13,7 +13,9 @@ def test_write_parquet_to_local_writes_delta_and_clears_staging(tmp_path, monkey
     delta_persist.write_parquet_to_local(rows, "batch", "foo.vcf.gz")
 
     write_delta_lake.write_all_tables(
-        ["sample_variant"], str(staging), str(persist), "foo.vcf.gz"
+        ["sample_variant"],
+        str(staging),
+        str(persist),
     )
 
     table_name = f"{constants.GENOMICS_DB_PREFIX}sample_variant"
@@ -45,7 +47,9 @@ def test_write_parquet_to_local_warns_on_exception(tmp_path, monkeypatch):
     monkeypatch.setattr(write_delta_lake.rich_cli, "warn", warnings.append)
 
     write_delta_lake.write_all_tables(
-        ["sample_variant"], str(staging), str(persist), "foo.vcf.gz"
+        ["sample_variant"],
+        str(staging),
+        str(persist),
     )
 
     table_name = f"{constants.GENOMICS_DB_PREFIX}sample_variant"
@@ -59,7 +63,9 @@ def test_write_parquet_to_local_skips_missing_table(tmp_path):
     persist = tmp_path / "delta"
 
     write_delta_lake.write_all_tables(
-        ["variant"], str(tmp_path / "staging"), str(persist), "foo.vcf.gz"
+        ["variant"],
+        str(tmp_path / "staging"),
+        str(persist),
     )
 
     assert not persist.exists()

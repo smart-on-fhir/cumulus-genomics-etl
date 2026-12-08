@@ -27,12 +27,6 @@ class SchemaBackedDataDict:
     def partition_by(self) -> list[str]:
         return []
 
-    def clear_table_fields(self) -> str | None:
-        return constants.SHARED_COLUMNS_VCF_ID
-
-    def merge_keys(self) -> list[str]:
-        return []
-
     def __len__(self) -> int:
         return len(self.data)
 
@@ -84,9 +78,6 @@ class SampleList(SchemaBackedDataDict):
     def partition_by(self) -> list[str]:
         return ["_vcf_id"]
 
-    def clear_table_fields(self) -> str:
-        return "_vcf_id"
-
 
 class SchemaBackedDataObject:
     def table_name(self) -> str:
@@ -96,12 +87,6 @@ class SchemaBackedDataObject:
         raise NotImplementedError("Must implement schema method")
 
     def partition_by(self) -> list[str]:
-        return []
-
-    def clear_table_fields(self) -> str | None:
-        return constants.SHARED_COLUMNS_VCF_ID
-
-    def merge_keys(self) -> list[str]:
         return []
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
@@ -226,13 +211,6 @@ class AnnotationInfoList(SchemaBackedDataObject):
     def partition_by(self) -> list[str]:
         return ["key"]
 
-    def clear_table_fields(self) -> None:
-        # Shared across VCFs, so there is no per-VCF column to clear by
-        return None
-
-    def merge_keys(self) -> list[str]:
-        return ["key"]
-
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
             self.key,
@@ -289,13 +267,6 @@ class ParsedVariantList(SchemaBackedDataObject):
 
     def partition_by(self) -> list[str]:
         return ["chrom"]
-
-    def clear_table_fields(self) -> None:
-        # Shared across VCFs, so there is no per-VCF column to clear by
-        return None
-
-    def merge_keys(self) -> list[str]:
-        return ["chrom", "vrs_id"]
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
@@ -394,12 +365,8 @@ class AnnotationList(SchemaBackedDataObject):
             ]
         )
 
-    def clear_table_fields(self) -> None:
-        # Shared across VCFs, so there is no per-VCF column to clear by
-        return None
-
-    def merge_keys(self) -> list[str]:
-        return ["vrs_id", "key"]
+    def partition_by(self) -> list[str]:
+        return ["key"]
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (
@@ -453,9 +420,6 @@ class VCFList(SchemaBackedDataObject):
 
     def partition_by(self) -> list[str]:
         return ["file_name"]
-
-    def clear_table_fields(self) -> str:
-        return "file_name"
 
     def to_tuple(self, vcf: str, range_str: str) -> tuple:
         return (

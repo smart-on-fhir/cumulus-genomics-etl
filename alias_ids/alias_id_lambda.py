@@ -24,10 +24,8 @@ def lambda_handler(event, context):
         len(mrn_aliases),
     )
 
-    delta_persist.write_rows_to_delta(
-        sample_aliases, persist_path, ["sample_id", "alias"]
-    )
-    delta_persist.write_rows_to_delta(mrn_aliases, persist_path, ["mrn", "alias"])
+    delta_persist.write_rows_to_delta(sample_aliases, persist_path)
+    delta_persist.write_rows_to_delta(mrn_aliases, persist_path)
 
     return {
         "statusCode": 200,

@@ -12,7 +12,6 @@ def write_all_tables(
     tables: list[str],
     staging_path: str,
     persist_path: str,
-    vcf_id: str,
 ) -> None:
     """
     Iterates through the list of tables provided, and writes the required
@@ -36,10 +35,7 @@ def write_all_tables(
         delta_persist.write_parquet_to_delta(
             local_path,
             uri,
-            vcf_id,
-            table_meta.clear_table_fields(),
             table_meta.partition_by() or None,
-            merge_keys=table_meta.merge_keys() or None,
         )
         rich_cli.info(f"Wrote {table_name} to {uri}")
         try:

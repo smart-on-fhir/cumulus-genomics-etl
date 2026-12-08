@@ -95,7 +95,6 @@ def main(argv: list[str] | None = None):
             write_delta_lake.HEADER_TABLES + write_delta_lake.VARIANT_TABLES,
             staging_path,
             persist_path,
-            utilities.get_vcf_id(args.vcf_path),
         )
 
 

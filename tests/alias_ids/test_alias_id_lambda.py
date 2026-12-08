@@ -62,7 +62,7 @@ def test_persists_aliases(persist_path):
     ]
 
 
-def test_redelivered_messages_are_not_duplicated(persist_path):
+def test_redelivered_messages_are_appended(persist_path):
     event = sqs_event(
         {"sample_id": "sample-1", "alias": "alpha"},
         {"mrn": "mrn-1", "alias": "beta"},
@@ -73,8 +73,10 @@ def test_redelivered_messages_are_not_duplicated(persist_path):
 
     assert read_table(persist_path, "sample_alias") == [
         {"sample_id": "sample-1", "alias": "alpha"},
+        {"sample_id": "sample-1", "alias": "alpha"},
     ]
     assert read_table(persist_path, "mrn_alias") == [
+        {"mrn": "mrn-1", "alias": "beta"},
         {"mrn": "mrn-1", "alias": "beta"},
     ]
 
