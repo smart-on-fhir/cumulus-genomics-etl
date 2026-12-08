@@ -1,5 +1,3 @@
-import functools
-import operator
 import os
 import pathlib
 import uuid
@@ -11,9 +9,45 @@ from pyarrow import dataset, parquet
 
 from shared import data_types
 
-TARGET_FILE_SIZE_IN_BYTES = 16 * 1024**2  # 16 MiB
+TARGET_FILE_SIZE_IN_BYTES = 64 * 1024**2  # 64 MiB
+MAX_ROWS_PER_GROUP = 65_536
 root = os.environ.get("LOCAL_PQ_DIR", "/tmp")
 PersistFn = abc.Callable[[data_types.PADataType, str, str], None]
+
+
+def create_filter_expressions(
+    staged: dataset.Dataset, partition_by: list[str]
+) -> list[dataset.Expression]:
+    """
+    For each partition value in the staged table, return a filter expressed
+    as a dataset.Expression. When there are no partition keys, return
+    Expression = true.
+
+    Args:
+        staged: The staged data to filter.
+        partition_by: The list of keys to partition staged by.
+
+    Returns:
+        list[dataset.Expression]: A list of filters consumable by pyarrow.
+        For example, variant will return a list like
+        [(Expression: chrom == "chr1"),(Expression: chrom == "chr2")... ]
+    """
+    if not partition_by:
+        return [dataset.scalar(True)]
+    staged_partitions = set()
+    for batch in staged.to_batches(columns=partition_by):
+        unique_partitions = (
+            pyarrow.Table.from_batches([batch]).group_by(partition_by).aggregate([])
+        )
+        staged_partitions.update(
+            zip(*(unique_partitions.column(col).to_pylist() for col in partition_by))
+        )
+    return [
+        parquet.filters_to_expression(
+            [(col, "==", value) for col, value in zip(partition_by, values)]
+        )
+        for values in sorted(staged_partitions)
+    ]
 
 
 def create_pyarrow_table(
@@ -45,31 +79,6 @@ def write_parquet_to_local(
     return path
 
 
-def _partition_filters(
-    staged: dataset.Dataset, partition_by: list[str]
-) -> list[dataset.Expression]:
-    """
-    Builds a filter for each distinct partition value in the staged data,
-    selecting just that partition's rows. No partition columns yields a
-    single always-true filter.
-    """
-    if not partition_by:
-        return [dataset.scalar(True)]
-    seen = set()
-    for batch in staged.to_batches(columns=partition_by):
-        unique = (
-            pyarrow.Table.from_batches([batch]).group_by(partition_by).aggregate([])
-        )
-        seen.update(zip(*(unique.column(col).to_pylist() for col in partition_by)))
-    return [
-        functools.reduce(
-            operator.and_,
-            (dataset.field(col) == value for col, value in zip(partition_by, values)),
-        )
-        for values in sorted(seen)
-    ]
-
-
 def write_parquet_to_delta(
     staging_dir: pathlib.Path,
     table_uri: str,
@@ -78,16 +87,12 @@ def write_parquet_to_delta(
 ):
     staged = dataset.dataset(staging_dir, format="parquet")
     writer_properties = deltalake.WriterProperties(
-        compression="ZSTD",
-        compression_level=3,
-        max_row_group_size=65_536,
+        max_row_group_size=MAX_ROWS_PER_GROUP,
     )
     table_exists = deltalake.DeltaTable.is_deltatable(
         table_uri, storage_options=storage_options
     )
-    # Append one partition at a time so only one partition's file is buffered
-    # in memory; on a new table, the first append creates it
-    partition_filters = _partition_filters(staged, partition_by or [])
+    partition_filters = create_filter_expressions(staged, partition_by or [])
     for i, partition_filter in enumerate(partition_filters):
         deltalake.write_deltalake(
             table_uri,
@@ -97,7 +102,6 @@ def write_parquet_to_delta(
             mode="append",
             partition_by=partition_by,
             target_file_size=TARGET_FILE_SIZE_IN_BYTES,
-            # Table properties only need setting once, at creation
             configuration=(
                 {"delta.targetFileSize": str(TARGET_FILE_SIZE_IN_BYTES)}
                 if not table_exists and i == 0
@@ -117,7 +121,6 @@ def write_rows_to_delta(
         return
     arrow_table = create_pyarrow_table(rows, "", "")
     table_uri = f"{table_root.rstrip('/')}/{rows.table_name()}"
-    # Append creates the table if it doesn't exist yet
     deltalake.write_deltalake(
         table_uri,
         arrow_table,

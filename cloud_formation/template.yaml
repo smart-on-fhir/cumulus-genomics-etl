@@ -251,8 +251,7 @@ Resources:
                           "--vcf-build", "$.body.vcf_build",
                           "--vcf-tbi-path", "$.body.vcf_tbi_path",
                           "--vrs-id-col", "$.body.vrs_id_column",
-                          "--gene-col", "$.body.gene_column",
-                          "--log-level", "WARN"]
+                          "--gene-col", "$.body.gene_column"]
 
   VcfParsingPipeRole:
     Type: AWS::IAM::Role
