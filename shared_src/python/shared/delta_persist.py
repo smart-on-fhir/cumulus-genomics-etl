@@ -4,7 +4,8 @@ import uuid
 from collections import abc
 
 import deltalake
-from pyarrow import RecordBatchReader, Table, dataset, parquet
+import pyarrow
+from pyarrow import dataset, parquet
 
 from shared import data_types
 
@@ -19,9 +20,9 @@ def create_pyarrow_table(
 ):
     schema = rows.schema()
     if isinstance(rows, data_types.SchemaBackedDataDict):
-        return Table.from_pylist(rows.data, schema=schema)
+        return pyarrow.Table.from_pylist(rows.data, schema=schema)
     else:
-        return Table.from_arrays(
+        return pyarrow.Table.from_arrays(
             arrays=rows.to_tuple(vcf_name, batch_id), schema=schema
         )
 
@@ -51,7 +52,7 @@ def write_parquet_to_delta(
     merge_keys: list[str] | None = None,
 ):
     staged = dataset.dataset(staging_dir, format="parquet")
-    reader = RecordBatchReader.from_batches(staged.schema, staged.to_batches())
+    reader = pyarrow.RecordBatchReader.from_batches(staged.schema, staged.to_batches())
     writer_properties = deltalake.WriterProperties(
         compression="ZSTD",
         compression_level=3,
