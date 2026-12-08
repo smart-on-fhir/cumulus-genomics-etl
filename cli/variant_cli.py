@@ -10,7 +10,7 @@ import cyvcf2
 from cli import utilities
 from cli.delta_lake import write_delta_lake
 from cli.parse_variants import parse_variant
-from shared import constants, data_types, delta_persist, rich_cli
+from shared import constants, delta_persist, rich_cli
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
