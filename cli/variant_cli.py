@@ -1,9 +1,14 @@
 import argparse
 import concurrent.futures
+import dataclasses
 import logging
+import multiprocessing
 import os
 import pathlib
+import queue
+import time
 import warnings
+from typing import Any
 
 import cyvcf2
 
@@ -15,6 +20,20 @@ from shared import constants, delta_persist, rich_cli
 logger = logging.getLogger()
 logger.setLevel("INFO")
 CORE_COUNT: int = os.cpu_count() or 8
+
+
+@dataclasses.dataclass
+class StatusReporter:
+    status_queue: Any
+    chrom: str
+    log_level: int
+
+    def progress_status(self, completed: int) -> None:
+        self.status_queue.put(("progress", self.chrom, completed))
+
+    def debug(self, message: str) -> None:
+        if self.log_level <= 0:
+            self.status_queue.put(("log", self.chrom, message))
 
 
 def _has_vcf_index(vcf_file_name: str, index_path: str | None = None) -> bool:
@@ -57,22 +76,25 @@ def calculate_chromosome_counts(
 
 
 def parse_chromosome(
+    status_queue,
+    log_level: int,
     persist_path: str,
     vcf_path: str,
     vcf_id: str,
-    vcf_tbi_path: str,
+    vcf_tbi_path: str | None,
     vrs_id_col: str,
     gene_col: str | None,
     chromosome_counts: dict[str, int],
     chrom: str,
 ) -> None:
-    rich_cli.debug(f"Parquets will be staged in {persist_path}")
+    reporter = StatusReporter(status_queue, chrom, log_level)
     delta_persist.root = persist_path
     vcf = cyvcf2.VCF(vcf_path)
     try:
         if vcf_tbi_path is not None:
             vcf.set_index(vcf_tbi_path)
         parse_variant.parse_variants(
+            reporter,
             vcf_id,
             vcf,
             chrom,
@@ -83,6 +105,18 @@ def parse_chromosome(
         )
     finally:
         vcf.close()
+
+
+def _drain_status(status_queue, task_ids: dict[str, int]) -> None:
+    while True:
+        try:
+            kind, chrom, payload = status_queue.get_nowait()
+        except queue.Empty:
+            return
+        if kind == "progress":
+            rich_cli.update_progress(task_ids[chrom], payload)
+        else:
+            rich_cli.debug(payload)
 
 
 def run_vcf_parse(
@@ -120,21 +154,39 @@ def run_vcf_parse(
             )
             return
 
-        with concurrent.futures.ProcessPoolExecutor(max_workers=CORE_COUNT) as executor:
-            futures = [
-                executor.submit(
-                    parse_chromosome,
-                    persist_path,
-                    vcf_path,
-                    vcf_id,
-                    vcf_tbi_path,
-                    vrs_id_col,
-                    gene_col,
-                    chromosome_counts,
-                    chrom,
+        rich_cli.debug(f"Parquets will be staged in {persist_path}")
+        with multiprocessing.Manager() as manager:
+            status_queue = manager.Queue()
+            task_ids = {
+                chrom: rich_cli.add_progress_task(
+                    f"Parsing {chrom}", chromosome_counts[chrom]
                 )
                 for chrom in chromosomes_to_parse
-            ]
+            }
+            with concurrent.futures.ProcessPoolExecutor(
+                max_workers=CORE_COUNT
+            ) as executor:
+                futures = [
+                    executor.submit(
+                        parse_chromosome,
+                        status_queue,
+                        rich_cli.log_level,
+                        persist_path,
+                        vcf_path,
+                        vcf_id,
+                        vcf_tbi_path,
+                        vrs_id_col,
+                        gene_col,
+                        chromosome_counts,
+                        chrom,
+                    )
+                    for chrom in chromosomes_to_parse
+                ]
+                while not all(future.done() for future in futures):
+                    _drain_status(status_queue, task_ids)
+                    time.sleep(0.1)
+            _drain_status(status_queue, task_ids)
+        rich_cli.stop_progress()
 
         for future in futures:
             future.result()

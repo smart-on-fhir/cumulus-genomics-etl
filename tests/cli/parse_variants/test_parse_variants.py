@@ -1,3 +1,5 @@
+from unittest import mock
+
 import cyvcf2
 
 from cli.parse_variants import parse_variant
@@ -47,6 +49,7 @@ def test_gene_annotation():
 
     parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
     parse_variant.parse_variants(
+        status_reporter=mock.MagicMock(),
         file_name="test_multi_sample.vcf",
         persist_fn=persist_fn,
         vcf=vcf,
@@ -86,6 +89,7 @@ def test_multi_sample():
     vcf = cyvcf2.VCF("tests/data/test_multi_sample.vcf.gz")
     parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
     parse_variant.parse_variants(
+        status_reporter=mock.MagicMock(),
         file_name="test_multi_sample.vcf",
         persist_fn=persist_fn,
         vcf=vcf,
@@ -150,6 +154,7 @@ def test_no_coverage_sample():
     range_str = ""
     vcf = cyvcf2.VCF(f"tests/data/{vcf_name}")
     parse_variant.parse_variants(
+        status_reporter=mock.MagicMock(),
         file_name=vcf_name,
         persist_fn=persist_fn,
         vcf=vcf,
@@ -206,6 +211,7 @@ def test_no_sample():
     vcf = cyvcf2.VCF(f"tests/data/{vcf_name}")
     parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
     parse_variant.parse_variants(
+        status_reporter=mock.MagicMock(),
         file_name=vcf_name,
         persist_fn=persist_fn,
         vcf=vcf,
