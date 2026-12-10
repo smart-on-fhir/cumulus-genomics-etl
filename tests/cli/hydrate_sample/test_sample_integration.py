@@ -1,36 +1,39 @@
-import tempfile
 from pathlib import Path
 
+import deltalake
 import pyarrow.parquet as pq
 
 from cli import header_cli
 from cli.hydrate_sample import sample_query
-from shared import constants, data_types, iceberg_persist, pq_persist
+from shared import constants, data_types, delta_persist
 
 
-def test_persist_samples():
-    with tempfile.TemporaryDirectory() as tmp:
-        shell = sample_query._create_sample_shell()
-        shell["note"] = "I am a note"
-        shell["subject"]["reference"] = "0123456789abcdef"
-        shell["identifier"][0]["value"] = "B8E2838B-8ECA-3E95-E053-DC90240A9212"
-        shell["identifier"][1]["value"] = "0"
-        shell["_vcf_id"] = "my_vcf"
-        sample = data_types.SampleList([shell])
-        db = iceberg_persist.Database("", None, tmp)
-        db.write_to_fs_iceberg(sample, "", "my_vcf")
-        if db.catalog is None:
-            assert False, "Catalog is None, cannot load table"
-        table = db.catalog.load_table(f"default.{constants.GENOMICS_DB_PREFIX}sample")
-        after = table.scan().to_arrow().to_pylist()[0]
-        assert shell == after
+def test_persist_samples(monkeypatch, tmp_path):
+    shell = sample_query._create_sample_shell()
+    shell["note"] = "I am a note"
+    shell["subject"]["reference"] = "0123456789abcdef"
+    shell["identifier"][0]["value"] = "B8E2838B-8ECA-3E95-E053-DC90240A9212"
+    shell["identifier"][1]["value"] = "0"
+    shell["_vcf_id"] = "my_vcf"
+    sample = data_types.SampleList([shell])
+    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
+
+    delta_persist.write_parquet_to_local(sample, "", "my_vcf")
+    table_uri = str(tmp_path / "delta" / sample.table_name())
+    delta_persist.write_parquet_to_delta(
+        tmp_path / sample.table_name(),
+        table_uri,
+    )
+
+    after = deltalake.DeltaTable(table_uri).to_pyarrow_table().to_pylist()[0]
+    assert shell == after
 
 
 def test_hydrate_deidentify_and_persist_samples(monkeypatch, tmp_path):
-    """Hydrate samples using example mappings and persist to local parquet."""
+    """Hydrate samples using example mappings and stage them as local parquet."""
     config_dir = Path("cloud_formation/cloud_config")
-    monkeypatch.setattr(pq_persist, "root", str(tmp_path))
-    monkeypatch.setattr(pq_persist, "uuid_gen", lambda: "test-uuid")
+    # run_sample_hydrate sets the root itself; patching restores it after the test
+    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
 
     header_cli.run_sample_hydrate(
         sample_ids=[
@@ -45,7 +48,7 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch, tmp_path):
     )
 
     actual_rows = pq.read_table(
-        tmp_path / f"{constants.GENOMICS_DB_PREFIX}sample_test-uuid.parquet"
+        tmp_path / f"{constants.GENOMICS_DB_PREFIX}sample"
     ).to_pylist()
     assert actual_rows == [
         {

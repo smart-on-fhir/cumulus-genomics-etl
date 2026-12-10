@@ -29,7 +29,7 @@ This is designed to be deployed in AWS. See [documentation](./cloud_formation/RE
 You can also run this locally. The infrastucture is a little rough, as of 2026-09-17, but here is a quick guide:
 
 1. Install dependencies: `uv sync`
-2. Make a directory for your output parquets: `mkdir /my/path/to/future_database`
+2. Make a directory for your Delta tables: `mkdir /my/path/to/future_database`
 3. Parse your variants:
 ```shell
 CHUNK_SIZE_ROWS=5000 uv run python -m cli variants \
@@ -63,17 +63,17 @@ outside of the cumulus ecosystem, I guess you could just map MRN -> MRN, or make
 [Example](./cloud_formation/cloud_config/mrn_to_anon_id.example.csv)
 - `mrn-mapping-path`: Required. This maps sample IDs to MRNs (or any other patient identifier for that matter). 
 [Example](./cloud_formation/cloud_config/mrn_to_sample_id.example.csv)
-5. Upload to your Iceberg. Run this script for the following `$TABLE`s:
-"sample_variant", "vcf", "sample", "variant", "annotation", "annotation_info"
-```shell
-export ATHENA_GENOMICS_NAMESPACE=my-database-name;
-export ATHENA_OUTPUT_BUCKET=my-s3-bucket;
-export ATHENA_GENOMICS_WAREHOUSE=s3://$ATHENA_GENOMICS_WAREHOUSE/warehouse;
-export AWS_PROFILE=my-aws-profile-name;
-uv run python -m iceberg_processor.local_s3_convert \
-  --table $TABLE
-  --parquet-path /my/path/to/future_database/my_vcf.vcf.gz/
-```
+5. Upload your delta lake files, copying them from `/my/path/to/future_database/delta` to S3.
+6. To follow the same process used in the AWS deployment, [Create a Glue crawler](https://docs.aws.amazon.com/glue/latest/dg/tutorial-add-crawler.html). If your S3 bucket is `s3://my/path/to/future_database/delta`, the glue crawler should search for files in these locations:
+    - s3://my/path/to/future_database/delta/genomics__sample/
+    - s3://my/path/to/future_database/delta/genomics__sample_alias/
+    - s3://my/path/to/future_database/delta/genomics__mrn_alias/
+    - s3://my/path/to/future_database/delta/genomics__annotation/
+    - s3://my/path/to/future_database/delta/genomics__annotation_info/
+    - s3://my/path/to/future_database/delta/genomics__variant/
+    - s3://my/path/to/future_database/delta/genomics__vcf/
+    - s3://my/path/to/future_database/delta/genomics__sample_variant/
+7. Run the crawler.
 
 ### Local CLI with Docker
 
@@ -137,14 +137,3 @@ MRN:
   "alias": "my_new_mrn"
 }
 ```
-
-## Export
-
-We support the export of VCF excerpts. It's important to call them excerpts. The variants and calls we produce
-are correct, but we omit information normally found in a VCF like reference genome and coverage. We have to do this
-because we're constructing a VCF out of multiple VCF sources that do not necessarily have identical reference
-genomes or coverages.
-
-[Technical documentation](./export/README.md)
-
-[User documentation](./export/User_README.md)

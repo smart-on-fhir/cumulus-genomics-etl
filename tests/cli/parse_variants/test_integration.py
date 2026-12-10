@@ -1,11 +1,27 @@
+import pathlib
 import tempfile
 import unittest
+from unittest import mock
 
 import cyvcf2
+import deltalake
 import test_parse_variants
 
 from cli.parse_variants import parse_variant
-from shared import constants, data_types, iceberg_persist
+from shared import constants, data_types, delta_persist
+
+
+def create_local_delta_tables(
+    rows, tmpdir: str, range_str: str, vcf: str
+) -> list[dict]:
+    with mock.patch.object(delta_persist, "root", tmpdir):
+        delta_persist.write_parquet_to_local(rows, range_str, vcf)
+    table_uri = str(pathlib.Path(tmpdir) / "delta" / rows.table_name())
+    delta_persist.write_parquet_to_delta(
+        pathlib.Path(tmpdir) / rows.table_name(),
+        table_uri,
+    )
+    return deltalake.DeltaTable(table_uri).to_pyarrow_table().to_pylist()
 
 
 class Persistence(unittest.TestCase):
@@ -28,34 +44,14 @@ class Persistence(unittest.TestCase):
             total_variants=2,
         )
         with tempfile.TemporaryDirectory() as tmpdir:
-            db = iceberg_persist.Database("fake_bucket", None, tmpdir)
-            db.write_to_fs_iceberg(variants, "chr1:1:9999", "test_integration.vcf")
-            db.write_to_fs_iceberg(
-                sample_variants, "chr1:1:9999", "test_integration.vcf"
+            variants = create_local_delta_tables(
+                variants, tmpdir, "chr1:1:9999", "test_integration.vcf"
             )
-            db.write_to_fs_iceberg(annotations, "chr1:1:9999", "test_integration.vcf")
-            catalog = db.catalog
-            assert catalog is not None
-
-            variants = (
-                catalog.load_table(f"default.{constants.GENOMICS_DB_PREFIX}variant")
-                .scan()
-                .to_arrow()
-                .to_pylist()
+            sample_variants = create_local_delta_tables(
+                sample_variants, tmpdir, "chr1:1:9999", "test_integration.vcf"
             )
-            sample_variants = (
-                catalog.load_table(
-                    f"default.{constants.GENOMICS_DB_PREFIX}sample_variant"
-                )
-                .scan()
-                .to_arrow()
-                .to_pylist()
-            )
-            annotations = (
-                catalog.load_table(f"default.{constants.GENOMICS_DB_PREFIX}annotation")
-                .scan()
-                .to_arrow()
-                .to_pylist()
+            annotations = create_local_delta_tables(
+                annotations, tmpdir, "chr1:1:9999", "test_integration.vcf"
             )
 
             expected_variants = [

@@ -1,11 +1,9 @@
 import argparse
 import logging
 
-import cumulus_fhir_support as cfs
-
 from cli import header_cli, utilities, variant_cli
-from cli.iceberg_processor import local_s3_convert
-from shared import rich_cli
+from cli.delta_lake import write_delta_lake
+from shared import constants, rich_cli
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,29 +24,19 @@ def main(argv: list[str] | None = None):
     rich_cli.set_log_level(args.log_level)
 
     config = utilities.get_genomics_configuration()
-    if args.load_to_iceberg:
-        config.validate_required_iceberg_settings()
-
     vcf_build = args.vcf_build or config.default_vcf_build
-
-    is_s3_persist_path = not cfs.FsPath(args.persist_path).is_local
-    base_persist_path = (
-        args.persist_path
-        if args.persist_path and not is_s3_persist_path
-        else config.default_persist_path
-    )
+    persist_path = args.persist_path or config.default_persist_path
 
     utilities.validate_header_args(
         parser,
         vcf_build,
         args.mrn_mapping_path,
         args.athena_mapping_path,
-        base_persist_path,
+        persist_path,
     )
-    utilities.validate_variant_args(parser, vcf_build, args.gene_col, base_persist_path)
-    persist_path = utilities.get_persist_path(
-        base_persist_path,
-        args.vcf_path,
+    utilities.validate_variant_args(parser, vcf_build, args.gene_col, persist_path)
+    staging_path = utilities.get_persist_path(
+        constants.LOCAL_STAGING_PATH, args.vcf_path
     )
 
     if not args.vcf_tbi_path:
@@ -83,7 +71,7 @@ def main(argv: list[str] | None = None):
 
         header_cli.run(
             vcf_path=args.vcf_path,
-            persist_path=base_persist_path,
+            persist_path=constants.LOCAL_STAGING_PATH,
             vcf_build=vcf_build,
             athena_mapping_path=args.athena_mapping_path,
             mrn_mapping_path=args.mrn_mapping_path,
@@ -95,7 +83,7 @@ def main(argv: list[str] | None = None):
 
         variant_cli.run_vcf_parse(
             vcf_path=args.vcf_path,
-            persist_path=persist_path,
+            persist_path=staging_path,
             vrs_id_col=args.vrs_id_col,
             gene_col=args.gene_col,
             vcf_tbi_path=vcf_tbi_path,
@@ -103,14 +91,11 @@ def main(argv: list[str] | None = None):
             download_path=download_path,
         )
 
-        if args.load_to_iceberg:
-            local_s3_convert.convert_all_tables_to_iceberg(
-                local_s3_convert.HEADER_TABLES + local_s3_convert.VARIANT_TABLES,
-                persist_path,
-                config.warehouse,
-                config.namespace,
-                config.output_bucket,
-            )
+        write_delta_lake.write_all_tables(
+            write_delta_lake.HEADER_TABLES + write_delta_lake.VARIANT_TABLES,
+            staging_path,
+            persist_path,
+        )
 
 
 if __name__ == "__main__":

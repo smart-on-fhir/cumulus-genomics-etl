@@ -1,0 +1,93 @@
+import pytest
+
+from cli import utilities
+
+GENOMICS_ENV = {
+    "MAPPING_BUCKET": "mapping-bucket",
+    "DEFAULT_VCF_BUILD": "GRCh38",
+    "DEFAULT_PERSIST_PATH": "/tmp/genomics-etl",
+}
+
+
+@pytest.fixture(autouse=True)
+def reset_genomics_env(monkeypatch):
+    for name in GENOMICS_ENV:
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_get_genomics_configuration_reads_env(monkeypatch):
+    for name, value in GENOMICS_ENV.items():
+        monkeypatch.setenv(name, value)
+
+    config = utilities.get_genomics_configuration()
+    assert config.mapping_bucket == "mapping-bucket"
+    assert config.default_vcf_build == "GRCh38"
+    assert config.default_persist_path == "/tmp/genomics-etl"
+
+
+def test_get_genomics_configuration_raises_with_bad_var(monkeypatch):
+    monkeypatch.setattr(utilities.os, "environ", {"MAPPING_BUCKET": 123})
+
+    with pytest.raises(SystemExit):
+        utilities.get_genomics_configuration()
+
+
+def test_get_genomics_configuration_defaults_none():
+    config = utilities.get_genomics_configuration()
+    assert not config.mapping_bucket
+    assert not config.default_vcf_build
+    assert not config.default_persist_path
+
+
+@pytest.mark.parametrize(
+    "file_path, expected_file_name",
+    [
+        ("sample.vcf", "sample"),
+        ("test_data/test_integration.vcf", "test_integration"),
+        ("/test_data/test_integration.vcf", "test_integration"),
+        ("s3://test_data/test_integration.vcf", "test_integration"),
+    ],
+)
+def test_get_file_name(file_path, expected_file_name):
+    actual_file_name = utilities.get_file_name(file_path)
+
+    assert actual_file_name == expected_file_name
+
+
+@pytest.mark.parametrize(
+    "persist_path, vcf_path, expected_persist_path",
+    [
+        ("/tmp/genomics-etl", "sample.vcf", "/tmp/genomics-etl/sample"),
+        ("/tmp/genomics-etl/", "sample.vcf", "/tmp/genomics-etl/sample"),
+        ("local_output", "sample.vcf", "local_output/sample"),
+    ],
+)
+def test_get_persist_path(persist_path, vcf_path, expected_persist_path):
+    actual_persist_path = utilities.get_persist_path(persist_path, vcf_path)
+
+    assert actual_persist_path == expected_persist_path
+
+
+@pytest.mark.parametrize(
+    "input_path, expected_result",
+    [
+        ("/genomics-etl/test1.vcf", "/genomics-etl/test1.vcf"),
+        ("s3://tmp/genomics-etl/test2.vcf", "genomics-etl/test2.vcf"),
+    ],
+)
+def test_get_vcf_id(input_path, expected_result):
+    actual_result = utilities.get_vcf_id(input_path)
+    assert actual_result == expected_result
+
+
+@pytest.mark.parametrize(
+    "file_path, persist_path, expected_result",
+    [
+        ("", "/tmp/in", ""),
+        ("test_data/sample.vcf", "/tmp/in", "test_data/sample.vcf"),
+        ("s3://test_data/sample.vcf", "/tmp/in", "/tmp/in/sample.vcf"),
+    ],
+)
+def test_get_local_path(file_path, persist_path, expected_result):
+    actual_result = utilities.get_local_path(file_path, persist_path)
+    assert actual_result == expected_result

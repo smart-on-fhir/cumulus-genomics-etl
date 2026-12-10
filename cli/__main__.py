@@ -36,8 +36,6 @@ def main(argv: list[str] | None = None):
             return variant_cli.main(command_args)
         case "combined":
             return combined_cli.main(command_args)
-        case _:
-            rich_cli.error(f"Unknown command: {args.command}")
 
 
 if __name__ == "__main__":
