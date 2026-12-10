@@ -1,12 +1,12 @@
 version = 0.1
 
 [dev.deploy.parameters]
-stack_name = "cumulus-genomics-etl-dev"
+stack_name = "cumulus-genomics-etl-test"
 resolve_s3 = true
-s3_prefix = "cumulus-genomics-etl-dev"
+s3_prefix = "cumulus-genomics-etl-test"
 profile = "bch-o1-prd-chip-gic-mapping_f-admin-rl"
 capabilities = "CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND"
-parameter_overrides = "ProjectName=\"cumulus\" Environment=\"dev\""
+parameter_overrides = "ProjectName=\"cumulus\" Environment=\"test\""
 image_repositories = []
 confirm_changeset = true
 

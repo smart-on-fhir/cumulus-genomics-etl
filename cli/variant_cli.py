@@ -98,7 +98,7 @@ def parse_chromosome(
             vcf_id,
             vcf,
             chrom,
-            delta_persist.write_parquet_to_local,
+            delta_persist.write_batch_to_delta,
             vrs_id_col,
             gene_col,
             chromosome_counts[chrom],
@@ -127,6 +127,7 @@ def run_vcf_parse(
     vcf_tbi_path: str | None = None,
     should_download_files: bool = True,
     download_path: str | None = None,
+    max_core_count: int | None = None,
 ):
     vcf_id = utilities.get_vcf_id(vcf_path)
     with utilities.download_dir(download_path) as input_dir:
@@ -211,6 +212,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="VRS ID column name.",
     )
     parser.add_argument(
+        "--max_core_count",
+        required=False,
+        help="""The maximum number of CPU cores to engage. 
+        Will default to the number of cores accessible by 
+        os.core_count() OR 8.""",
+    )
+    parser.add_argument(
         "--vcf-build",
         required=True,
         help="VCF build, case sensitive. Ex: GRCh38 ",
@@ -245,9 +253,6 @@ def main(argv: list[str] | None = None):
     persist_path = args.persist_path or config.default_persist_path
 
     utilities.validate_variant_args(parser, vcf_build, args.gene_col, persist_path)
-    staging_path = utilities.get_persist_path(
-        constants.LOCAL_STAGING_PATH, args.vcf_path
-    )
 
     rich_cli.print_panel(
         f"[bold cyan]Parsing VCF {args.vcf_path}[/bold cyan]\n"
@@ -260,15 +265,15 @@ def main(argv: list[str] | None = None):
     )
     run_vcf_parse(
         vcf_path=args.vcf_path,
-        persist_path=staging_path,
+        persist_path=persist_path,
         vrs_id_col=args.vrs_id_col,
         gene_col=args.gene_col,
         vcf_tbi_path=args.vcf_tbi_path,
+        max_core_count=args.max_core_count or CORE_COUNT,
     )
 
-    write_delta_lake.write_all_tables(
+    write_delta_lake.compact_all_tables(
         write_delta_lake.VARIANT_TABLES,
-        staging_path,
         persist_path,
     )
 

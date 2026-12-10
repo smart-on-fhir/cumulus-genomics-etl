@@ -1,6 +1,6 @@
 import pathlib
 
-import pyarrow.parquet as pq
+import deltalake
 
 from cli import header_cli
 from shared import constants
@@ -18,50 +18,44 @@ def test_run_parse_headers(tmpdir):
         mrn_mapping_path="tests/data/fake_sample_mapping.csv",
     )
 
-    output_path = persist_path / "test_integration"
-    parquet_files = {path.name: path for path in output_path.iterdir() if path.is_dir()}
+    table_dirs = {path.name: path for path in persist_path.iterdir() if path.is_dir()}
 
-    assert set(parquet_files) == {
+    assert set(table_dirs) == {
         f"{constants.GENOMICS_DB_PREFIX}vcf",
         f"{constants.GENOMICS_DB_PREFIX}annotation_info",
         f"{constants.GENOMICS_DB_PREFIX}sample",
     }
 
-    vcf_rows = pq.read_table(
-        parquet_files[f"{constants.GENOMICS_DB_PREFIX}vcf"]
-    ).to_pylist()
+    def read_rows(table_name):
+        return (
+            deltalake.DeltaTable(
+                table_dirs[f"{constants.GENOMICS_DB_PREFIX}{table_name}"]
+            )
+            .to_pyarrow_table()
+            .to_pylist()
+        )
+
+    vcf_rows = read_rows("vcf")
     assert len(vcf_rows) == 1
     assert vcf_rows[0]["file_name"] == vcf_path
     assert vcf_rows[0]["build"] == "GRCh38"
     assert vcf_rows[0]["sample_ids"] == ["SAMPLE1", "SAMPLE2"]
 
-    annotation_rows = pq.read_table(
-        parquet_files[f"{constants.GENOMICS_DB_PREFIX}annotation_info"]
-    ).to_pylist()
-    assert [row["key"] for row in annotation_rows] == [
-        "AF_gnomAD",
-        "IntAnn",
-        "IHL_VRS",
-        "GT",
-        "DP",
-        "GQ",
-        "AD",
-        "PL",
-    ]
-    assert [row["number"] for row in annotation_rows] == [
-        "A",
-        "1",
-        "1",
-        "1",
-        "1",
-        "1",
-        "R",
-        "G",
-    ]
+    # annotation_info is partitioned by key, so rows come back grouped by key
+    annotation_rows = read_rows("annotation_info")
+    assert {row["key"]: row["number"] for row in annotation_rows} == {
+        "AF_gnomAD": "A",
+        "IntAnn": "1",
+        "IHL_VRS": "1",
+        "GT": "1",
+        "DP": "1",
+        "GQ": "1",
+        "AD": "R",
+        "PL": "G",
+    }
+    assert len(annotation_rows) == 8
 
-    sample_rows = pq.read_table(
-        parquet_files[f"{constants.GENOMICS_DB_PREFIX}sample"]
-    ).to_pylist()
+    sample_rows = read_rows("sample")
     assert sample_rows == [
         {
             "resourceType": "Specimen",

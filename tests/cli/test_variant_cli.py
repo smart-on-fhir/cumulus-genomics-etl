@@ -1,6 +1,6 @@
 import pathlib
 
-import pyarrow.parquet as pq
+import deltalake
 
 from cli import variant_cli
 from shared import constants
@@ -17,13 +17,13 @@ def test_run_vcf_parse(tmpdir):
     )
 
     def read_rows(table_name):
-        return [
-            row
-            for path in persist_path.glob(
-                f"{constants.GENOMICS_DB_PREFIX}{table_name}/*.parquet"
+        return (
+            deltalake.DeltaTable(
+                persist_path / f"{constants.GENOMICS_DB_PREFIX}{table_name}"
             )
-            for row in pq.read_table(path).to_pylist()
-        ]
+            .to_pyarrow_table()
+            .to_pylist()
+        )
 
     variant_rows = sorted(read_rows("variant"), key=lambda row: row["vrs_id"])
     assert variant_rows == [

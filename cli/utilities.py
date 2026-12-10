@@ -1,6 +1,5 @@
 import contextlib
 import os
-import pathlib
 import shutil
 import sys
 import tempfile
@@ -90,12 +89,6 @@ def download_dir(download_path: str | None = None):
 
 def get_file_name(file_path: str) -> str:
     return file_path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
-
-
-def get_persist_path(persist_path: str, vcf_path: str):
-    persist_path = str(pathlib.Path(persist_path) / get_file_name(vcf_path))
-    os.makedirs(persist_path, exist_ok=True)
-    return persist_path
 
 
 def get_vcf_id(vcf_path: str) -> str:

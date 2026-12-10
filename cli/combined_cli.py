@@ -3,7 +3,7 @@ import logging
 
 from cli import header_cli, utilities, variant_cli
 from cli.delta_lake import write_delta_lake
-from shared import constants, rich_cli
+from shared import rich_cli
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,9 +35,6 @@ def main(argv: list[str] | None = None):
         persist_path,
     )
     utilities.validate_variant_args(parser, vcf_build, args.gene_col, persist_path)
-    staging_path = utilities.get_persist_path(
-        constants.LOCAL_STAGING_PATH, args.vcf_path
-    )
 
     if not args.vcf_tbi_path:
         vcf_tbi_path = f"{args.vcf_path}.tbi"
@@ -71,7 +68,7 @@ def main(argv: list[str] | None = None):
 
         header_cli.run(
             vcf_path=args.vcf_path,
-            persist_path=constants.LOCAL_STAGING_PATH,
+            persist_path=persist_path,
             vcf_build=vcf_build,
             athena_mapping_path=args.athena_mapping_path,
             mrn_mapping_path=args.mrn_mapping_path,
@@ -83,7 +80,7 @@ def main(argv: list[str] | None = None):
 
         variant_cli.run_vcf_parse(
             vcf_path=args.vcf_path,
-            persist_path=staging_path,
+            persist_path=persist_path,
             vrs_id_col=args.vrs_id_col,
             gene_col=args.gene_col,
             vcf_tbi_path=vcf_tbi_path,
@@ -91,9 +88,8 @@ def main(argv: list[str] | None = None):
             download_path=download_path,
         )
 
-        write_delta_lake.write_all_tables(
+        write_delta_lake.compact_all_tables(
             write_delta_lake.HEADER_TABLES + write_delta_lake.VARIANT_TABLES,
-            staging_path,
             persist_path,
         )
 
