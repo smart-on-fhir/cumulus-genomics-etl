@@ -21,7 +21,11 @@ def create_local_delta_tables(
         pathlib.Path(tmpdir) / rows.table_name(),
         table_uri,
     )
-    return deltalake.DeltaTable(table_uri).to_pyarrow_table().to_pylist()
+    return (
+        deltalake.DeltaTable(table_uri)
+        .to_pyarrow_table(engine="datafusion")
+        .to_pylist()
+    )
 
 
 class Persistence(unittest.TestCase):
@@ -35,6 +39,7 @@ class Persistence(unittest.TestCase):
         vcf = cyvcf2.VCF("tests/data/test_integration.vcf.gz")
         parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
         parse_variant.parse_variants(
+            status_reporter=mock.MagicMock(),
             file_name="tests/data/test_integration.vcf",
             persist_fn=persist_fn,
             range_str="chr1:1-9999",

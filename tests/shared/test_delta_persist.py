@@ -41,7 +41,7 @@ def stage(monkeypatch, tmp_path, rows, vcf):
 
 
 def read_delta(uri):
-    rows = deltalake.DeltaTable(uri).to_pyarrow_table().to_pylist()
+    rows = deltalake.DeltaTable(uri).to_pyarrow_table(engine="datafusion").to_pylist()
     return sorted(rows, key=lambda row: row[constants.SHARED_COLUMNS_VCF_ID])
 
 
@@ -112,7 +112,7 @@ def test_write_parquet_to_delta_appends_by_partition(tmp_path, monkeypatch):
         )
 
     # vrs.A is shared by both VCFs, and each VCF's copy is kept
-    actual = deltalake.DeltaTable(uri).to_pyarrow_table().to_pylist()
+    actual = deltalake.DeltaTable(uri).to_pyarrow_table(engine="datafusion").to_pylist()
     assert sorted((row["vrs_id"], row["gene"]) for row in actual) == [
         ("vrs.A", "NEW"),
         ("vrs.A", "OLD"),

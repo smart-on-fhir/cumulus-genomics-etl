@@ -13,7 +13,6 @@ from shared import (
     data_types,
     delta_persist,
     parse_annotation_headers,
-    rich_cli,
 )
 
 logger = logging.getLogger()
@@ -31,6 +30,7 @@ NO_CALL_STR = "-1/-1"
 
 
 def parse_variants(
+    status_reporter,
     file_name: str,
     vcf: cyvcf2.VCF,
     range_str: str,
@@ -42,15 +42,9 @@ def parse_variants(
     gene_column: str,
     total_variants: int,
 ) -> None:
-    rich_cli.debug(f"{CHUNK_SIZE=}, {CORE_COUNT=}")
+    status_reporter.debug(f"{CHUNK_SIZE=}, {CORE_COUNT=}")
     vcf_type = parse_annotation_headers.parse_vcf_type(vcf)
-    rich_cli.debug(f"Processing VCF with {len(vcf.samples)} samples...")
-    variants_progress = rich_cli.init_progress(f"Parsing {range_str}", total_variants)
-    variants_task_id = next(
-        task.id
-        for task in variants_progress.tasks
-        if task.description == f"Parsing {range_str}"
-    )
+    status_reporter.debug(f"Processing VCF with {len(vcf.samples)} samples...")
 
     headers = parse_annotation_headers.parse_annotation_headers(vcf)
     meta = parse_annotation_headers.create_annotation_meta_map(headers)
@@ -61,18 +55,20 @@ def parse_variants(
     start_time = time.time_ns()
     for i, variant in enumerate(vcf(range_str) if range_str else vcf):
         if i % CHUNK_SIZE == 0:
-            variants_progress.advance(variants_task_id, advance=CHUNK_SIZE)
-            if variants_progress.finished:
-                variants_progress.stop()
+            status_reporter.progress_status(i)
             finish_time = time.time_ns()
             row_time = (finish_time - start_time) / CHUNK_SIZE
             start_time = finish_time
             chunk_no = int(i / CHUNK_SIZE)
-            rich_cli.debug(
+            status_reporter.debug(
                 f"Adding chunk {range_str=} {chunk_no=} to queue. {row_time=}ns"
             )
             persist_batch(
-                persist_fn, batch, range_str + "_" + str(chunk_no + 1), file_name
+                status_reporter,
+                persist_fn,
+                batch,
+                range_str + "_" + str(chunk_no + 1),
+                file_name,
             )
             batch = data_types.Batch()
         vrs_id = get_vrs_id(variant, vrs_id_column)
@@ -90,8 +86,9 @@ def parse_variants(
                 vrs_id,
                 gene_column,
             )
-    persist_batch(persist_fn, batch, range_str + "_0", file_name)
-    rich_cli.debug("All persist tasks done! Exiting.")
+    persist_batch(status_reporter, persist_fn, batch, range_str + "_0", file_name)
+    status_reporter.progress_status(total_variants)
+    status_reporter.debug("All persist tasks done! Exiting.")
 
 
 def get_vrs_id(variant: cyvcf2.Variant, key: str) -> str:
@@ -103,18 +100,19 @@ def get_vrs_id(variant: cyvcf2.Variant, key: str) -> str:
 
 
 def persist_batch(
+    status_reporter,
     persist_fn: delta_persist.PersistFn,
     batch: data_types.Batch,
     range_str: str,
     vcf: str,
 ):
-    rich_cli.debug("Persisting variants")
+    status_reporter.debug("Persisting variants")
     persist_fn(batch.parsed_variants, range_str, vcf)
-    rich_cli.debug("Persisting annotations")
+    status_reporter.debug("Persisting annotations")
     persist_fn(batch.annotations, range_str, vcf)
-    rich_cli.debug("Persisting sample variants")
+    status_reporter.debug("Persisting sample variants")
     persist_fn(batch.sample_variants, range_str, vcf)
-    rich_cli.debug(f"Done persisting batch {range_str=}")
+    status_reporter.debug(f"Done persisting batch {range_str=}")
 
 
 def _process_multi_sample_variant(

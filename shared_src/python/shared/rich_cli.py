@@ -90,6 +90,23 @@ def init_progress(description: str, total: int) -> progress.Progress:
     return _progress
 
 
+def add_progress_task(description: str, total: int) -> progress.TaskID:
+    """Create a progress bar of length total and return its task ID."""
+    task_id = _progress.add_task(description, total=total)
+    _progress.start()
+    return task_id
+
+
+def update_progress(task_id: progress.TaskID, completed: int) -> None:
+    """Update the completed count of an existing progress bar."""
+    _progress.update(task_id, completed=completed)
+
+
+def stop_progress() -> None:
+    """Stop rendering progress bars, leaving the final state on screen."""
+    _progress.stop()
+
+
 def print_panel(lines: str, title: str) -> None:
     """Print a panel with the given lines and title"""
     terminal.print(
