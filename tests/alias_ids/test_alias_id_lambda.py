@@ -17,7 +17,7 @@ def sqs_event(*messages):
 
 def read_table(persist_path, table):
     uri = persist_path / f"{constants.GENOMICS_DB_PREFIX}{table}"
-    rows = deltalake.DeltaTable(uri).to_pyarrow_table().to_pylist()
+    rows = deltalake.DeltaTable(uri).to_pyarrow_table(engine="datafusion").to_pylist()
     return sorted(rows, key=lambda row: tuple(row.values()))
 
 

@@ -21,7 +21,11 @@ def create_local_delta_tables(
         pathlib.Path(tmpdir) / rows.table_name(),
         table_uri,
     )
-    return deltalake.DeltaTable(table_uri).to_pyarrow_table().to_pylist()
+    return (
+        deltalake.DeltaTable(table_uri)
+        .to_pyarrow_table(engine="datafusion")
+        .to_pylist()
+    )
 
 
 class Persistence(unittest.TestCase):

@@ -25,7 +25,11 @@ def test_persist_samples(monkeypatch, tmp_path):
         table_uri,
     )
 
-    after = deltalake.DeltaTable(table_uri).to_pyarrow_table().to_pylist()[0]
+    after = (
+        deltalake.DeltaTable(table_uri)
+        .to_pyarrow_table(engine="datafusion")
+        .to_pylist()[0]
+    )
     assert shell == after
 
 

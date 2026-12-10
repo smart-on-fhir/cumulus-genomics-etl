@@ -56,6 +56,35 @@ def calculate_chromosome_counts(
     return counts
 
 
+def parse_chromosome(
+    persist_path: str,
+    vcf_path: str,
+    vcf_id: str,
+    vcf_tbi_path: str,
+    vrs_id_col: str,
+    gene_col: str | None,
+    chromosome_counts: dict[str, int],
+    chrom: str,
+) -> None:
+    rich_cli.debug(f"Parquets will be staged in {persist_path}")
+    delta_persist.root = persist_path
+    vcf = cyvcf2.VCF(vcf_path)
+    try:
+        if vcf_tbi_path is not None:
+            vcf.set_index(vcf_tbi_path)
+        parse_variant.parse_variants(
+            vcf_id,
+            vcf,
+            chrom,
+            delta_persist.write_parquet_to_local,
+            vrs_id_col,
+            gene_col,
+            chromosome_counts[chrom],
+        )
+    finally:
+        vcf.close()
+
+
 def run_vcf_parse(
     vcf_path: str,
     persist_path: str,
@@ -81,8 +110,6 @@ def run_vcf_parse(
             )
         if vcf_tbi_path is None:
             rich_cli.info("TBI not specified. Assuming same path as VCF.")
-        rich_cli.debug(f"Parquets will be staged in {persist_path}")
-        delta_persist.root = persist_path
 
         chromosome_counts = calculate_chromosome_counts(vcf_path, vcf_tbi_path)
         if _has_vcf_index(vcf_path, vcf_tbi_path):
@@ -93,25 +120,24 @@ def run_vcf_parse(
             )
             return
 
-        def parse_chromosome(chrom: str) -> None:
-            vcf = cyvcf2.VCF(vcf_path)
-            try:
-                if vcf_tbi_path is not None:
-                    vcf.set_index(vcf_tbi_path)
-                parse_variant.parse_variants(
+        with concurrent.futures.ProcessPoolExecutor(max_workers=CORE_COUNT) as executor:
+            futures = [
+                executor.submit(
+                    parse_chromosome,
+                    persist_path,
+                    vcf_path,
                     vcf_id,
-                    vcf,
-                    chrom,
-                    delta_persist.write_parquet_to_local,
+                    vcf_tbi_path,
                     vrs_id_col,
                     gene_col,
-                    chromosome_counts[chrom],
+                    chromosome_counts,
+                    chrom,
                 )
-            finally:
-                vcf.close()
+                for chrom in chromosomes_to_parse
+            ]
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=CORE_COUNT) as executor:
-            list(executor.map(parse_chromosome, chromosomes_to_parse))
+        for future in futures:
+            future.result()
 
 
 def build_parser() -> argparse.ArgumentParser:

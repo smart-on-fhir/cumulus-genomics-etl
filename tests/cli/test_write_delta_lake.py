@@ -19,7 +19,11 @@ def test_write_parquet_to_local_writes_delta_and_clears_staging(tmp_path, monkey
     )
 
     table_name = f"{constants.GENOMICS_DB_PREFIX}sample_variant"
-    actual = deltalake.DeltaTable(persist / table_name).to_pyarrow_table().to_pylist()
+    actual = (
+        deltalake.DeltaTable(persist / table_name)
+        .to_pyarrow_table(engine="datafusion")
+        .to_pylist()
+    )
     assert actual == [
         {
             "vrs_id": "chr1-1000-A",
