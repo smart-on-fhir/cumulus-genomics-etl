@@ -40,6 +40,7 @@ def write_all_tables(
         rich_cli.info(f"Wrote {table_name} to {uri}")
         try:
             if not utilities.is_aws():
+                rich_cli.info(f"Removing staging directory: {local_path}")
                 shutil.rmtree(local_path)
         except Exception as e:
             rich_cli.warn(
