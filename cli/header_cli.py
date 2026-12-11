@@ -1,4 +1,5 @@
 import argparse
+import functools
 import logging
 
 import cyvcf2
@@ -7,7 +8,7 @@ from cli import utilities
 from cli.delta_lake import write_delta_lake
 from cli.hydrate_sample import deidentify, sample_query
 from cli.parse_headers import parse_header
-from shared import constants, data_types, delta_persist, rich_cli
+from shared import data_types, delta_persist, rich_cli
 
 
 def run_parse_headers(
@@ -22,9 +23,9 @@ def run_parse_headers(
         rich_cli.info("TBI not specified. Assuming same path as VCF.")
     else:
         vcf.set_index(vcf_tbi_path)
-    delta_persist.root = persist_path
+    persist_fn = functools.partial(delta_persist.write_batch_to_delta, persist_path)
     samples = parse_header.parse_vcf_headers(
-        vcf_id or vcf_path, vcf, delta_persist.write_parquet_to_local, vcf_build
+        vcf_id or vcf_path, vcf, persist_fn, vcf_build
     )
     return [s.sample_id for s in samples]
 
@@ -40,8 +41,7 @@ def run_sample_hydrate(
     samples = sample_query.pull_sample_data(sample_ids, build, vcf, mrn_mapping_path)
     samples = deidentify.populate_athena_codes(athena_mapping_path, samples)
     samples = sample_query.hydrate_samples(samples, 1)
-    delta_persist.root = persist_path
-    delta_persist.write_parquet_to_local(samples, "sample", build)
+    delta_persist.write_batch_to_delta(persist_path, samples, "sample", build)
 
 
 def run(
@@ -55,7 +55,6 @@ def run(
     should_download_files: bool = True,
     download_path: str | None = None,
 ):
-    persist_path = utilities.get_persist_path(persist_path, vcf_path)
     vcf_id = utilities.get_vcf_id(vcf_path)
 
     with utilities.download_dir(download_path) as input_dir:
@@ -162,9 +161,6 @@ def main(argv: list[str] | None = None):
         args.athena_mapping_path,
         persist_path,
     )
-    staging_path = utilities.get_persist_path(
-        constants.LOCAL_STAGING_PATH, args.vcf_path
-    )
 
     rich_cli.print_panel(
         f"""VCF path: {args.vcf_path}
@@ -178,7 +174,7 @@ MRN mapping path: {args.mrn_mapping_path}""",
 
     run(
         vcf_path=args.vcf_path,
-        persist_path=constants.LOCAL_STAGING_PATH,
+        persist_path=persist_path,
         vcf_build=vcf_build,
         mapping_bucket=config.mapping_bucket,
         athena_mapping_path=args.athena_mapping_path,
@@ -186,9 +182,8 @@ MRN mapping path: {args.mrn_mapping_path}""",
         vcf_tbi_path=args.vcf_tbi_path,
     )
 
-    write_delta_lake.write_all_tables(
+    write_delta_lake.minimized_all_tables(
         write_delta_lake.HEADER_TABLES,
-        staging_path,
         persist_path,
     )
 

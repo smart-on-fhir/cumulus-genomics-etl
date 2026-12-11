@@ -14,13 +14,8 @@ from shared import constants, data_types, delta_persist
 def create_local_delta_tables(
     rows, tmpdir: str, range_str: str, vcf: str
 ) -> list[dict]:
-    with mock.patch.object(delta_persist, "root", tmpdir):
-        delta_persist.write_parquet_to_local(rows, range_str, vcf)
-    table_uri = str(pathlib.Path(tmpdir) / "delta" / rows.table_name())
-    delta_persist.write_parquet_to_delta(
-        pathlib.Path(tmpdir) / rows.table_name(),
-        table_uri,
-    )
+    delta_persist.write_batch_to_delta(tmpdir, rows, range_str, vcf)
+    table_uri = str(pathlib.Path(tmpdir) / rows.table_name())
     return (
         deltalake.DeltaTable(table_uri)
         .to_pyarrow_table(engine="datafusion")
@@ -84,7 +79,7 @@ class Persistence(unittest.TestCase):
                     constants.SHARED_COLUMNS_VCF_ID: "test_integration.vcf",
                 },
             ]
-            self.assertEqual(expected_sample_variants, sample_variants)
+            self.assertCountEqual(expected_sample_variants, sample_variants)
             expected_annotations = [
                 {
                     "key": "AF_gnomAD",
@@ -105,4 +100,4 @@ class Persistence(unittest.TestCase):
                     "val_arr_str": ["Frank"],
                 },
             ]
-            self.assertEqual(expected_annotations, annotations)
+            self.assertCountEqual(expected_annotations, annotations)

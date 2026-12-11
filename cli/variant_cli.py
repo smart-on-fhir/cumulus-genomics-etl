@@ -1,6 +1,7 @@
 import argparse
 import concurrent.futures
 import dataclasses
+import functools
 import logging
 import multiprocessing
 import os
@@ -15,7 +16,7 @@ import cyvcf2
 from cli import utilities
 from cli.delta_lake import write_delta_lake
 from cli.parse_variants import parse_variant
-from shared import constants, delta_persist, rich_cli
+from shared import constants, data_types, delta_persist, rich_cli
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -88,7 +89,6 @@ def parse_chromosome(
     chrom: str,
 ) -> None:
     reporter = StatusReporter(status_queue, chrom, log_level)
-    delta_persist.root = persist_path
     vcf = cyvcf2.VCF(vcf_path)
     try:
         if vcf_tbi_path is not None:
@@ -98,11 +98,14 @@ def parse_chromosome(
             vcf_id,
             vcf,
             chrom,
-            delta_persist.write_parquet_to_local,
+            functools.partial(delta_persist.write_batch_to_delta, persist_path),
             vrs_id_col,
             gene_col,
             chromosome_counts[chrom],
         )
+    except BaseException as e:
+        # Can't pickle deltalake exceptions
+        raise RuntimeError(f"Parsing {chrom} failed: {e!r}") from None
     finally:
         vcf.close()
 
@@ -127,6 +130,7 @@ def run_vcf_parse(
     vcf_tbi_path: str | None = None,
     should_download_files: bool = True,
     download_path: str | None = None,
+    max_core_count: int | None = None,
 ):
     vcf_id = utilities.get_vcf_id(vcf_path)
     with utilities.download_dir(download_path) as input_dir:
@@ -154,8 +158,14 @@ def run_vcf_parse(
             )
             return
 
-        rich_cli.debug(f"Parquets will be staged in {persist_path}")
-        with multiprocessing.Manager() as manager:
+        rich_cli.debug(f"Delta tables will be written in {persist_path}")
+        for table in write_delta_lake.VARIANT_TABLES:
+            delta_persist.create_table_if_missing(
+                data_types.from_table_name(table), persist_path
+            )
+
+        mp_context = multiprocessing.get_context("spawn")
+        with mp_context.Manager() as manager:
             status_queue = manager.Queue()
             task_ids = {
                 chrom: rich_cli.add_progress_task(
@@ -164,7 +174,7 @@ def run_vcf_parse(
                 for chrom in chromosomes_to_parse
             }
             with concurrent.futures.ProcessPoolExecutor(
-                max_workers=CORE_COUNT
+                max_workers=max_core_count, mp_context=mp_context
             ) as executor:
                 futures = [
                     executor.submit(
@@ -211,6 +221,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="VRS ID column name.",
     )
     parser.add_argument(
+        "--max-core-count",
+        type=int,
+        default=CORE_COUNT,
+        help="The maximum number of CPU cores to engage, defaults to os.cpu_count() OR 8.",
+    )
+    parser.add_argument(
         "--vcf-build",
         required=True,
         help="VCF build, case sensitive. Ex: GRCh38 ",
@@ -245,9 +261,6 @@ def main(argv: list[str] | None = None):
     persist_path = args.persist_path or config.default_persist_path
 
     utilities.validate_variant_args(parser, vcf_build, args.gene_col, persist_path)
-    staging_path = utilities.get_persist_path(
-        constants.LOCAL_STAGING_PATH, args.vcf_path
-    )
 
     rich_cli.print_panel(
         f"[bold cyan]Parsing VCF {args.vcf_path}[/bold cyan]\n"
@@ -260,15 +273,15 @@ def main(argv: list[str] | None = None):
     )
     run_vcf_parse(
         vcf_path=args.vcf_path,
-        persist_path=staging_path,
+        persist_path=persist_path,
         vrs_id_col=args.vrs_id_col,
         gene_col=args.gene_col,
         vcf_tbi_path=args.vcf_tbi_path,
+        max_core_count=args.max_core_count,
     )
 
-    write_delta_lake.write_all_tables(
+    write_delta_lake.minimized_all_tables(
         write_delta_lake.VARIANT_TABLES,
-        staging_path,
         persist_path,
     )
 

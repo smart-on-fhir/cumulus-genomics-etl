@@ -29,17 +29,16 @@ This is designed to be deployed in AWS. See [documentation](./cloud_formation/RE
 You can also run this locally. The infrastucture is a little rough, as of 2026-09-17, but here is a quick guide:
 
 1. Install dependencies: `uv sync`
-2. Make a directory for your Delta tables: `mkdir /my/path/to/future_database`
-3. Parse your variants:
+2. Parse your variants:
 ```shell
 CHUNK_SIZE_ROWS=5000 uv run python -m cli variants \
   --vcf-path /path/to/my_vcf.vcf.gz \
-  --persist-path /my/path/to/future_database \
+  --persist-path /my/path/to/future_database/delta \
   --vrs-id-col IHL_VRS \
   --vcf-build GRCh38 \
   --gene-col IHL_GENE \
   --log-level WARN \
-  --chromosome chr1
+  --max-core-count 4
 ```
 - `log-level`: Optional Rich CLI output level for either command: `DEBUG`, `INFO`, `WARN`, or `ERROR`.
     Defaults to `WARN`.
@@ -47,13 +46,13 @@ CHUNK_SIZE_ROWS=5000 uv run python -m cli variants \
     appends that column to your VCF. See [documentation](./preprocessing/README.md)
 - `gene-col`: Technically optional but highly recommended. If you don't have a gene annotation, you won't be
     able to query by gene
-- `chromosome`: Completely optional. For large VCFs you will want to split runs by chromosome, or even by range.
-    A range would be something like `chr1:1-9999999`
-4. Parse your headers:
+- `max-core-count`: Optional, directly correlates to the number of workers which run in parallel to parse variants.
+The default value is `os.cpu_count()` or `8`.
+3. Parse your headers:
 ```shell
 uv run python -m cli headers \
   --vcf-path /path/to/my_vcf.vcf.gz \
-  --persist-path /my/path/to/future_database \
+  --persist-path /my/path/to/future_database/delta \
   --vcf-build GRCh38 \
   --athena-mapping-path /path/to/my/mrn_to_anon_id.csv \
   --mrn-mapping-path /path/to/my/mrn_to_sample_id.csv
@@ -63,8 +62,8 @@ outside of the cumulus ecosystem, I guess you could just map MRN -> MRN, or make
 [Example](./cloud_formation/cloud_config/mrn_to_anon_id.example.csv)
 - `mrn-mapping-path`: Required. This maps sample IDs to MRNs (or any other patient identifier for that matter). 
 [Example](./cloud_formation/cloud_config/mrn_to_sample_id.example.csv)
-5. Upload your delta lake files, copying them from `/my/path/to/future_database/delta` to S3.
-6. To follow the same process used in the AWS deployment, [Create a Glue crawler](https://docs.aws.amazon.com/glue/latest/dg/tutorial-add-crawler.html). If your S3 bucket is `s3://my/path/to/future_database/delta`, the glue crawler should search for files in these locations:
+4. Upload your delta lake files, copying them from `/my/path/to/future_database/delta` to S3.
+5. To follow the same process used in the AWS deployment, [Create a Glue crawler](https://docs.aws.amazon.com/glue/latest/dg/tutorial-add-crawler.html). If your S3 bucket is `s3://my/path/to/future_database/delta`, the glue crawler should search for files in these locations:
     - s3://my/path/to/future_database/delta/genomics__sample/
     - s3://my/path/to/future_database/delta/genomics__sample_alias/
     - s3://my/path/to/future_database/delta/genomics__mrn_alias/
@@ -73,7 +72,7 @@ outside of the cumulus ecosystem, I guess you could just map MRN -> MRN, or make
     - s3://my/path/to/future_database/delta/genomics__variant/
     - s3://my/path/to/future_database/delta/genomics__vcf/
     - s3://my/path/to/future_database/delta/genomics__sample_variant/
-7. Run the crawler.
+6. Run the crawler.
 
 ### Local CLI with Docker
 

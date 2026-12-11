@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import deltalake
-import pyarrow.parquet as pq
 
 from cli import header_cli
 from cli.hydrate_sample import sample_query
@@ -16,14 +15,9 @@ def test_persist_samples(monkeypatch, tmp_path):
     shell["identifier"][1]["value"] = "0"
     shell["_vcf_id"] = "my_vcf"
     sample = data_types.SampleList([shell])
-    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
 
-    delta_persist.write_parquet_to_local(sample, "", "my_vcf")
-    table_uri = str(tmp_path / "delta" / sample.table_name())
-    delta_persist.write_parquet_to_delta(
-        tmp_path / sample.table_name(),
-        table_uri,
-    )
+    delta_persist.write_batch_to_delta(str(tmp_path), sample, "", "my_vcf")
+    table_uri = str(tmp_path / sample.table_name())
 
     after = (
         deltalake.DeltaTable(table_uri)
@@ -33,11 +27,9 @@ def test_persist_samples(monkeypatch, tmp_path):
     assert shell == after
 
 
-def test_hydrate_deidentify_and_persist_samples(monkeypatch, tmp_path):
+def test_hydrate_deidentify_and_persist_samples(tmp_path):
     """Hydrate samples using example mappings and stage them as local parquet."""
     config_dir = Path("cloud_formation/cloud_config")
-    # run_sample_hydrate sets the root itself; patching restores it after the test
-    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
 
     header_cli.run_sample_hydrate(
         sample_ids=[
@@ -51,9 +43,11 @@ def test_hydrate_deidentify_and_persist_samples(monkeypatch, tmp_path):
         vcf="foo.bar.vcf.gz",
     )
 
-    actual_rows = pq.read_table(
-        tmp_path / f"{constants.GENOMICS_DB_PREFIX}sample"
-    ).to_pylist()
+    actual_rows = (
+        deltalake.DeltaTable(tmp_path / f"{constants.GENOMICS_DB_PREFIX}sample")
+        .to_pyarrow_table(engine="datafusion")
+        .to_pylist()
+    )
     assert actual_rows == [
         {
             "resourceType": "Specimen",
