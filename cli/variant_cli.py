@@ -163,7 +163,9 @@ def run_vcf_parse(
             delta_persist.create_table_if_missing(
                 data_types.from_table_name(table), persist_path
             )
-        with multiprocessing.Manager() as manager:
+
+        mp_context = multiprocessing.get_context("spawn")
+        with mp_context.Manager() as manager:
             status_queue = manager.Queue()
             task_ids = {
                 chrom: rich_cli.add_progress_task(
@@ -172,7 +174,7 @@ def run_vcf_parse(
                 for chrom in chromosomes_to_parse
             }
             with concurrent.futures.ProcessPoolExecutor(
-                max_workers=max_core_count
+                max_workers=max_core_count, mp_context=mp_context
             ) as executor:
                 futures = [
                     executor.submit(
