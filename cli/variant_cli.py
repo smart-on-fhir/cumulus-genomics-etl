@@ -103,7 +103,7 @@ def parse_chromosome(
             gene_col,
             chromosome_counts[chrom],
         )
-    except Exception as e:
+    except BaseException as e:
         # Can't pickle deltalake exceptions
         raise RuntimeError(f"Parsing {chrom} failed: {e!r}") from None
     finally:
