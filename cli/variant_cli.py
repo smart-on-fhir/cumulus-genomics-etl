@@ -165,7 +165,7 @@ def run_vcf_parse(
                 for chrom in chromosomes_to_parse
             }
             with concurrent.futures.ProcessPoolExecutor(
-                max_workers=CORE_COUNT
+                max_workers=max_core_count
             ) as executor:
                 futures = [
                     executor.submit(
@@ -214,6 +214,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max_core_count",
         required=False,
+        default=CORE_COUNT,
         help="""The maximum number of CPU cores to engage. 
         Will default to the number of cores accessible by 
         os.core_count() OR 8.""",
@@ -269,7 +270,7 @@ def main(argv: list[str] | None = None):
         vrs_id_col=args.vrs_id_col,
         gene_col=args.gene_col,
         vcf_tbi_path=args.vcf_tbi_path,
-        max_core_count=args.max_core_count or CORE_COUNT,
+        max_core_count=args.max_core_count,
     )
 
     write_delta_lake.compact_all_tables(
