@@ -45,7 +45,7 @@ def test_hydrate_deidentify_and_persist_samples(tmp_path):
 
     actual_rows = (
         deltalake.DeltaTable(tmp_path / f"{constants.GENOMICS_DB_PREFIX}sample")
-        .to_pyarrow_table()
+        .to_pyarrow_table(engine="datafusion")
         .to_pylist()
     )
     assert actual_rows == [

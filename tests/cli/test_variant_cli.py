@@ -21,7 +21,7 @@ def test_run_vcf_parse(tmpdir):
             deltalake.DeltaTable(
                 persist_path / f"{constants.GENOMICS_DB_PREFIX}{table_name}"
             )
-            .to_pyarrow_table()
+            .to_pyarrow_table(engine="datafusion")
             .to_pylist()
         )
 

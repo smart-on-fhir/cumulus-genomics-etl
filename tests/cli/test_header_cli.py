@@ -31,7 +31,7 @@ def test_run_parse_headers(tmpdir):
             deltalake.DeltaTable(
                 table_dirs[f"{constants.GENOMICS_DB_PREFIX}{table_name}"]
             )
-            .to_pyarrow_table()
+            .to_pyarrow_table(engine="datafusion")
             .to_pylist()
         )
 

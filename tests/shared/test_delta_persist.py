@@ -61,7 +61,9 @@ def test_dictionary_rows_with_nested_schema(tmp_path):
     rows = data_types.SampleList([record])
     delta_persist.write_batch_to_delta(str(tmp_path), rows, "batch", "foo.vcf.gz")
     uri = tmp_path / rows.table_name()
-    actual = deltalake.DeltaTable(uri).to_pyarrow_table().to_pylist()[0]
+    actual = (
+        deltalake.DeltaTable(uri).to_pyarrow_table(engine="datafusion").to_pylist()[0]
+    )
     assert actual["identifier"] == record["identifier"]
     assert actual["subject"]["id"] == "patient-1"
 
