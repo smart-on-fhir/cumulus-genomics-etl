@@ -1,4 +1,3 @@
-import os
 from collections import abc
 
 import deltalake
@@ -7,7 +6,6 @@ import pyarrow
 from shared import data_types
 
 TARGET_FILE_SIZE_IN_BYTES = 64 * 1024**2  # 64 MiB
-root = os.environ.get("LOCAL_PQ_DIR", "/tmp")
 PersistFn = abc.Callable[[data_types.PADataType, str, str], None]
 
 
@@ -25,7 +23,9 @@ def create_pyarrow_table(
         )
 
 
-def write_batch_to_delta(rows: data_types.PADataType, batch_id: str, vcf_name: str):
+def write_batch_to_delta(
+    root: str, rows: data_types.PADataType, batch_id: str, vcf_name: str
+):
     """A PersistFn that appends each batch to its delta table under root."""
     write_rows_to_delta(rows, root, batch_id=batch_id, vcf_name=vcf_name)
 
@@ -50,9 +50,13 @@ def write_rows_to_delta(
     )
 
 
-def compact_table(table_uri: str, storage_options=None) -> bool:
+def minimize_parquet_files(table_uri: str, storage_options=None) -> bool:
     """
-    Merges the small files left by per-batch appends.
+    The per-batch parquet files can be pretty small. Compact the delta table.
+
+    Args:
+        table_uri: The uri of the table to compact.
+        storage_options: configuration overrides for the storage accouunt.
 
     Returns:
         False if there is no delta table at table_uri.

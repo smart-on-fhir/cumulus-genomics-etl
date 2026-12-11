@@ -19,7 +19,7 @@ def compact_all_tables(
     for table in tables:
         table_name = f"{constants.GENOMICS_DB_PREFIX}{table}"
         uri = f"{persist_path.rstrip('/')}/{table_name}"
-        if not delta_persist.compact_table(uri):
+        if not delta_persist.minimize_parquet_files(uri):
             rich_cli.warn(f"No data found for table {table_name}, it will be skipped.")
             continue
         rich_cli.info(f"Compacted {table_name} at {uri}")

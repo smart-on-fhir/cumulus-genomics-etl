@@ -14,8 +14,7 @@ from shared import constants, data_types, delta_persist
 def create_local_delta_tables(
     rows, tmpdir: str, range_str: str, vcf: str
 ) -> list[dict]:
-    with mock.patch.object(delta_persist, "root", tmpdir):
-        delta_persist.write_batch_to_delta(rows, range_str, vcf)
+    delta_persist.write_batch_to_delta(tmpdir, rows, range_str, vcf)
     table_uri = str(pathlib.Path(tmpdir) / rows.table_name())
     return (
         deltalake.DeltaTable(table_uri)

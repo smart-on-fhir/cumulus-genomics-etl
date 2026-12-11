@@ -4,13 +4,12 @@ from cli.delta_lake import write_delta_lake
 from shared import constants, data_types, delta_persist
 
 
-def test_compact_all_tables_compacts_batches(tmp_path, monkeypatch):
+def test_compact_all_tables_compacts_batches(tmp_path):
     persist = tmp_path / "delta"
-    monkeypatch.setattr(delta_persist, "root", str(persist))
     rows = data_types.SampleVariantList()
     rows.add_row(("chr1-1000-A", "0/1", [0, 1]))
     for batch in ["chr1:1:2", "chr1:3:4"]:
-        delta_persist.write_batch_to_delta(rows, batch, "foo.vcf.gz")
+        delta_persist.write_batch_to_delta(str(persist), rows, batch, "foo.vcf.gz")
 
     write_delta_lake.compact_all_tables(
         ["sample_variant"],

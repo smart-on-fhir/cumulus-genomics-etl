@@ -33,11 +33,10 @@ def read_delta(uri):
     return sorted(rows, key=lambda row: row[constants.SHARED_COLUMNS_VCF_ID])
 
 
-def test_write_batch_to_delta_appends(tmp_path, monkeypatch):
-    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
+def test_write_batch_to_delta_appends(tmp_path):
     rows = sample_variants()
-    delta_persist.write_batch_to_delta(rows, "chr1:1:2", "foo.vcf.gz")
-    delta_persist.write_batch_to_delta(rows, "chr1:3:4", "other.vcf.gz")
+    delta_persist.write_batch_to_delta(str(tmp_path), rows, "chr1:1:2", "foo.vcf.gz")
+    delta_persist.write_batch_to_delta(str(tmp_path), rows, "chr1:3:4", "other.vcf.gz")
 
     assert read_delta(tmp_path / rows.table_name()) == [
         expected_variant("foo.vcf.gz"),
@@ -45,15 +44,13 @@ def test_write_batch_to_delta_appends(tmp_path, monkeypatch):
     ]
 
 
-def test_empty_batches_do_not_write(tmp_path, monkeypatch):
-    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
+def test_empty_batches_do_not_write(tmp_path):
     rows = data_types.SampleVariantList()
-    delta_persist.write_batch_to_delta(rows, "batch", "foo.vcf.gz")
+    delta_persist.write_batch_to_delta(str(tmp_path), rows, "batch", "foo.vcf.gz")
     assert list(tmp_path.iterdir()) == []
 
 
-def test_dictionary_rows_with_nested_schema(tmp_path, monkeypatch):
-    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
+def test_dictionary_rows_with_nested_schema(tmp_path):
     record = {
         "resourceType": "Specimen",
         "subject": {"id": "patient-1"},
@@ -62,21 +59,20 @@ def test_dictionary_rows_with_nested_schema(tmp_path, monkeypatch):
         "_vcf_id": "foo.vcf.gz",
     }
     rows = data_types.SampleList([record])
-    delta_persist.write_batch_to_delta(rows, "batch", "foo.vcf.gz")
+    delta_persist.write_batch_to_delta(str(tmp_path), rows, "batch", "foo.vcf.gz")
     uri = tmp_path / rows.table_name()
     actual = deltalake.DeltaTable(uri).to_pyarrow_table().to_pylist()[0]
     assert actual["identifier"] == record["identifier"]
     assert actual["subject"]["id"] == "patient-1"
 
 
-def test_compact_table_merges_batches(tmp_path, monkeypatch):
-    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
+def test_compact_table_merges_batches(tmp_path):
     rows = sample_variants()
     for batch in ["chr1:1:2", "chr1:3:4"]:
-        delta_persist.write_batch_to_delta(rows, batch, "foo.vcf.gz")
+        delta_persist.write_batch_to_delta(str(tmp_path), rows, batch, "foo.vcf.gz")
     uri = str(tmp_path / rows.table_name())
 
-    assert delta_persist.compact_table(uri)
+    assert delta_persist.minimize_parquet_files(uri)
     assert len(deltalake.DeltaTable(uri).file_uris()) == 1
     assert read_delta(uri) == [
         expected_variant("foo.vcf.gz"),
@@ -84,13 +80,12 @@ def test_compact_table_merges_batches(tmp_path, monkeypatch):
     ]
 
 
-def test_write_batch_to_delta_appends_by_partition(tmp_path, monkeypatch):
-    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
+def test_write_batch_to_delta_appends_by_partition(tmp_path):
     for vcf, rows in [
         ("foo.vcf.gz", parsed_variants(("vrs.A", "OLD"), ("vrs.B", "GENE_B"))),
         ("other.vcf.gz", parsed_variants(("vrs.A", "NEW"), ("vrs.C", "GENE_C"))),
     ]:
-        delta_persist.write_batch_to_delta(rows, "batch", vcf)
+        delta_persist.write_batch_to_delta(str(tmp_path), rows, "batch", vcf)
 
     # vrs.A is shared by both VCFs, and each VCF's copy is kept
     uri = tmp_path / data_types.ParsedVariantList().table_name()
@@ -117,10 +112,11 @@ def test_write_batch_to_delta_s3(monkeypatch):
             monkeypatch.setenv("AWS_REGION", "us-east-1")
             s3 = boto3.client("s3", region_name="us-east-1", endpoint_url=endpoint)
             s3.create_bucket(Bucket="fake-bucket")
-            monkeypatch.setattr(delta_persist, "root", "s3://fake-bucket/delta")
 
             for vcf in ["foo.vcf.gz", "other.vcf.gz"]:
-                delta_persist.write_batch_to_delta(sample_variants(), "batch", vcf)
+                delta_persist.write_batch_to_delta(
+                    "s3://fake-bucket/delta", sample_variants(), "batch", vcf
+                )
             uri = (
                 f"s3://fake-bucket/delta/{data_types.SampleVariantList().table_name()}"
             )

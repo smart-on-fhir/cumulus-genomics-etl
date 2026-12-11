@@ -1,6 +1,7 @@
 import argparse
 import concurrent.futures
 import dataclasses
+import functools
 import logging
 import multiprocessing
 import os
@@ -88,7 +89,6 @@ def parse_chromosome(
     chrom: str,
 ) -> None:
     reporter = StatusReporter(status_queue, chrom, log_level)
-    delta_persist.root = persist_path
     vcf = cyvcf2.VCF(vcf_path)
     try:
         if vcf_tbi_path is not None:
@@ -98,7 +98,7 @@ def parse_chromosome(
             vcf_id,
             vcf,
             chrom,
-            delta_persist.write_batch_to_delta,
+            functools.partial(delta_persist.write_batch_to_delta, persist_path),
             vrs_id_col,
             gene_col,
             chromosome_counts[chrom],

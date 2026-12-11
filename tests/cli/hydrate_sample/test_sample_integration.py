@@ -15,9 +15,8 @@ def test_persist_samples(monkeypatch, tmp_path):
     shell["identifier"][1]["value"] = "0"
     shell["_vcf_id"] = "my_vcf"
     sample = data_types.SampleList([shell])
-    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
 
-    delta_persist.write_batch_to_delta(sample, "", "my_vcf")
+    delta_persist.write_batch_to_delta(str(tmp_path), sample, "", "my_vcf")
     table_uri = str(tmp_path / sample.table_name())
 
     after = (
@@ -28,11 +27,9 @@ def test_persist_samples(monkeypatch, tmp_path):
     assert shell == after
 
 
-def test_hydrate_deidentify_and_persist_samples(monkeypatch, tmp_path):
+def test_hydrate_deidentify_and_persist_samples(tmp_path):
     """Hydrate samples using example mappings and stage them as local parquet."""
     config_dir = Path("cloud_formation/cloud_config")
-    # run_sample_hydrate sets the root itself; patching restores it after the test
-    monkeypatch.setattr(delta_persist, "root", str(tmp_path))
 
     header_cli.run_sample_hydrate(
         sample_ids=[
