@@ -79,7 +79,6 @@ class Persistence(unittest.TestCase):
                     constants.SHARED_COLUMNS_VCF_ID: "test_integration.vcf",
                 },
             ]
-            # Rows come back grouped by partition, so order isn't guaranteed
             self.assertCountEqual(expected_sample_variants, sample_variants)
             expected_annotations = [
                 {

@@ -4,7 +4,7 @@ HEADER_TABLES = ["vcf", "annotation_info", "sample"]
 VARIANT_TABLES = ["sample_variant", "variant", "annotation"]
 
 
-def compact_all_tables(
+def minimized_all_tables(
     tables: list[str],
     persist_path: str,
 ) -> None:

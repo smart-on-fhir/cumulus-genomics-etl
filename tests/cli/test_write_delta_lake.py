@@ -11,7 +11,7 @@ def test_compact_all_tables_compacts_batches(tmp_path):
     for batch in ["chr1:1:2", "chr1:3:4"]:
         delta_persist.write_batch_to_delta(str(persist), rows, batch, "foo.vcf.gz")
 
-    write_delta_lake.compact_all_tables(
+    write_delta_lake.minimized_all_tables(
         ["sample_variant"],
         str(persist),
     )
@@ -25,7 +25,6 @@ def test_compact_all_tables_compacts_batches(tmp_path):
         "sample_ids": [0, 1],
         constants.SHARED_COLUMNS_VCF_ID: "foo.vcf.gz",
     }
-    # Both batches are kept, now in a single compacted file
     assert table.to_pyarrow_table(engine="datafusion").to_pylist() == [
         expected,
         expected,
@@ -35,7 +34,7 @@ def test_compact_all_tables_compacts_batches(tmp_path):
 def test_compact_all_tables_skips_missing_table(tmp_path):
     persist = tmp_path / "delta"
 
-    write_delta_lake.compact_all_tables(
+    write_delta_lake.minimized_all_tables(
         ["variant"],
         str(persist),
     )

@@ -113,14 +113,14 @@ def test_write_batch_to_delta_s3(monkeypatch):
             monkeypatch.setenv("AWS_ALLOW_HTTP", "true")
             monkeypatch.setenv("AWS_REGION", "us-east-1")
             s3 = boto3.client("s3", region_name="us-east-1", endpoint_url=endpoint)
-            s3.create_bucket(Bucket="fake-bucket")
+            s3.create_bucket(Bucket="test-bucket")
 
             for vcf in ["foo.vcf.gz", "other.vcf.gz"]:
                 delta_persist.write_batch_to_delta(
-                    "s3://fake-bucket/delta", sample_variants(), "batch", vcf
+                    "s3://test-bucket/delta", sample_variants(), "batch", vcf
                 )
             uri = (
-                f"s3://fake-bucket/delta/{data_types.SampleVariantList().table_name()}"
+                f"s3://test-bucket/delta/{data_types.SampleVariantList().table_name()}"
             )
             assert read_delta(uri) == [
                 expected_variant("foo.vcf.gz"),

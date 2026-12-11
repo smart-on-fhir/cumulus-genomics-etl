@@ -280,7 +280,7 @@ def main(argv: list[str] | None = None):
         max_core_count=args.max_core_count,
     )
 
-    write_delta_lake.compact_all_tables(
+    write_delta_lake.minimized_all_tables(
         write_delta_lake.VARIANT_TABLES,
         persist_path,
     )

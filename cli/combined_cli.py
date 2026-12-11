@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None):
             download_path=download_path,
         )
 
-        write_delta_lake.compact_all_tables(
+        write_delta_lake.minimized_all_tables(
             write_delta_lake.HEADER_TABLES + write_delta_lake.VARIANT_TABLES,
             persist_path,
         )

@@ -182,7 +182,7 @@ MRN mapping path: {args.mrn_mapping_path}""",
         vcf_tbi_path=args.vcf_tbi_path,
     )
 
-    write_delta_lake.compact_all_tables(
+    write_delta_lake.minimized_all_tables(
         write_delta_lake.HEADER_TABLES,
         persist_path,
     )

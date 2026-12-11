@@ -41,7 +41,6 @@ def test_run_parse_headers(tmpdir):
     assert vcf_rows[0]["build"] == "GRCh38"
     assert vcf_rows[0]["sample_ids"] == ["SAMPLE1", "SAMPLE2"]
 
-    # annotation_info is partitioned by key, so rows come back grouped by key
     annotation_rows = read_rows("annotation_info")
     assert {row["key"]: row["number"] for row in annotation_rows} == {
         "AF_gnomAD": "A",
