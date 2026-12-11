@@ -221,12 +221,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="VRS ID column name.",
     )
     parser.add_argument(
-        "--max_core_count",
-        required=False,
+        "--max-core-count",
+        type=int,
         default=CORE_COUNT,
-        help="""The maximum number of CPU cores to engage. 
-        Will default to the number of cores accessible by 
-        os.core_count() OR 8.""",
+        help="The maximum number of CPU cores to engage, defaults to os.cpu_count() OR 8.",
     )
     parser.add_argument(
         "--vcf-build",

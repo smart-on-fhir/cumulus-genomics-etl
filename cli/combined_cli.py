@@ -86,6 +86,7 @@ def main(argv: list[str] | None = None):
             vcf_tbi_path=vcf_tbi_path,
             should_download_files=False,
             download_path=download_path,
+            max_core_count=args.max_core_count,
         )
 
         write_delta_lake.minimized_all_tables(
