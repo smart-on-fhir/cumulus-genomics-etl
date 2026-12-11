@@ -16,7 +16,7 @@ import cyvcf2
 from cli import utilities
 from cli.delta_lake import write_delta_lake
 from cli.parse_variants import parse_variant
-from shared import constants, delta_persist, rich_cli
+from shared import constants, data_types, delta_persist, rich_cli
 
 logger = logging.getLogger()
 logger.setLevel("INFO")
@@ -103,6 +103,9 @@ def parse_chromosome(
             gene_col,
             chromosome_counts[chrom],
         )
+    except Exception as e:
+        # Can't pickle deltalake exceptions
+        raise RuntimeError(f"Parsing {chrom} failed: {e!r}") from None
     finally:
         vcf.close()
 
@@ -155,7 +158,11 @@ def run_vcf_parse(
             )
             return
 
-        rich_cli.debug(f"Parquets will be staged in {persist_path}")
+        rich_cli.debug(f"Delta tables will be written in {persist_path}")
+        for table in write_delta_lake.VARIANT_TABLES:
+            delta_persist.create_table_if_missing(
+                data_types.from_table_name(table), persist_path
+            )
         with multiprocessing.Manager() as manager:
             status_queue = manager.Queue()
             task_ids = {
