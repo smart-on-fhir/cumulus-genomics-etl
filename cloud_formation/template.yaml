@@ -244,7 +244,7 @@ Resources:
             ContainerOverrides:
               - Name: !Sub '${ProjectName}-${Environment}'
                 Command: ["combined", 
-                          "--athena-mapping-path", "$.body.athena_mapping_path",
+                          "--codebook-json", "$.body.codebook_json",
                           "--mrn-mapping-path", "$.body.mrn_mapping_path",
                           "--persist-path", !Sub "s3://${AthenaGenomicsBucket}/delta",
                           "--vcf-path", "$.body.vcf_path",

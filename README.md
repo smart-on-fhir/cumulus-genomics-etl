@@ -54,12 +54,12 @@ uv run python -m cli headers \
   --vcf-path /path/to/my_vcf.vcf.gz \
   --persist-path /my/path/to/future_database/delta \
   --vcf-build GRCh38 \
-  --athena-mapping-path /path/to/my/mrn_to_anon_id.csv \
+  --codebook-json /path/to/my/codebook.json \
   --mrn-mapping-path /path/to/my/mrn_to_sample_id.csv
 ```
-- `athena-mapping-path`: Required. This maps MRNs to the identifiers you use in cumulus. If you are using this
-outside of the cumulus ecosystem, I guess you could just map MRN -> MRN, or make your own identifiers.
-[Example](./cloud_formation/cloud_config/mrn_to_anon_id.example.csv)
+- `codebook-json`: Required. The JSON codebook contains a hex-encoded `id_salt` used to generate Cumulus patient identifiers with HMAC-SHA256. Use the same salt as your Cumulus deployment. If you're deploying this
+separarely from Cumulus, you can create your own hex-encoded salt, following the pattern in the example.
+[Example](./cloud_formation/cloud_config/codebook.example.json)
 - `mrn-mapping-path`: Required. This maps sample IDs to MRNs (or any other patient identifier for that matter). 
 [Example](./cloud_formation/cloud_config/mrn_to_sample_id.example.csv)
 4. Upload your delta lake files, copying them from `/my/path/to/future_database/delta` to S3.

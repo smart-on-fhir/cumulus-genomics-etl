@@ -31,7 +31,7 @@ def main(argv: list[str] | None = None):
         parser,
         vcf_build,
         args.mrn_mapping_path,
-        args.athena_mapping_path,
+        args.codebook_json,
         persist_path,
     )
     utilities.validate_variant_args(parser, vcf_build, args.gene_col, persist_path)
@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None):
             f"TBI path: {vcf_tbi_path}\n"
             f"Output path: {persist_path}\n"
             f"VCF build: {vcf_build}\n"
-            f"Athena mapping path: {args.athena_mapping_path}\n"
+            f"Codebook JSON: {args.codebook_json}\n"
             f"MRN mapping path: {args.mrn_mapping_path}\n"
             f"[bold cyan]Parsing VCF headers and variants {args.vcf_path}[/bold cyan]\n"
             f"VRS ID column: {args.vrs_id_col}\n"
@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None):
     with utilities.download_dir() as download_path:
         utilities.download_input_files_from_s3(
             download_path,
-            args.athena_mapping_path,
+            args.codebook_json,
             args.mrn_mapping_path,
             config.mapping_bucket,
             args.vcf_path,
@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None):
             vcf_path=args.vcf_path,
             persist_path=persist_path,
             vcf_build=vcf_build,
-            athena_mapping_path=args.athena_mapping_path,
+            codebook_json=args.codebook_json,
             mrn_mapping_path=args.mrn_mapping_path,
             mapping_bucket=config.mapping_bucket,
             vcf_tbi_path=vcf_tbi_path,

@@ -36,7 +36,7 @@ def test_hydrate_deidentify_and_persist_samples(tmp_path):
             data_types.SampleIndexPair(sample_id="my_sample", sample_index=0),
             data_types.SampleIndexPair(sample_id="your_sample", sample_index=1),
         ],
-        athena_mapping_path=str(config_dir / "mrn_to_anon_id.example.csv"),
+        codebook_json=str(config_dir / "codebook.example.json"),
         mrn_mapping_path=str(config_dir / "mrn_to_sample_id.example.csv"),
         persist_path=str(tmp_path),
         build="GRCh38",
@@ -61,7 +61,7 @@ def test_hydrate_deidentify_and_persist_samples(tmp_path):
                 "id": None,
                 "display": None,
                 "type": None,
-                "reference": "foo_anon_id_foo",
+                "reference": "7cdb0adea248bce18ee939139d96f4ee7d2f967927b9b79fb78a97b3e5341d36",
             },
             "identifier": [
                 {
@@ -88,7 +88,7 @@ def test_hydrate_deidentify_and_persist_samples(tmp_path):
                 "id": None,
                 "display": None,
                 "type": None,
-                "reference": "bar_anon_id_bar",
+                "reference": "4c52da9fa0428c923260eb37f132e1229c37cccf2f31884c1bd2047e2c757a56",
             },
             "identifier": [
                 {

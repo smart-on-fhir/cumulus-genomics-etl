@@ -14,7 +14,7 @@ def test_run_parse_headers(tmpdir):
         vcf_path=vcf_path,
         persist_path=str(persist_path),
         vcf_build="GRCh38",
-        athena_mapping_path="tests/data/fake_mrn_mapping.csv",
+        codebook_json="cloud_formation/cloud_config/codebook.example.json",
         mrn_mapping_path="tests/data/fake_sample_mapping.csv",
     )
 

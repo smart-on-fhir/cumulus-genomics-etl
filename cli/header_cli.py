@@ -32,14 +32,14 @@ def run_parse_headers(
 
 def run_sample_hydrate(
     sample_ids: list[data_types.SampleIndexPair],
-    athena_mapping_path: str,
+    codebook_json: str,
     mrn_mapping_path: str,
     persist_path: str,
     build: str,
     vcf: str,
 ):
     samples = sample_query.pull_sample_data(sample_ids, build, vcf, mrn_mapping_path)
-    samples = deidentify.populate_athena_codes(athena_mapping_path, samples)
+    samples = deidentify.populate_athena_codes(codebook_json, samples)
     samples = sample_query.hydrate_samples(samples, 1)
     delta_persist.write_batch_to_delta(persist_path, samples, "sample", build)
 
@@ -48,7 +48,7 @@ def run(
     vcf_path: str,
     persist_path: str,
     vcf_build: str,
-    athena_mapping_path: str,
+    codebook_json: str,
     mrn_mapping_path: str,
     vcf_tbi_path: str | None = None,
     mapping_bucket: str | None = None,
@@ -59,13 +59,13 @@ def run(
 
     with utilities.download_dir(download_path) as input_dir:
         (
-            local_athena_mapping_path,
+            local_codebook_json,
             local_mrn_mapping_path,
             local_vcf_path,
             local_vcf_tbi_path,
         ) = utilities.download_input_files_from_s3(
             input_dir,
-            athena_mapping_path,
+            codebook_json,
             mrn_mapping_path,
             mapping_bucket,
             vcf_path,
@@ -93,7 +93,7 @@ def run(
         for samples in sample_ids:
             run_sample_hydrate(
                 samples,
-                local_athena_mapping_path,
+                local_codebook_json,
                 local_mrn_mapping_path,
                 persist_path,
                 vcf_build,
@@ -121,9 +121,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Reference build for the input VCF (for example GRCh38).",
     )
     parser.add_argument(
-        "--athena-mapping-path",
+        "--codebook-json",
         required=True,
-        help="Path to the Athena mapping CSV/TSV.",
+        help="Path to the codebook JSON containing the hexadecimal ID salt.",
     )
     parser.add_argument(
         "--mrn-mapping-path",
@@ -158,7 +158,7 @@ def main(argv: list[str] | None = None):
         parser,
         vcf_build,
         args.mrn_mapping_path,
-        args.athena_mapping_path,
+        args.codebook_json,
         persist_path,
     )
 
@@ -167,7 +167,7 @@ def main(argv: list[str] | None = None):
 TBI path: {args.vcf_tbi_path}
 Output path: {persist_path}
 VCF build: {args.vcf_build}
-Athena mapping path: {args.athena_mapping_path}
+Codebook JSON: {args.codebook_json}
 MRN mapping path: {args.mrn_mapping_path}""",
         title="VCF Parsing",
     )
@@ -177,7 +177,7 @@ MRN mapping path: {args.mrn_mapping_path}""",
         persist_path=persist_path,
         vcf_build=vcf_build,
         mapping_bucket=config.mapping_bucket,
-        athena_mapping_path=args.athena_mapping_path,
+        codebook_json=args.codebook_json,
         mrn_mapping_path=args.mrn_mapping_path,
         vcf_tbi_path=args.vcf_tbi_path,
     )

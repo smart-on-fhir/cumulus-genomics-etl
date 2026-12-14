@@ -86,11 +86,11 @@ sam deploy --config-env dev --config-file example_samconfig.toml --guided
 
 ### Step 5: Deploy Mapping Files
 
-The ETL needs a way to associate your sample IDs with MRNs, as well as a way to associate
-your MRNs with the anonymized identifiers used in Cumulus. We use two files to accomplish
-this: `mrn_to_anon_id.csv.gz`, and `mrn_to_sample_id.csv`. Upload your `mrn_to_anon_id` CSV
-and your mrn_to_sample_id.csv to the config bucket. Examples of both files are provided in 
-`cloud_formation/cloud_config/`
+The ETL uses `mrn_to_sample_id.csv` to associate sample IDs with MRNs and a
+`codebook.json` with a hex-encoded `id_salt` to generate Cumulus patient identifiers.
+Upload both files to the config bucket. Examples are provided in
+`cloud_formation/cloud_config/`; replace the example salt with the one used by your
+Cumulus deployment.
 
 ```bash
 aws s3 sync cloud_config <VcfDataBucketName>

@@ -7,7 +7,8 @@ export/data/*
 cloud_formation/layers/*
 cloud_formation/.aws-sam
 cloud_formation/samconfig.toml
-cloud_formation/cloud_config
+cloud_formation/cloud_config/*
+!cloud_formation/cloud_config/codebook.example.json
 preprocessing/seqrepo/*
 api/.aws-sam
 **samconfig.toml

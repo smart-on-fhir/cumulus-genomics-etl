@@ -27,12 +27,12 @@ def validate_header_args(
     parser,
     vcf_build: str | None,
     mrn_mapping_path: str | None,
-    athena_mapping_path: str | None,
+    codebook_json: str | None,
     persist_path: str | None,
 ):
     error_msg = ""
-    if not athena_mapping_path:
-        error_msg += "--athena-mapping-path is required.\n"
+    if not codebook_json:
+        error_msg += "--codebook-json is required.\n"
     if not mrn_mapping_path:
         error_msg += "--mrn-mapping-path is required.\n"
     if not vcf_build:
@@ -155,7 +155,7 @@ def create_mapping_url(path: str, mapping_bucket: str | None) -> str:
 
 def download_input_files_from_s3(
     download_path: str,
-    athena_mapping_path: str,
+    codebook_json: str,
     mrn_mapping_path: str,
     mapping_bucket: str,
     vcf_path: str,
@@ -169,8 +169,8 @@ def download_input_files_from_s3(
         vcf_path, vcf_tbi_path, download_path, should_download_files
     )
 
-    athena_mapping_path = download_file_from_s3(
-        create_mapping_url(athena_mapping_path, mapping_bucket),
+    codebook_json = download_file_from_s3(
+        create_mapping_url(codebook_json, mapping_bucket),
         download_path,
         should_download_files,
     )
@@ -179,4 +179,4 @@ def download_input_files_from_s3(
         download_path,
         should_download_files,
     )
-    return athena_mapping_path, mrn_mapping_path, local_vcf_path, vcf_tbi_path
+    return codebook_json, mrn_mapping_path, local_vcf_path, vcf_tbi_path
