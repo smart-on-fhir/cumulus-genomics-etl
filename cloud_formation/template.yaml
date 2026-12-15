@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: 'Parent stack for the Cumulus Genomics ETL pipeline, deploys the prerequisites and compute stacks'
+Description: 'Parent stack SAM template for the Cumulus Genomics ETL pipeline'
 
 Parameters:
   DeployPrerequisitesStack:
@@ -71,8 +71,7 @@ Parameters:
     Default: genomics_etl
     Description: The base string for the genomics namespace, if not default.
 
-  # Only used when deploying compute without the prerequisites stack, otherwise
-  # these come from the prerequisites stack's outputs
+  # ignore if DeployPrerequisitesStack is true. 
   AthenaGenomicsBucketName:
     Type: String
     Default: ''

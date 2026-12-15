@@ -1,7 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: 'Compute (Lambda and ECS) for the Cumulus Genomics ETL pipeline. Storage, queues and roles are passed in as parameters.'
-
+Description: 'Compute (Lambda and ECS) for the Cumulus Genomics ETL pipeline.'
 Parameters:
   ProjectName:
     Type: String
@@ -309,9 +308,9 @@ Resources:
         Environment: !Ref Environment
         ManagedBy: CloudFormation
 
-  # ============================================================================
-  # Outputs
-  # ============================================================================
+# ============================================================================
+# Outputs
+# ============================================================================
 
 Outputs:
   GenomicsEtlClusterName:
