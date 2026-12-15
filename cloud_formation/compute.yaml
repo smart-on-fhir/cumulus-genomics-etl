@@ -1,0 +1,323 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: 'Compute (Lambda and ECS) for the Cumulus Genomics ETL pipeline. Storage, queues and roles are passed in as parameters.'
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: cumulus-genomics-etl
+    Description: Project name for namespacing resources. Must match the prerequisites stack.
+    AllowedPattern: '^[a-z0-9\-]+$'
+    ConstraintDescription: Must be lowercase alphanumeric with hyphens
+
+  Environment:
+    Type: String
+    Default: dev
+    Description: Environment name (dev, staging, prod). Must match the prerequisites stack.
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    ConstraintDescription: Must be dev, staging, or prod
+
+  SubnetIDs:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Private subnets for Fargate tasks (need NAT or VPC endpoints for ECR, S3, SQS, Glue, ECS and CloudWatch Logs)
+
+  SecurityGroupIDs:
+    Type: List<AWS::EC2::SecurityGroup::Id>
+    Description: Security groups attached to Fargate tasks
+
+  ImageRepository:
+    Type: String
+    Default: smartonfhir/cumulus-genomics-etl
+
+  ImageTag:
+    Type: String
+    Default: latest
+    Description: Docker Hub image tag to deploy
+
+  TaskStorageGiB:
+    Type: Number
+    Default: 100
+    MinValue: 21
+    MaxValue: 200
+    Description: Ephemeral storage per VCF task, must be large enough for the VCF file(s) to be downloaded into.
+
+  DefaultVcfBuild:
+    Type: String
+    Default: GRCh38
+    Description: Reference build used when a VCF job does not specify vcf_build
+
+  # Resources owned by the prerequisites stack
+  AthenaGenomicsBucketName:
+    Type: String
+    Description: Name of the Athena genomics destination S3 bucket
+
+  SampleMappingBucketName:
+    Type: String
+    Description: Name of the bucket for sample mapping files
+
+  VcfParsingDLQUrl:
+    Type: String
+    Description: URL of the dead-letter queue for VCF parsing tasks that crashed
+
+  VcfParsingDLQArn:
+    Type: String
+    Description: ARN of the dead-letter queue for VCF parsing tasks that crashed
+
+  AliasQueueArn:
+    Type: String
+    Description: ARN of the queue that feeds the ID Alias Lambda
+
+  VcfParsingJobQueueArn:
+    Type: String
+    Description: ARN of the VCF parsing job queue
+
+  VcfParsingLogGroupName:
+    Type: String
+    Description: CloudWatch log group for VCF parsing tasks
+
+  VcfParsingPipeRoleArn:
+    Type: String
+    Description: Role used by the VCF parsing EventBridge pipe
+
+  VcfParsingExecutionRoleArn:
+    Type: String
+    Description: ECS execution role for VCF parsing tasks
+
+  VcfParsingTaskRoleArn:
+    Type: String
+    Description: ECS task role for VCF parsing tasks
+
+  IdAliasLambdaRoleArn:
+    Type: String
+    Description: Execution role for the ID Alias Lambda
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Naming and Environment Configuration
+        Parameters:
+          - ProjectName
+          - Environment
+      - Label:
+          default: Genomics ETL ECS Configuration
+        Parameters:
+          - SubnetIDs
+          - SecurityGroupIDs
+          - ImageRepository
+          - ImageTag
+      - Label:
+          default: VCF Parsing Tasks
+        Parameters:
+          - TaskStorageGiB
+          - DefaultVcfBuild
+      - Label:
+          default: Prerequisite Resources
+        Parameters:
+          - AthenaGenomicsBucketName
+          - SampleMappingBucketName
+          - VcfParsingDLQUrl
+          - VcfParsingDLQArn
+          - AliasQueueArn
+          - VcfParsingJobQueueArn
+          - VcfParsingLogGroupName
+          - VcfParsingPipeRoleArn
+          - VcfParsingExecutionRoleArn
+          - VcfParsingTaskRoleArn
+          - IdAliasLambdaRoleArn
+
+Resources:
+  # ============================================================================
+  # VCF Parsing ECS - header + variant parsing, hydration
+  # ============================================================================
+
+  GenomicsEtlCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Sub "${ProjectName}-${Environment}"
+      CapacityProviders:
+        - FARGATE
+      ClusterSettings:
+        - Name: containerInsights
+          Value: disabled
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfParsingTask:
+    Type: AWS::ECS::TaskDefinition
+    UpdateReplacePolicy: Retain
+    DeletionPolicy: Retain
+    Properties:
+      ContainerDefinitions:
+        - Name: !Sub "${ProjectName}-${Environment}"
+          Image: !Sub "docker.io/${ImageRepository}:${ImageTag}"
+          Cpu: 0
+          Essential: true
+          Command:
+            - etl
+          Environment:
+            - Name: ATHENA_OUTPUT_BUCKET
+              Value: !Ref AthenaGenomicsBucketName
+            - Name: MAPPING_BUCKET
+              Value: !Ref SampleMappingBucketName
+            - Name: CHUNK_SIZE_ROWS
+              Value: '15000'
+            - Name: DEFAULT_VCF_BUILD
+              Value: !Ref DefaultVcfBuild
+          MountPoints: []
+          VolumesFrom: []
+          Ulimits: []
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref VcfParsingLogGroupName
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: genomics-etl
+            SecretOptions: []
+      Family: !Sub "${ProjectName}-${Environment}"
+      TaskRoleArn: !Ref VcfParsingTaskRoleArn
+      ExecutionRoleArn: !Ref VcfParsingExecutionRoleArn
+      NetworkMode: awsvpc
+      Volumes: []
+      RequiresCompatibilities:
+        - FARGATE
+      Cpu: '4096'
+      Memory: '16384'
+      EphemeralStorage:
+        SizeInGiB: !Ref TaskStorageGiB
+      RuntimePlatform:
+        CpuArchitecture: ARM64
+        OperatingSystemFamily: LINUX
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  VcfParsingJobPipe:
+    Type: AWS::Pipes::Pipe
+    Properties:
+      RoleArn: !Ref VcfParsingPipeRoleArn
+      Source: !Ref VcfParsingJobQueueArn
+      SourceParameters:
+        SqsQueueParameters: { BatchSize: 1 }
+      Target: !GetAtt GenomicsEtlCluster.Arn
+      TargetParameters:
+        EcsTaskParameters:
+          TaskDefinitionArn: !Ref VcfParsingTask
+          LaunchType: FARGATE
+          NetworkConfiguration:
+            AwsvpcConfiguration:
+              Subnets: !Ref SubnetIDs
+              SecurityGroups: !Ref SecurityGroupIDs
+              AssignPublicIp: DISABLED
+          Overrides:
+            ContainerOverrides:
+              - Name: !Sub '${ProjectName}-${Environment}'
+                Command: ["combined",
+                          "--codebook-json", "$.body.codebook_json",
+                          "--mrn-mapping-path", "$.body.mrn_mapping_path",
+                          "--persist-path", !Sub "s3://${AthenaGenomicsBucketName}/delta",
+                          "--vcf-path", "$.body.vcf_path",
+                          "--vcf-build", "$.body.vcf_build",
+                          "--vcf-tbi-path", "$.body.vcf_tbi_path",
+                          "--vrs-id-col", "$.body.vrs_id_column",
+                          "--gene-col", "$.body.gene_column"]
+
+  VcfParsingFailureRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Add crashed parsing tasks to the dead-letter queue.
+      EventPattern:
+        source: [aws.ecs]
+        detail-type: ['ECS Task State - Change']
+        detail:
+          clusterArn: [!GetAtt GenomicsEtlCluster.Arn]
+          lastStatus: [STOPPED]
+          taskDefinitionArn:
+            - prefix: !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ProjectName}-${Environment}:"
+          $or:
+            - containers:
+                exitCode: [{ anything-but: 0 }]
+            - stopCode: [TaskFailedToStart]
+      Targets:
+        - Id: genomics-etl-failed-task
+          Arn: !Ref VcfParsingDLQArn
+
+  VcfParsingDLQPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref VcfParsingDLQUrl
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource:
+              - !Ref VcfParsingDLQArn
+            Condition:
+              ArnEquals:
+                aws:SourceArn:
+                  - !GetAtt VcfParsingFailureRule.Arn
+
+  # ============================================================================
+  # ID Alias Lambda
+  # ============================================================================
+
+  IdAliasLambda:
+    Type: AWS::Serverless::Function
+    Metadata:
+      DockerTag: id-alias-latest
+      DockerContext: ../
+      Dockerfile: alias_ids/Dockerfile
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-id-alias'
+      PackageType: Image
+      Role: !Ref IdAliasLambdaRoleArn
+      Timeout: 900
+      MemorySize: 10240
+      # Delta commits to S3 aren't safe with concurrent writers and no locking
+      # provider, so only ever run one invocation at a time
+      ReservedConcurrentExecutions: 1
+      Environment:
+        Variables:
+          PERSIST_PATH: !Sub "s3://${AthenaGenomicsBucketName}/delta"
+      Events:
+        AliasQueue:
+          Type: SQS
+          Properties:
+            Queue: !Ref AliasQueueArn
+            BatchSize: 100
+            MaximumBatchingWindowInSeconds: 1
+            Enabled: true
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+
+  # ============================================================================
+  # Outputs
+  # ============================================================================
+
+Outputs:
+  GenomicsEtlClusterName:
+    Description: The name of the ECS cluster created for Genomics ETL
+    Value: !Ref GenomicsEtlCluster
+
+  IdAliasLambdaName:
+    Description: The name of the ID Alias Lambda
+    Value: !Ref IdAliasLambda

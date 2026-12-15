@@ -47,7 +47,6 @@ def test_gene_annotation():
     )
     vcf = cyvcf2.VCF("tests/data/snapper_headers.vcf.gz")
 
-    parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
     parse_variant.parse_variants(
         status_reporter=mock.MagicMock(),
         file_name="test_multi_sample.vcf",
@@ -87,7 +86,6 @@ def test_multi_sample():
     vcf_name = "test_multi_sample.vcf"
     range_str = ""
     vcf = cyvcf2.VCF("tests/data/test_multi_sample.vcf.gz")
-    parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
     parse_variant.parse_variants(
         status_reporter=mock.MagicMock(),
         file_name="test_multi_sample.vcf",
@@ -149,7 +147,6 @@ def test_no_coverage_sample():
         sample_variants,
         annotations,
     )
-    parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
     vcf_name = "test_no_coverage.vcf.gz"
     range_str = ""
     vcf = cyvcf2.VCF(f"tests/data/{vcf_name}")
@@ -209,7 +206,6 @@ def test_no_sample():
     vcf_name = "test_no_sample.vcf.gz"
     range_str = ""
     vcf = cyvcf2.VCF(f"tests/data/{vcf_name}")
-    parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
     parse_variant.parse_variants(
         status_reporter=mock.MagicMock(),
         file_name=vcf_name,

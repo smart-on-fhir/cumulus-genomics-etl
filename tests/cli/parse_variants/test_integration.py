@@ -32,7 +32,6 @@ class Persistence(unittest.TestCase):
             variants, sample_variants, annotations
         )
         vcf = cyvcf2.VCF("tests/data/test_integration.vcf.gz")
-        parse_variant.SEQ_REPO_DIR = "tests/data/seqrepo_test_db"
         parse_variant.parse_variants(
             status_reporter=mock.MagicMock(),
             file_name="tests/data/test_integration.vcf",
