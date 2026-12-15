@@ -26,7 +26,7 @@ def add_info_tag(
             vrs_id = "Unknown"
         else:
             vrs_id = vrs.calculate_vrs_id_from_raw(
-                var.chrom, var.start, var.ref, var.alts[0], vcf_build, seq
+                var.chrom, var.pos, var.ref, var.alts[0], vcf_build, seq
             )
         # Example logic: assign your value (or incorporate build context)
         var.info[info_tag] = vrs_id

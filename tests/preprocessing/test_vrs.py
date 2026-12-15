@@ -1,10 +1,36 @@
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
+import pysam
+
+from preprocessing.add_vrs_to_vcf import add_info_tag
 from preprocessing.vrs import calculate_vrs_id
 
 SEQUENCE_ID = "ga4gh:SQ.0123456789abcdefghijklmnopqrstuv"
 EXPECTED_VRS_ID = "ga4gh:VA.gI25FMIP9ADHm0yjuYyUNa9xpzvayFoX"
+
+
+def test_add_info_tag_uses_vcf_position(tmp_path, monkeypatch):
+    input_path = tmp_path / "input.vcf"
+    output_path = tmp_path / "output.vcf.gz"
+    input_path.write_text(
+        "##fileformat=VCFv4.2\n"
+        "##contig=<ID=1,length=1000>\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "1\t123\t.\tA\tT\t.\t.\t.\n"
+    )
+    seqrepo = Mock()
+    seqrepo.translate_identifier.return_value = [SEQUENCE_ID]
+    monkeypatch.setattr(
+        "preprocessing.add_vrs_to_vcf.SeqRepo", Mock(return_value=seqrepo)
+    )
+
+    add_info_tag(str(input_path), "GRCh38", "IHL_VRS", "unused", str(output_path))
+
+    with pysam.VariantFile(str(output_path)) as output:
+        record = next(output)
+        assert record.pos == 123
+        assert record.info["IHL_VRS"] == EXPECTED_VRS_ID
 
 
 def variant(**overrides):
