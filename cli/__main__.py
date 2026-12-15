@@ -2,12 +2,17 @@
 
 import argparse
 
-from cli import combined_cli, header_cli, variant_cli
+from cli import __version__, combined_cli, header_cli, variant_cli  # pylint: disable=only-importing-modules-is-allowed
 from shared import rich_cli
 
 
 def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description="Run local genomics ETL.")
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"cumulus-genomics-etl {__version__}",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     etl = commands.add_parser(
         "combined",

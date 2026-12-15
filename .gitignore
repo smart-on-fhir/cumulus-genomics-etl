@@ -12,3 +12,4 @@ cloud_formation/cloud_config/*
 preprocessing/seqrepo/*
 api/.aws-sam
 **samconfig.toml
+example-output/

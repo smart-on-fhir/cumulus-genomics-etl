@@ -1,3 +1,6 @@
+import contextlib
+import io
+
 import pytest
 
 from cli import __main__ as cli_main
@@ -12,6 +15,15 @@ def test_set_log_level(level, expected):
     rich_cli.set_log_level(level)
 
     assert rich_cli.log_level == expected
+
+
+def test_version():
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout), pytest.raises(SystemExit) as exit_info:
+        cli_main.main(["--version"])
+
+    assert exit_info.value.code == 0
+    assert stdout.getvalue() == "cumulus-genomics-etl 1!0.0.0\n"
 
 
 def test_dispatch_sets_log_level_and_forwards_command_args(monkeypatch):

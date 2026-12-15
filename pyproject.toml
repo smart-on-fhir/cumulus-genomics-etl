@@ -1,6 +1,6 @@
 [project]
 name = "cumulus-genomics-etl"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -64,3 +64,17 @@ init-hook = "import sys, os; sys.path.extend(['.', 'shared_src/python'])"
 [tool.pylint."messages control"]
 disable = ["all"]
 enable = ["only-importing-modules-is-allowed"]
+
+
+[project.scripts]
+cumulus-genomics-etl = "cli.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "cli/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cli", "shared_src/python/shared"]
