@@ -52,7 +52,7 @@ Resources:
     Properties:
       CatalogId: !Ref AWS::AccountId
       DatabaseInput:
-        Name: !Sub "${AthenaGenomicsNamespace}_${Environment}_2"
+        Name: !Sub "${AthenaGenomicsNamespace}_${Environment}"
         Description: Genomics ETL Delta tables, registered by the Glue crawler
         LocationUri: !Sub "s3://${AthenaGenomicsBucket}/delta/"
 
