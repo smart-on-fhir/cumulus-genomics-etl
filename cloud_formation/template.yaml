@@ -28,15 +28,14 @@ Parameters:
     Type: List<AWS::EC2::SecurityGroup::Id>
     Description: Security groups attached to Fargate tasks
 
-  RegistryName:
-    Description: The name of the elastic container registry. Default is fine unless you have an organization registry.
+  ImageRepository:
     Type: String
-    Default: cumulus-genomics-etl
+    Default: smartonfhir/cumulus-genomics-etl
 
   ImageTag:
     Type: String
     Default: latest
-    Description: ECR image tag to deploy
+    Description: Docker Hub image tag to deploy
 
   RetentionTime:
     Type: Number
@@ -73,7 +72,7 @@ Metadata:
         Parameters:
           - SubnetIDs
           - SecurityGroupIDs
-          - RegistryName
+          - ImageRepository
           - ImageTag
           - RetentionTime
       - Label:
@@ -614,7 +613,7 @@ Resources:
     Properties:
       ContainerDefinitions:
         - Name: !Sub "${ProjectName}-${Environment}"
-          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${RegistryName}-${Environment}:${ImageTag}"
+          Image: !Sub "docker.io/${ImageRepository}:${ImageTag}"
           Cpu: 0
           Essential: true
           Command:

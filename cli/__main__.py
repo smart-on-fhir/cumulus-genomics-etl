@@ -2,7 +2,12 @@
 
 import argparse
 
-from cli import __version__, combined_cli, header_cli, variant_cli  # pylint: disable=only-importing-modules-is-allowed
+from cli import (  # pylint: disable=only-importing-modules-is-allowed
+    __version__,
+    combined_cli,
+    header_cli,
+    variant_cli,
+)
 from shared import rich_cli
 
 
