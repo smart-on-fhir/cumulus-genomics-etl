@@ -24,14 +24,14 @@ If your VCFs do not come with VRS_ID precalculated, you need to initiate a seqre
 ### Step 2: Validate SubnetIds and SecurityGroupIds
 
 The SAM template requires SubnetIds and SecurityGroupIds which can support Fargate task loads. `SubnetIds` must refer to subnets in the same VPC as the `SecurityGroupIds`, and the subnets must have enough
-available IP addresses for the number of tasks you want to be able to run simultaneously. This template needs at least one free IP address. They will need to be able to access ECR, S3, Glue, and CloudWatch.
+available IP addresses for the number of tasks you want to be able to run simultaneously. This template needs at least one free IP address. They will need to be able to access S3, Glue, and CloudWatch. Additionally, they will need outbound access in order to retrieve the `smart-on-fhir/cumulus-genomics-etl` image from Docker Hub.
 
 The `SecurityGroupIds` must refer to SecurityGroups which allow outbound TCP traffic on port 443.
 
 You can find `Subnets` in AWS via the following commands:
 
 ```bash
-export AWS_PROFILE=<PROFILE_TO_UPLOAD_IMAGE>
+export AWS_PROFILE=<SELECTED_AWS_PROFILE>
 # Get the list of VPCS, choose an appropriate VPC ID, vpc-GUID
 aws ec2 describe-vpcs --query 'Vpcs[].[VpcId,CidrBlock,IsDefault,Tags[?Key==`Name`]|[0].Value]' --output table
  
@@ -46,36 +46,7 @@ aws ec2 describe-security-groups --filters Name=vpc-id,Values={VPC_ID} \
   --output table
 ```
 
-### Step 3: Deploy the Container Image
-
-The ECS task(s) rely on an image being available to pull that matches the [RegistryName](./template.yaml) and the name of the chosen environment. For example, if you deploy the `dev` environment and the `RegistryName` when you deploy the stack is `cumulus-genomics-etl`, it will expect to pull the image from the `cumulus-genomics-etl-dev` registry in your AWS account. 
-The ARM64 build also assumes Docker has QEMU support when building on a non-ARM64 machine.
-You can create this registry via the AWS console, selecting "mutable" for the image tag mutability, and `cumulus-genomics-etl-dev` as the namespace, or use a command similar to:
-
-```sh
-aws ecr create-repository \
-  --repository-name cumulus-genomics-etl-dev \
-  --image-scanning-configuration scanOnPush=true \
-  --region us-east-1
-```
-
-When the registry is created, note the `Repository URI`, which should be formatted similar to `<ACCOUNT_ID>.dkr.ecr.<ACCOUNT_REGION>.amazonaws.com/<REPOSITORY_NAMESPACE>`. You will also need the base URI from this, `<ACCOUNT_ID>.dkr.ecr.<ACCOUNT_REGION>.amazonaws.com` for docker login
-
-After creating the registry, push a new image, `latest`. The following commands assume you
-already have AWS credentials on the machine you are performing them on. 
-
-```sh
-aws ecr get-login-password --region <REGISTRY_AWS_REGION> | docker login --username AWS --password-stdin <ACCOUNT_ID>.dkr.ecr.<ACCOUNT_REGION>.amazonaws.com
-
-docker build --platform linux/arm64 -f cli/Dockerfile -t cumulus-genomics-etl-dev:latest .
-
-docker tag cumulus-genomics-etl-dev:latest <REPOSITORY_URI>:latest
-docker push <REPOSITORY_URI>:latest
-```
-
-
-
-### Step 4: Deploy the Single SAM Template
+### Step 3: Deploy the Single SAM Template
 
 Example using the provided example_samconfig.toml:
 
@@ -84,7 +55,7 @@ sam build
 sam deploy --config-env dev --config-file example_samconfig.toml --guided
 ```
 
-### Step 5: Deploy Mapping Files
+### Step 4: Deploy Mapping Files
 
 The ETL uses `mrn_to_sample_id.csv` to associate sample IDs with MRNs and a
 `codebook.json` with a hex-encoded `id_salt` to generate Cumulus patient identifiers.
