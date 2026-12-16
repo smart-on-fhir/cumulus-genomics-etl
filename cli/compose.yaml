@@ -46,8 +46,6 @@ services:
       - CHUNK_SIZE_ROWS
     volumes:
       - $HOME/.aws/:/root/.aws/:ro
-    networks:
-      - cumulus-genomics-etl
     profiles:
       - base
 
@@ -76,6 +74,3 @@ services:
     profiles:
       - test
 
-networks:
-  cumulus-genomics-etl:
-    name: cumulus-genomics-etl
