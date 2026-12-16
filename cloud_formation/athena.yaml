@@ -1,0 +1,143 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Athena storage and Glue catalog for Cumulus Genomics'
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: cumulus-genomics-etl
+    Description: Project name for namespacing resources
+    AllowedPattern: '^[a-z0-9\-]+$'
+    ConstraintDescription: Must be lowercase alphanumeric with hyphens
+
+  Environment:
+    Type: String
+    Default: dev
+    Description: Environment name (dev, staging, prod)
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    ConstraintDescription: Must be dev, staging, or prod
+
+  AthenaGenomicsNamespace:
+    Type: String
+    Default: genomics_etl
+    Description: The base string for the genomics namespace, if not default.
+
+
+Resources:
+
+  VcfGlueDatabase:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: !Sub "${AthenaGenomicsNamespace}_${Environment}"
+        Description: Genomics ETL Delta tables, registered by the Glue crawler
+        LocationUri: !Sub "s3://${AthenaGenomicsBucket}/delta/"
+
+
+  AthenaGenomicsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+
+  GenomicsCrawlerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: 2012-10-17
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - glue.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSGlueServiceRole
+      Policies:
+        - PolicyName: genomics-etl-crawler-access
+          PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:ListBucket
+                Resource: !GetAtt AthenaGenomicsBucket.Arn
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                Resource: !Sub "${AthenaGenomicsBucket.Arn}/delta/*"
+              - Sid: KMSDecryptPolicy
+                Effect: Allow
+                Action:
+                  - kms:Decrypt
+                Resource:
+                  - !ImportValue cumulus-kms-KMSKeyArn
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+
+  GenomicsEtlCrawler:
+    Type: AWS::Glue::Crawler
+    Properties:
+      Name: !Sub "${ProjectName}-${Environment}-crawler"
+      Description: Registers genomics ETL results in the Glue catalog
+      Role: !GetAtt GenomicsCrawlerRole.Arn
+      DatabaseName: !Ref VcfGlueDatabase
+      Targets:
+        DeltaTargets:
+        - DeltaTables:
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample/"
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample_alias/"
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__mrn_alias/"
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__annotation/"
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__annotation_info/"
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__variant/"
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__vcf/"
+            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample_variant/"
+          CreateNativeDeltaTable: true
+          WriteManifest: false
+      SchemaChangePolicy:
+        UpdateBehavior: UPDATE_IN_DATABASE
+        DeleteBehavior: LOG
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+
+
+Outputs:
+  AthenaGenomicsBucketName:
+    Description: Name of the Athena genomics destination S3 bucket
+    Value: !Ref AthenaGenomicsBucket
+  AthenaGenomicsBucketArn:
+    Description: ARN of the Athena genomics destination S3 bucket
+    Value: !GetAtt AthenaGenomicsBucket.Arn
+  AthenaGenomicsEnvNamespace:
+    Description: Name of the Glue database for the environment
+    Value: !Ref VcfGlueDatabase
+  GenomicsEtlCrawlerName:
+    Description: Name of the Glue crawler
+    Value: !Ref GenomicsEtlCrawler

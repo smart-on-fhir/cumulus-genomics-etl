@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: 'Single-stack SAM template for the Cumulus Genomics ETL pipeline'
+Description: 'Athena infrastructure and ECS VCF processing for Cumulus Genomics ETL'
 
 Parameters:
   ProjectName:
@@ -22,7 +22,7 @@ Parameters:
 
   SubnetIDs:
     Type: List<AWS::EC2::Subnet::Id>
-    Description: Private subnets for Fargate tasks (need NAT or VPC endpoints for ECR, S3, SQS, Glue, ECS and CloudWatch Logs)
+    Description: Private subnets for Fargate tasks (need outbound Docker Hub access and NAT or VPC endpoints for AWS services)
 
   SecurityGroupIDs:
     Type: List<AWS::EC2::SecurityGroup::Id>
@@ -81,41 +81,22 @@ Metadata:
           - TaskStorageGiB
 
 Resources:
+  AthenaInfrastructure:
+    Type: AWS::Serverless::Application
+    Properties:
+      Location: athena.yaml
+      Parameters:
+        ProjectName: !Ref ProjectName
+        Environment: !Ref Environment
+        AthenaGenomicsNamespace: !Ref AthenaGenomicsNamespace
+
   # ============================================================================
   # Storage and messaging resources
   # ============================================================================
-  VcfGlueDatabase:
-    Type: AWS::Glue::Database
-    Properties:
-      CatalogId: !Ref AWS::AccountId
-      DatabaseInput:
-        Name: !Sub "${AthenaGenomicsNamespace}_${Environment}"
-        Description: Genomics ETL Delta tables, registered by the Glue crawler
-        LocationUri: !Sub "s3://${AthenaGenomicsBucket}/delta/"
-
   VcfDataBucket:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: !Sub '${ProjectName}-${Environment}-vcf-data-${AWS::AccountId}'
-      PublicAccessBlockConfiguration:
-        BlockPublicAcls: true
-        BlockPublicPolicy: true
-        IgnorePublicAcls: true
-        RestrictPublicBuckets: true
-      VersioningConfiguration:
-        Status: Enabled
-      Tags:
-        - Key: Project
-          Value: !Ref ProjectName
-        - Key: Environment
-          Value: !Ref Environment
-        - Key: ManagedBy
-          Value: CloudFormation
-
-  AthenaGenomicsBucket:
-    Type: AWS::S3::Bucket
-    Properties:
-      BucketName: !Sub '${ProjectName}-${Environment}-athena-genomics-${AWS::AccountId}'
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -193,7 +174,7 @@ Resources:
           Value: !Ref Environment
         - Key: ManagedBy
           Value: CloudFormation
-  
+
   VcfParsingJobDLQ:
     Type: AWS::SQS::Queue
     Properties:
@@ -221,7 +202,7 @@ Resources:
           Value: !Ref Environment
         - Key: ManagedBy
           Value: CloudFormation
-  
+
   VcfParsingJobPipe:
     Type: AWS::Pipes::Pipe
     Properties:
@@ -242,10 +223,10 @@ Resources:
           Overrides:
             ContainerOverrides:
               - Name: !Sub '${ProjectName}-${Environment}'
-                Command: ["combined", 
+                Command: ["combined",
                           "--codebook-json", "$.body.codebook_json",
                           "--mrn-mapping-path", "$.body.mrn_mapping_path",
-                          "--persist-path", !Sub "s3://${AthenaGenomicsBucket}/delta",
+                          "--persist-path", !Sub "s3://${AthenaInfrastructure.Outputs.AthenaGenomicsBucketName}/delta",
                           "--vcf-path", "$.body.vcf_path",
                           "--vcf-build", "$.body.vcf_build",
                           "--vcf-tbi-path", "$.body.vcf_tbi_path",
@@ -308,47 +289,6 @@ Resources:
                 Condition:
                   StringLike:
                     iam:PassedToService: ecs-tasks.amazonaws.com
-      Tags:
-        - Key: Project
-          Value: !Ref ProjectName
-        - Key: Environment
-          Value: !Ref Environment
-        - Key: ManagedBy
-          Value: CloudFormation
-
-  GenomicsCrawlerRole:
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: 2012-10-17
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service:
-                - glue.amazonaws.com
-            Action:
-              - sts:AssumeRole
-      ManagedPolicyArns:
-        - arn:aws:iam::aws:policy/service-role/AWSGlueServiceRole
-      Policies:
-        - PolicyName: genomics-etl-crawler-access
-          PolicyDocument:
-            Version: 2012-10-17
-            Statement:
-              - Effect: Allow
-                Action:
-                  - s3:ListBucket
-                Resource: !GetAtt AthenaGenomicsBucket.Arn
-              - Effect: Allow
-                Action:
-                  - s3:GetObject
-                Resource: !Sub "${AthenaGenomicsBucket.Arn}/delta/*"
-              - Sid: KMSDecryptPolicy
-                Effect: Allow
-                Action:
-                  - kms:Decrypt
-                Resource:
-                  - !ImportValue cumulus-kms-KMSKeyArn
       Tags:
         - Key: Project
           Value: !Ref ProjectName
@@ -446,7 +386,7 @@ Resources:
                 Resource:
                   - !GetAtt VcfDataBucket.Arn
                   - !GetAtt SampleMappingBucket.Arn
-                  - !GetAtt AthenaGenomicsBucket.Arn
+                  - !GetAtt AthenaInfrastructure.Outputs.AthenaGenomicsBucketArn
               - Effect: Allow
                 Action:
                   - s3:GetObject
@@ -457,7 +397,7 @@ Resources:
                 Action:
                   - s3:GetBucketLocation
                 Resource:
-                  - !GetAtt AthenaGenomicsBucket.Arn
+                  - !GetAtt AthenaInfrastructure.Outputs.AthenaGenomicsBucketArn
               - Effect: Allow
                 Action:
                   - s3:GetObject
@@ -465,7 +405,7 @@ Resources:
                   - s3:DeleteObject
                   - s3:AbortMultipartUpload
                 Resource:
-                  - !Sub "${AthenaGenomicsBucket.Arn}/*"
+                  - !Sub "${AthenaInfrastructure.Outputs.AthenaGenomicsBucketArn}/*"
               - Effect: Allow
                 Action:
                   - glue:GetDatabase
@@ -473,8 +413,8 @@ Resources:
                   - glue:GetPartition
                 Resource:
                   - !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog"
-                  - !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/${VcfGlueDatabase}"
-                  - !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/${VcfGlueDatabase}/*"
+                  - !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/${AthenaInfrastructure.Outputs.AthenaGenomicsEnvNamespace}"
+                  - !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/${AthenaInfrastructure.Outputs.AthenaGenomicsEnvNamespace}/*"
       Tags:
         - Key: Project
           Value: !Ref ProjectName
@@ -483,7 +423,7 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
       RoleName: !Sub "${ProjectName}-${Environment}"
-  
+
   VcfParsingLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -514,38 +454,6 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
 
-  GenomicsEtlCrawler:
-    Type: AWS::Glue::Crawler
-    Properties:
-      Name: !Sub "${ProjectName}-${Environment}-crawler"
-      Description: Registers genomics ETL results in the Glue catalog
-      Role: !GetAtt GenomicsCrawlerRole.Arn
-      DatabaseName: !Ref VcfGlueDatabase
-      Targets:
-        DeltaTargets:
-        - DeltaTables:
-            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample/"
-            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample_alias/"
-            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__mrn_alias/"
-            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__annotation/"
-            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__annotation_info/"
-            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__variant/"
-            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__vcf/"
-            - !Sub "s3://${AthenaGenomicsBucket}/delta/genomics__sample_variant/"
-          CreateNativeDeltaTable: true
-          WriteManifest: false
-      SchemaChangePolicy:
-        UpdateBehavior: UPDATE_IN_DATABASE
-        DeleteBehavior: LOG
-      Tags:
-        Project: !Ref ProjectName
-        Environment: !Ref Environment
-        ManagedBy: CloudFormation
-            
-  # ============================================================================
-  # ID Alias Lambda
-  # ============================================================================
-
   IdAliasLambda:
     Type: AWS::Serverless::Function
     Metadata:
@@ -570,7 +478,7 @@ Resources:
                 - s3:ListBucket
                 - s3:GetBucketLocation
               Resource:
-                - !GetAtt AthenaGenomicsBucket.Arn
+                - !GetAtt AthenaInfrastructure.Outputs.AthenaGenomicsBucketArn
             - Effect: Allow
               Action:
                 - s3:GetObject
@@ -578,7 +486,7 @@ Resources:
                 - s3:DeleteObject
                 - s3:AbortMultipartUpload
               Resource:
-                - !Sub '${AthenaGenomicsBucket.Arn}/*'
+                - !Sub '${AthenaInfrastructure.Outputs.AthenaGenomicsBucketArn}/*'
       Timeout: 900
       MemorySize: 10240
       # Delta commits to S3 aren't safe with concurrent writers and no locking
@@ -586,7 +494,7 @@ Resources:
       ReservedConcurrentExecutions: 1
       Environment:
         Variables:
-          PERSIST_PATH: !Sub "s3://${AthenaGenomicsBucket}/delta"
+          PERSIST_PATH: !Sub "s3://${AthenaInfrastructure.Outputs.AthenaGenomicsBucketName}/delta"
       Events:
         AliasQueue:
           Type: SQS
@@ -620,7 +528,7 @@ Resources:
             - etl
           Environment:
             - Name: ATHENA_OUTPUT_BUCKET
-              Value: !Ref AthenaGenomicsBucket
+              Value: !GetAtt AthenaInfrastructure.Outputs.AthenaGenomicsBucketName
             - Name: MAPPING_BUCKET
               Value: !Ref SampleMappingBucket
             - Name: CHUNK_SIZE_ROWS
@@ -670,16 +578,16 @@ Outputs:
 
   AthenaGenomicsBucketName:
     Description: Name of the Athena genomics destination S3 bucket
-    Value: !Ref AthenaGenomicsBucket
+    Value: !GetAtt AthenaInfrastructure.Outputs.AthenaGenomicsBucketName
 
   AthenaGenomicsEnvNamespace:
     Description: Name of the Athena genomics namespace (other than default) for the environment
-    Value: !Ref VcfGlueDatabase 
+    Value: !GetAtt AthenaInfrastructure.Outputs.AthenaGenomicsEnvNamespace
 
   SampleMappingBucket:
     Description: Name of the bucket for sample mapping files
     Value: !Ref SampleMappingBucket
-  
+
   VcfDeadLetterQueueUrl:
     Description:  The URL for the dead-letter queue for VCF uploads that crashed.
     Value: !Ref VcfParsingDLQ
@@ -687,7 +595,7 @@ Outputs:
   VcfJobDeadLetterQueueUrl:
     Description:  The URL for the dead-letter queue for VCF jobs that failed to start.
     Value: !Ref VcfParsingJobDLQ
-  
+
   AliasQueueUrl:
     Description: The URL for the ID Alias Lambda
     Value: !Ref AliasQueue
@@ -695,11 +603,11 @@ Outputs:
   VcfParsingJobUrl:
     Description: The URL for the VCF Parsing Job Queue
     Value: !Ref VcfParsingJobQueue
-  
+
   GenomicsEtlClusterName:
     Description: The name of the ECS cluster created for Genomics ETL
     Value: !Ref GenomicsEtlCluster
 
   GenomicsEtlCrawlerName:
     Description: The name of the Glue Crawler created for Genomics ETL
-    Value: !Ref GenomicsEtlCrawler
+    Value: !GetAtt AthenaInfrastructure.Outputs.GenomicsEtlCrawlerName
