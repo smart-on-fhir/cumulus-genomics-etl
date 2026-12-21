@@ -12,7 +12,7 @@ jobs:
       pull-requests: write
     with:
       PYTHON_VERSIONS: '["3.14"]'
-      PROJECT_NAME: cumulus_genomics_etl
+      PROJECT_NAME: "."
   lint:
     uses: smart-on-fhir/smart-actions/.github/workflows/linting-template.yaml@main
     with:

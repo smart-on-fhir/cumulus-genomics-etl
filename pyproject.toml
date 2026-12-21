@@ -42,6 +42,7 @@ dev = [
     "flask-cors>=6.0.5",
     "sqlglot>=30.20.0",
     "pre-commit",
+    "pytest-cov>=7.1.0",
 ]
 
 alias_ids = [
