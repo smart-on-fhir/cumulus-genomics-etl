@@ -46,12 +46,12 @@ Existing deployments made with the former single-stack template need a resource 
 From the repository root, get the input bucket, mapping bucket, and job queue from the stack outputs:
 
 ```bash
-STACK_NAME=<your-stack-name>
-VCF_BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+export STACK_NAME=<your-stack-name>
+export VCF_BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
   --query "Stacks[0].Outputs[?OutputKey=='VcfDataBucketName'].OutputValue | [0]" --output text)
-MAPPING_BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+export MAPPING_BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
   --query "Stacks[0].Outputs[?OutputKey=='SampleMappingBucket'].OutputValue | [0]" --output text)
-QUEUE_URL=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+export QUEUE_URL=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
   --query "Stacks[0].Outputs[?OutputKey=='VcfParsingJobUrl'].OutputValue | [0]" --output text)
 ```
 
@@ -70,14 +70,26 @@ Copy [sample_vcf_job.template.json](../cloud_formation/sample_vcf_job.template.j
 aws sqs send-message --queue-url "$QUEUE_URL" --message-body file://job.json
 ```
 
-Check task logs with `aws logs tail /aws/ecs/<ProjectName>-<Environment> --since 10m`. The stack outputs `VcfDeadLetterQueueUrl` and `VcfJobDeadLetterQueueUrl` identify the queues for failed tasks and jobs that could not start.
+Check task logs:
+```bash
+export PROJECT_ENV=$(aws cloudformation describe-stacks \
+    --stack-name "$STACK_NAME" \
+    --query "join('-', Stacks[0].Parameters | [
+        [?ParameterKey=='ProjectName'].ParameterValue | [0],
+        [?ParameterKey=='Environment'].ParameterValue | [0]
+    ])" \
+    --output text)
+aws logs tail /aws/ecs/$PROJECT_ENV --since 10m --follow
+```
+
+The stack outputs `VcfDeadLetterQueueUrl` and `VcfJobDeadLetterQueueUrl` identify the queues for failed tasks and jobs that could not start.
 
 ## Register and Query the Tables
 
 Once processing succeeds, start the crawler and wait for it to return to `READY`. Check its last run for errors before querying.
 
 ```bash
-CRAWLER=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+export CRAWLER=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
   --query "Stacks[0].Outputs[?OutputKey=='GenomicsEtlCrawlerName'].OutputValue | [0]" --output text)
 aws glue start-crawler --name "$CRAWLER"
 aws glue get-crawler --name "$CRAWLER" --query 'Crawler.State' --output text

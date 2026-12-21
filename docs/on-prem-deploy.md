@@ -32,32 +32,37 @@ Install the AWS CLI and `uv`, and configure AWS credentials and a region for dep
 ```bash
 export AWS_PROFILE=<your-aws-profile>
 export AWS_REGION=<your-aws-region>
-STACK_NAME=<your-stack-name>
-aws cloudformation deploy \
-  --template-file cloud_formation/athena.yaml \
-  --stack-name "$STACK_NAME" \
-  --capabilities CAPABILITY_IAM
+export STACK_NAME=<your-stack-name>
+cd cloud_formation
+sam build --template-file athena.yaml
+sam deploy --guided --capabilities CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND
+cd ..
 ```
 
-The defaults are `ProjectName=cumulus-genomics-etl`, `Environment=dev`, and `AthenaGenomicsNamespace=genomics_etl`. To change them, add `--parameter-overrides ProjectName=<name> Environment=<dev|staging|prod> AthenaGenomicsNamespace=<namespace>` to the deploy command. The Glue database is named `<namespace>_<environment>`.
-
-The stack outputs include `AthenaGenomicsBucketName`, `AthenaGenomicsEnvNamespace` (the Glue database), and `GenomicsEtlCrawlerName`. The crawler registers Delta tables under the bucket's `delta/` prefix.
 
 ## Ingest Your VCF
 
 Run these commands from the repository root, using the same AWS profile and region as the deployed stack. Replace the example values with your paths, VCF build, INFO field names and stack name. The VCF needs a `.tbi` index; by default the commands look for `<vcf-path>.tbi`. Supply `--vcf-tbi-path /path/to/index.tbi` to both commands if it is elsewhere. Your codebook must be a JSON file containing the same hex-encoded `id_salt` used by your Cumulus ETL; see the [example codebook](../cloud_formation/cloud_config/codebook.example.json).
 
+Note, we also publish a docker image that can run these commands - `smartonfhir/cumulus-genomics-etl`. A rough docker command would look something like this:
+
 ```bash
-export AWS_PROFILE=<your-aws-profile>
-export AWS_REGION=<your-aws-region>
-STACK_NAME=<your-stack-name>
-BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+docker run --rm \
+  -v /path/to/my.vcf.gz:/my.vcf.gz \
+  # other mount points (tbi, output, etc)
+  my-command
+  --my args
+```
+
+```bash
+export STACK_NAME=<your-stack-name>
+export BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
 --query "Stacks[0].Outputs[?OutputKey=='AthenaGenomicsBucketName'].OutputValue | [0]" \
 --output text)
-CRAWLER=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+export CRAWLER=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
 --query "Stacks[0].Outputs[?OutputKey=='GenomicsEtlCrawlerName'].OutputValue | [0]" \
 --output text)
-PERSIST_PATH="s3://${BUCKET}/delta"
+export PERSIST_PATH="s3://${BUCKET}/delta"
 ```
 
 First, process variants and write the Delta tables directly to the deployed bucket:
