@@ -1,0 +1,23 @@
+name: Python Linting
+
+on:
+  pull_request:
+    branches: [ main, master ]
+
+jobs:  
+  unittest:
+    uses: smart-on-fhir/smart-actions/.github/workflows/unit-testing-template.yaml@main
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      PYTHON_VERSIONS: '["3.14"]'
+      PROJECT_NAME: cumulus_genomics_etl
+  lint:
+    uses: smart-on-fhir/smart-actions/.github/workflows/linting-template.yaml@main
+    with:
+      PYTHON_VERSION: "3.14"
+      SHOULD_LINT_PYTHON: true
+      SHOULD_LINT_SQL: false
+      SHOULD_RUN_PYLINT: true
+      PYLINT_PATHS: shared_src cli
