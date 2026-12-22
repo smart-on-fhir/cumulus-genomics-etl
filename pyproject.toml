@@ -17,6 +17,7 @@ dependencies = [
     "pyarrow~=23.0.1",
     "pydantic>=2.13.5",
     "pyiceberg[pyarrow,pyiceberg-core,s3fs]>=0.12.0",
+    "pysam>=0.24.1",
     "rich>=15.0.0",
     "s3fs>=2026.7.0",
     "sqlalchemy>=2.0.51",

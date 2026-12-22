@@ -14,6 +14,7 @@ jobs:
       PYTHON_VERSIONS: '["3.14"]'
       PROJECT_NAME: "."
       THRESHOLD_ALL: .89
+      THRESHOLD_MODIFIED: .90
   lint:
     uses: smart-on-fhir/smart-actions/.github/workflows/linting-template.yaml@main
     with:

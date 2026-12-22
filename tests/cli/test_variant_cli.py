@@ -1,9 +1,28 @@
 import pathlib
+import shutil
 
 import deltalake
+import pytest
 
 from cli import variant_cli
 from shared import constants
+
+
+def test_chromosome_counts_from_standalone_index(tmp_path):
+    index = tmp_path / "custom.tbi"
+    shutil.copyfile("tests/data/test_no_sample.vcf.gz.tbi", index)
+
+    assert variant_cli.calculate_chromosome_counts(
+        str(tmp_path / "missing.vcf.gz"), str(index)
+    ) == {"chr1": 4}
+
+
+def test_chromosome_counts_without_index(tmp_path):
+    vcf = tmp_path / "unindexed.vcf.gz"
+    shutil.copyfile("tests/data/test_integration.vcf.gz", vcf)
+
+    with pytest.raises(RuntimeError, match="No TBI file found"):
+        variant_cli.calculate_chromosome_counts(str(vcf))
 
 
 def test_run_vcf_parse(tmpdir):
