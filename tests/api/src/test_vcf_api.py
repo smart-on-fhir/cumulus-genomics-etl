@@ -1,3 +1,6 @@
+import json
+from unittest.mock import Mock
+
 import pytest
 import vcf_api
 
@@ -130,3 +133,81 @@ def test_route_resolution(event, expected_params, function_name):
     else:
         assert fn.__code__.co_qualname == function_name
     assert request_params == expected_params
+
+
+def test_run_request_dispatches_query(monkeypatch):
+    query = Mock(return_value='[{"id": "SAMPLE-1"}]')
+    monkeypatch.setattr(vcf_api, "query_sample", query)
+    event = {
+        "resource": "/{cohort_id}/vcf/sample/{sample_id}",
+        "pathParameters": {"cohort_id": "my_cohort", "sample_id": "SAMPLE-1"},
+    }
+
+    assert vcf_api.run_request(event) == ('[{"id": "SAMPLE-1"}]', 200)
+    query.assert_called_once_with(
+        vcf_api.RequestParams(
+            None, None, None, "SAMPLE-1", [], EMPTY, 0, 10, "my_cohort"
+        )
+    )
+
+
+def test_run_request_invalid_route():
+    event = {"resource": "/unknown", "pathParameters": {"cohort_id": "my_cohort"}}
+
+    body, status = vcf_api.run_request(event)
+
+    assert status == 400
+    assert json.loads(body) == {"message": "Invalid request params"}
+
+
+def test_lambda_handler_options_does_not_run_query(monkeypatch):
+    run_request = Mock()
+    monkeypatch.setattr(vcf_api, "run_request", run_request)
+
+    response = vcf_api.lambda_handler({"httpMethod": "OPTIONS"}, None)
+
+    assert response == vcf_api.request_utils.format_response_body("", 200)
+    run_request.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "resource, expected_body, expected_status",
+    [
+        ("/{cohort_id}/vcf/sample/{sample_id}", '[{"id": "SAMPLE-1"}]', 200),
+        ("/unknown", '{"message": "Invalid request params"}', 400),
+    ],
+)
+def test_lambda_handler_formats_request_result(
+    monkeypatch, resource, expected_body, expected_status
+):
+    query = Mock(return_value='[{"id": "SAMPLE-1"}]')
+    monkeypatch.setattr(vcf_api, "query_sample", query)
+    event = {
+        "httpMethod": "GET",
+        "resource": resource,
+        "pathParameters": {"cohort_id": "my_cohort", "sample_id": "SAMPLE-1"},
+    }
+
+    response = vcf_api.lambda_handler(event, None)
+
+    assert response == vcf_api.request_utils.format_response_body(
+        expected_body, expected_status
+    )
+    assert query.call_count == (1 if expected_status == 200 else 0)
+
+
+def test_lambda_handler_formats_exception(monkeypatch):
+    query = Mock(side_effect=RuntimeError("Athena unavailable"))
+    monkeypatch.setattr(vcf_api, "query_sample", query)
+    event = {
+        "httpMethod": "GET",
+        "resource": "/{cohort_id}/vcf/sample/{sample_id}",
+        "pathParameters": {"cohort_id": "my_cohort", "sample_id": "SAMPLE-1"},
+    }
+
+    response = vcf_api.lambda_handler(event, None)
+
+    assert response == vcf_api.request_utils.format_response_body(
+        {"error": "Athena unavailable"}, 500
+    )
+    query.assert_called_once()

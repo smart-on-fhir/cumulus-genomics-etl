@@ -105,6 +105,22 @@ def test_marshall_records_rejects_invalid_messages(body):
         )
 
 
+def test_unmarshall_records_rejects_empty_sample_id():
+    event = sqs_event({"sample_id": "", "alias": "alpha"})
+
+    with pytest.raises(ValueError, match="sample_id must be a non-empty string"):
+        alias_id_lambda.unmarshall_records(event["Records"])
+
+
+def test_unmarshall_records_rejects_missing_sample_id_and_mrn():
+    event = sqs_event({"alias": "alpha"})
+
+    with pytest.raises(
+        ValueError, match="SQS message body must contain mrn or sample_id"
+    ):
+        alias_id_lambda.unmarshall_records(event["Records"])
+
+
 def test_marshall_records_rejects_non_dict_message():
     with pytest.raises(TypeError):
         alias_id_lambda.unmarshall_records(

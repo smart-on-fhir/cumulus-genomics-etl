@@ -1,3 +1,5 @@
+from unittest import mock
+
 import pytest
 
 from cli import utilities
@@ -13,6 +15,128 @@ GENOMICS_ENV = {
 def reset_genomics_env(monkeypatch):
     for name in GENOMICS_ENV:
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.mark.parametrize(
+    "vcf_build, mrn_mapping_path, codebook_json, persist_path, expected_error",
+    [
+        ("GRCh38", "mapping.csv", "codebook.json", "/output", None),
+        ("GRCh38", "mapping.csv", None, "/output", "--codebook-json is required.\n"),
+        (
+            "GRCh38",
+            None,
+            "codebook.json",
+            "/output",
+            "--mrn-mapping-path is required.\n",
+        ),
+        (
+            None,
+            "mapping.csv",
+            "codebook.json",
+            "/output",
+            "--vcf-build is required and there was no env (DEFAULT_VCF_BUILD) set.\n",
+        ),
+        (
+            "GRCh38",
+            "mapping.csv",
+            "codebook.json",
+            None,
+            "--persist-path is required and there was no env (DEFAULT_PERSIST_PATH) set.",
+        ),
+        (
+            None,
+            None,
+            None,
+            None,
+            "--codebook-json is required.\n--mrn-mapping-path is required.\n--vcf-build is required and there was no env (DEFAULT_VCF_BUILD) set.\n--persist-path is required and there was no env (DEFAULT_PERSIST_PATH) set.",
+        ),
+    ],
+)
+def test_validate_header_args(
+    vcf_build, mrn_mapping_path, codebook_json, persist_path, expected_error
+):
+    parser = mock.Mock()
+
+    utilities.validate_header_args(
+        parser, vcf_build, mrn_mapping_path, codebook_json, persist_path
+    )
+
+    if expected_error is None:
+        parser.error.assert_not_called()
+    else:
+        parser.error.assert_called_once_with(expected_error)
+
+
+@pytest.mark.parametrize(
+    "vcf_build, gene_col, persist_path, expected_error, warns",
+    [
+        ("GRCh38", "GENE", "/output", None, False),
+        ("GRCh38", None, "/output", None, True),
+        (
+            None,
+            "GENE",
+            "/output",
+            "--vcf-build is required and there was no env (DEFAULT_VCF_BUILD) set.",
+            False,
+        ),
+        (
+            "GRCh38",
+            "GENE",
+            None,
+            "--persist-path is required and there was no env (DEFAULT_PERSIST_PATH) set.",
+            False,
+        ),
+        (
+            None,
+            None,
+            None,
+            "--vcf-build is required and there was no env (DEFAULT_VCF_BUILD) set.--persist-path is required and there was no env (DEFAULT_PERSIST_PATH) set.",
+            True,
+        ),
+    ],
+)
+def test_validate_variant_args(
+    monkeypatch, vcf_build, gene_col, persist_path, expected_error, warns
+):
+    parser = mock.Mock()
+    warn = mock.Mock()
+    monkeypatch.setattr(utilities.rich_cli, "warn", warn)
+
+    utilities.validate_variant_args(parser, vcf_build, gene_col, persist_path)
+
+    if expected_error is None:
+        parser.error.assert_not_called()
+    else:
+        parser.error.assert_called_once_with(expected_error)
+    if warns:
+        warn.assert_called_once()
+    else:
+        warn.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "file_path, should_download, expected_path, copies",
+    [
+        ("input/sample.vcf", True, "input/sample.vcf", False),
+        ("input/sample.vcf", False, "input/sample.vcf", False),
+        ("s3://bucket/nested/sample.vcf", True, "/downloads/sample.vcf", True),
+        ("s3://bucket/nested/sample.vcf", False, "/downloads/sample.vcf", False),
+    ],
+)
+def test_download_file_from_s3(
+    monkeypatch, file_path, should_download, expected_path, copies
+):
+    copy = mock.Mock()
+    monkeypatch.setattr(utilities.cfs.FsPath, "copy", copy)
+
+    result = utilities.download_file_from_s3(file_path, "/downloads", should_download)
+
+    assert result == expected_path
+    if copies:
+        copy.assert_called_once()
+        assert str(copy.call_args.args[0]) == expected_path
+    else:
+        copy.assert_not_called()
 
 
 def test_get_genomics_configuration_reads_env(monkeypatch):

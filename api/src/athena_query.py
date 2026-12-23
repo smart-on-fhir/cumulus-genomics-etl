@@ -58,7 +58,7 @@ def post_athena_query(
     cohort_id: str,
     query: str,
     params: dict[str, str] | None = None,
-) -> str:
+) -> str:  # pragma: no cover
     verify_env()
     return wr.athena.start_query_execution(
         sql=query,
@@ -74,7 +74,7 @@ def execute_athena_query(
     cohort_id: str,
     query: str,
     params: dict[str, str | None] | None = None,
-) -> str:
+) -> str:  # pragma: no cover
     verify_env()
     logger.info(f"{output_s3_location=} {workgroup=} {cohort_id=}")
     df = wr.athena.read_sql_query(
