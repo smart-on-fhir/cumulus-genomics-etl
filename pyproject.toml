@@ -13,6 +13,7 @@ dependencies = [
     "deltalake>=1.7.0",
     "duckdb~=1.4.4",
     "ga4gh-vrs>=2.3.3",
+    "hgvs>=1.5.7",
     "pandas>=3.0.5",
     "pyarrow~=23.0.1",
     "pydantic>=2.13.5",

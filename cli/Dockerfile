@@ -1,6 +1,10 @@
 FROM ghcr.io/astral-sh/uv:0.13.9-python3.14-trixie-slim AS cumulus-genomics-etl
 
-RUN apt-get update && apt-get install -y --no-install-recommends gcc \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    libpq-dev \
+    make \
+    libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
