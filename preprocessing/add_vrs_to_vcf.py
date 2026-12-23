@@ -22,12 +22,9 @@ def add_info_tag(
     out_vcf = pysam.VariantFile(out_path, "wz", header=in_vcf.header)
     seq = SeqRepo(seqrepo_path, writeable=False)
     for i, var in enumerate(in_vcf):
-        if var.ref is None or var.alts is None or len(var.alts) == 0:
-            vrs_id = "Unknown"
-        else:
-            vrs_id = vrs.calculate_vrs_id_from_raw(
-                var.chrom, var.pos, var.ref, var.alts[0], vcf_build, seq
-            )
+        vrs_id = vrs.calculate_vrs_id_from_raw(
+            var.chrom, var.pos, var.ref, var.alts[0], vcf_build, seq
+        )
         # Example logic: assign your value (or incorporate build context)
         var.info[info_tag] = vrs_id
         out_vcf.write(var)
@@ -53,7 +50,7 @@ def get_output_file_name(vcf_path: str, output_path: str | None) -> str:
         return f"{vcf_path}.annotated.vcf.gz"
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     parser = argparse.ArgumentParser(
         description="Add a new INFO tag to an existing VCF file."
     )

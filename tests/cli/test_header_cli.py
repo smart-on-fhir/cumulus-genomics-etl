@@ -1,12 +1,44 @@
 import pathlib
 
 import deltalake
+import pytest
 
 from cli import header_cli
 from shared import constants
 
 
-def test_run_parse_headers(tmpdir):
+@pytest.mark.parametrize(
+    "vcf_path, index_path, vcf_id, expected_samples",
+    [
+        (
+            "tests/data/test_integration.vcf",
+            None,
+            None,
+            ["SAMPLE1", "SAMPLE2"],
+        ),
+        (
+            "tests/data/test_integration.vcf.gz",
+            "tests/data/test_integration.vcf.gz.tbi",
+            "original/path/input.vcf.gz",
+            ["SAMPLE1", "SAMPLE2"],
+        ),
+        (
+            "tests/data/test_no_sample.vcf",
+            None,
+            None,
+            ["test_no_sample.vcf"],
+        ),
+    ],
+)
+def test_run_parse_headers(tmp_path, vcf_path, index_path, vcf_id, expected_samples):
+    sample_ids = header_cli.run_parse_headers(
+        vcf_path, str(tmp_path), "GRCh38", index_path, vcf_id
+    )
+
+    assert sample_ids == expected_samples
+
+
+def test_run_headers_and_hydrate_samples(tmpdir):
     vcf_path = "tests/data/test_integration.vcf"
     persist_path = pathlib.Path(tmpdir)
 

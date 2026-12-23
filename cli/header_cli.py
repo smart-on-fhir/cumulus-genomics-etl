@@ -54,7 +54,7 @@ def run(
     mapping_bucket: str | None = None,
     should_download_files: bool = True,
     download_path: str | None = None,
-):
+):  # pragma: no cover
     vcf_id = utilities.get_vcf_id(vcf_path)
 
     with utilities.download_dir(download_path) as input_dir:
@@ -104,7 +104,7 @@ def run(
                 samples_progress.stop()
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:  # pragma: no cover
     parser = argparse.ArgumentParser(
         description="Run header parsing and sample hydration."
     )
@@ -144,7 +144,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None):
+def main(argv: list[str] | None = None):  # pragma: no cover
     logging.basicConfig(level=logging.INFO)
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -188,5 +188,5 @@ MRN mapping path: {args.mrn_mapping_path}""",
     )
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     main()

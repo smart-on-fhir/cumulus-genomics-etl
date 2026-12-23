@@ -2,12 +2,27 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call
 
 import pysam
+import pytest
 
-from preprocessing.add_vrs_to_vcf import add_info_tag
+from preprocessing.add_vrs_to_vcf import add_info_tag, get_output_file_name
 from preprocessing.vrs import calculate_vrs_id
 
 SEQUENCE_ID = "ga4gh:SQ.0123456789abcdefghijklmnopqrstuv"
 EXPECTED_VRS_ID = "ga4gh:VA.gI25FMIP9ADHm0yjuYyUNa9xpzvayFoX"
+
+
+@pytest.mark.parametrize(
+    "vcf_path, output_path, expected",
+    [
+        ("data/input.vcf.gz", None, "data/input.annotated.vcf.gz"),
+        ("data/input.vcf", None, "data/input.annotated.vcf.gz"),
+        ("data/input", None, "data/input.annotated.vcf.gz"),
+        ("data/input.vcf", "", "data/input.annotated.vcf.gz"),
+        ("data/input.vcf.gz", "output/custom.vcf.gz", "output/custom.vcf.gz"),
+    ],
+)
+def test_get_output_file_name(vcf_path, output_path, expected):
+    assert get_output_file_name(vcf_path, output_path) == expected
 
 
 def test_add_info_tag_uses_vcf_position(tmp_path, monkeypatch):

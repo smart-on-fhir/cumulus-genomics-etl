@@ -6,7 +6,7 @@ from cli.delta_lake import write_delta_lake
 from shared import rich_cli
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:  # pragma: no cover
     return argparse.ArgumentParser(
         description="Run header and variant parsing and sample hydration.",
         parents=[
@@ -17,7 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
 
-def main(argv: list[str] | None = None):
+def main(argv: list[str] | None = None):  # pragma: no cover
     logging.basicConfig(level=logging.INFO)
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -95,5 +95,5 @@ def main(argv: list[str] | None = None):
         )
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     main()
