@@ -93,6 +93,8 @@ docker run --rm -v /path/to/input:/input:ro -v /path/to/output:/output \
 Use `headers` with the header flags above to parse headers and hydrate samples;
 mount the mapping files as well and use their container paths. Run
 `python -m cli headers --help` or `python -m cli variants --help` for command flags.
+Pass `--no-progress-bars` to any ETL command to emit progress as `completed/total`
+log lines instead of live progress bars, for example when running in ECS.
 Set `CHUNK_SIZE_ROWS` in the container with `docker run -e CHUNK_SIZE_ROWS=5000 ...`
 when processing large files.
 

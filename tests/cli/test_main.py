@@ -37,6 +37,15 @@ def test_dispatch_sets_log_level_and_forwards_command_args(monkeypatch):
     assert calls == [["--log-level", "DEBUG", "--vcf-path", "input.vcf"]]
 
 
+@pytest.mark.parametrize("command", ["headers", "variants", "combined"])
+def test_log_progress_flag_is_forwarded(monkeypatch, command):
+    calls = []
+    target = {"headers": "header_cli", "variants": "variant_cli", "combined": "combined_cli"}[command]
+    monkeypatch.setattr(f"cli.{target}.main", lambda argv: calls.append(argv))
+    cli_main.main([command, "--no-progress-bars"])
+    assert "--no-progress-bars" in calls[0]
+
+
 @pytest.mark.parametrize(
     "command, target",
     [("headers", "cli.header_cli.main"), ("combined", "cli.combined_cli.main")],
