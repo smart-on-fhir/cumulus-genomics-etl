@@ -15,7 +15,49 @@ _progress = progress.Progress(
     console=terminal,
 )
 
-atexit.register(_progress.stop)
+class _LoggingProgress(progress.Progress):
+    """Track tasks without rendering a live display."""
+
+    def __init__(self) -> None:
+        super().__init__(console=terminal, disable=True)
+
+    def _log_task(self, task_id: progress.TaskID) -> None:
+        task = next(task for task in self.tasks if task.id == task_id)
+        terminal.print(f"{task.description}: {task.completed:g}/{task.total:g}", markup=False)
+
+    def add_task(self, description: str, *args, **kwargs) -> progress.TaskID:
+        task_id = super().add_task(description, *args, **kwargs)
+        self._log_task(task_id)
+        return task_id
+
+    def update(self, task_id: progress.TaskID, *args, **kwargs) -> None:
+        super().update(task_id, *args, **kwargs)
+        self._log_task(task_id)
+
+    def advance(self, task_id: progress.TaskID, advance: float = 1) -> None:
+        super().advance(task_id, advance)
+        self._log_task(task_id)
+
+
+def set_progress_logging(enabled: bool) -> None:
+    """Select line-oriented progress logging or the default Rich display."""
+    global _progress
+    if enabled == isinstance(_progress, _LoggingProgress):
+        return
+    _progress.stop()
+    _progress = (
+        _LoggingProgress()
+        if enabled
+        else progress.Progress(
+            progress.TextColumn("{task.description}", markup=False),
+            progress.BarColumn(),
+            progress.MofNCompleteColumn(),
+            console=terminal,
+        )
+    )
+
+
+atexit.register(lambda: _progress.stop())
 
 
 def debug(message: str) -> None:

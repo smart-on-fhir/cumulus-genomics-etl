@@ -240,6 +240,10 @@ def build_parser() -> argparse.ArgumentParser:  # pragma: no cover
         help="Rich CLI log level (default: WARN).",
     )
 
+    parser.add_argument(
+        "--no-progress-bars", action="store_true",
+        help="Log progress as completed/total lines instead of rendering bars.",
+    )
     return parser
 
 
@@ -248,6 +252,7 @@ def main(argv: list[str] | None = None):  # pragma: no cover
     parser = build_parser()
     args = parser.parse_args(argv)
     rich_cli.set_log_level(args.log_level)
+    rich_cli.set_progress_logging(args.log_progress)
 
     config = utilities.get_genomics_configuration()
     vcf_build = args.vcf_build or config.default_vcf_build
